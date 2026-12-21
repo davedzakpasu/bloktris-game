@@ -4,18 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Bloktris is an Expo (SDK 53) / React Native 0.79 / React 19 game: Blokus-style polyomino placement on a 20×20 board for 4 seats (1 human + 3 bots, or 4 humans hot-seat). Runs on Android, iOS and web (react-native-web).
+Bloktris is an Expo (SDK 58) / React Native 0.88 / React 19.3 game (TypeScript 6, Jest 30; Node 22.13+ or 24.3+): Blokus-style polyomino placement on a 20×20 board for 4 seats (1 human + 3 bots, or 4 humans hot-seat). Runs on Android, iOS and web (react-native-web).
 
 ## Commands
 
 ```powershell
 npm start            # Expo dev server (also: npm run android | ios | web)
-npx tsc --noEmit     # type-check (strict, extends expo/tsconfig.base)
+npx tsc --noEmit     # type-check (strict, extends expo/tsconfig.base; `types: ["jest"]` since TS 6 no longer loads every @types package)
 npm run format       # Prettier: single quotes, semicolons, trailing commas
 ```
 
 - **Lint**: `npm run lint` uses POSIX env-prefix syntax (`ESLINT_USE_FLAT_CONFIG=false eslint ...`), which fails in PowerShell/cmd. On Windows run `$env:ESLINT_USE_FLAT_CONFIG='false'; npx eslint . --ext .ts,.tsx`. Config is legacy `.eslintrc.cjs` (TS + react + `react-native/all`).
-- **Tests**: Jest with the `jest-expo` preset (`jest.config.js`; keep Jest config there only, not in `package.json`). Component tests use `@testing-library/react-native` v13, whose matchers (`toBeOnTheScreen`, …) register automatically on import. `jest.setup.js` mocks AsyncStorage (official in-memory mock) and `src/sfx` (native audio). Logic tests sit next to the source (`src/**/*.test.ts`), component tests in `tests/`. Tests that render `App` also mock `react-native-safe-area-context` (its `jest/mock` default export). Keep Expo packages on SDK-matched versions (`npx expo install --check`): a too-new `react-native-svg` fails to load under jest.
+- **Tests**: Jest with the `jest-expo` preset (`jest.config.js`; keep Jest config there only, not in `package.json`). Component tests use `@testing-library/react-native` v13, whose matchers (`toBeOnTheScreen`, …) register automatically on import. `jest.setup.js` mocks AsyncStorage (official in-memory mock) and `src/sfx` (native audio). Logic tests sit next to the source (`src/**/*.test.ts`), component tests in `tests/`. Tests that render `App` also mock `react-native-safe-area-context` (its `jest/mock` default export). Keep Expo packages on SDK-matched versions (`npx expo install --check`): a too-new `react-native-svg` fails to load under jest. Upgrade an SDK with `npx expo install expo@^N.0.0 --fix`, then `npx expo-doctor@latest`; `jest-expo` and `react-test-renderer` may need bumping by hand (npm can stop on an ERESOLVE for `jest-expo`'s `@react-native/jest-preset` peer: installing that preset once, then uninstalling it, unsticks the lockfile). `expo-asset` is a direct dependency because `expo-audio` and `expo-font` declare it as a peer: without it npm installs the newest, non-matching one.
   ```powershell
   npm test
   npx jest src/rules.test.ts      # one file
@@ -53,6 +53,6 @@ npm run format       # Prettier: single quotes, semicolons, trailing commas
 - **Fonts** (`src/ui/fonts.ts`): Montserrat (the logo wordmark's typeface) for the wordmark, titles, names and buttons via `FONTS.display` / `FONTS.heading`; body text stays on the system font. `App` waits for `useAppFonts()` (or its failure) before the first render. Styles with a custom font set `fontFamily`, not `fontWeight` (Android ignores weights on custom fonts).
 - **Accessibility marks**: each player has a shape (`PlayerSymbol`: blue ●, yellow ▲, red ✕, green ◆) drawn on their board cells and status-row swatch, so colours aren't told apart by hue alone. Legal-spot hints are hollow rings so they don't read as blue's ●. Player colours are written "Blue", not "BLUE" (`colorName` in `colors.ts`); the app's name is "Bloktris" (wordmark "BLOKTRIS").
 - **Haptics** (`src/haptics.ts`): a light tap on placing and an error buzz on an invalid move, phones only; failures are swallowed. Mocked in `jest.setup.js`.
-- Theming via `usePalette()` in `theme.ts`: the app is **dark-only** (`app.json` `userInterfaceStyle: dark`). The board background colour is repeated in `app.json` and `public/index.html` (Expo's web template, customised so the page has no white flash); keep them in sync. Player colors live there too; `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-audio, one preloaded player per cue; failures are swallowed so audio never breaks play; assets in `assets/sfx/`). `app.json` sets `microphonePermission: false` on the expo-audio plugin and blocks Android storage permissions: the app needs neither. Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
+- Theming via `usePalette()` in `theme.ts`: the app is **dark-only** (`app.json` `userInterfaceStyle: dark`). The board background colour is repeated in `app.json` and `public/index.html` (Expo's web template, customised so the page has no white flash); keep them in sync. Player colors live there too; `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-audio, one preloaded player per cue; failures are swallowed so audio never breaks play; assets in `assets/sfx/`). The splash screen is configured through the `expo-splash-screen` plugin in `app.json` (the top-level and `ios.splash` fields are gone since SDK 58); edge-to-edge is always on, so `<StatusBar>` takes only `style`. `app.json` sets `microphonePermission: false` on the expo-audio plugin and blocks Android storage permissions: the app needs neither. Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
 
 `res/` contains design/reference images, not app assets (the app uses `assets/`).

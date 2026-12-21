@@ -13,9 +13,13 @@ interface Palette {
 export const diceRollStyles = (pal: Palette) =>
   StyleSheet.create({
     backdrop: {
-      ...StyleSheet.absoluteFillObject,
       alignItems: 'center',
+      bottom: 0,
       justifyContent: 'center',
+      left: 0,
+      position: 'absolute',
+      right: 0,
+      top: 0,
       zIndex: 200,
     },
     boldText: {

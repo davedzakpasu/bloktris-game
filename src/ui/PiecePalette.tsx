@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type KeyDownEvent,
 } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { useGame } from '../GameProvider';
@@ -238,8 +239,11 @@ const PieceCardBase: React.FC<CardProps> = ({
   const offsetY = Math.floor((cardSize - svgH) / 2);
 
   // keyboard access (web)
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+  // On web, react-native-web hands over the DOM event, whose nativeEvent is
+  // the browser KeyboardEvent: `.key` is there on both platforms.
+  const handleKeyDown = (e: KeyDownEvent) => {
+    const { key } = e.nativeEvent;
+    if (key === 'Enter' || key === ' ') {
       e.preventDefault?.();
       onPress();
     }
