@@ -128,11 +128,7 @@ export default function App() {
         <SafeAreaView
           style={[styles.fullFlex, { backgroundColor: pal.boardBg }]}
         >
-          <StatusBar
-            style={pal.statusBarStyle}
-            translucent={true}
-            backgroundColor={pal.boardBg}
-          />
+          <StatusBar style={pal.statusBarStyle} />
           <Root />
         </SafeAreaView>
       </GameProvider>
