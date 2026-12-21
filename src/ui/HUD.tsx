@@ -402,9 +402,11 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 12,
   },
+  // No `flex: 1` here: its zero flex-basis would override the fixed
+  // `hudHeight` the HUD is given, and the HUD would grow to its content
+  // (board area included), so the board never shrinks to fit the window.
   container: {
     alignItems: 'stretch',
-    flex: 1,
     gap: 12,
   },
   passButton: {
