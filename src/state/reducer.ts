@@ -19,7 +19,7 @@ import {
   PlayerState,
   Shape,
 } from '../types';
-import { buildPlayers, makeEmptyBoard, scoreForRemaining } from './helpers';
+import { buildPlayers, makeEmptyBoard, withScores } from './helpers';
 
 /** ---------- Seeded RNG utilities ---------- */
 function mulberry32(seed: number) {
@@ -207,18 +207,8 @@ function sanitizeSavedState(raw: unknown): GameState | null {
     }
     for (const p of players) p.hasPlayed = p.hasPlayed || played.has(p.id);
 
-    // Recompute scores & active flags
-    for (const p of players) p.score = scoreForRemaining(p.remaining);
-
     // Current player clamp
     const current: PlayerId = isSeat(obj.current) ? obj.current : 0;
-
-    // Winner ids normalization (ensure null or int[])
-    let winnerIds: PlayerId[] | null = null;
-    if (Array.isArray(obj.winnerIds)) {
-      const ids = [...new Set(obj.winnerIds.filter(isSeat))];
-      if (ids.length) winnerIds = ids;
-    }
 
     // Meta: keep only what a resumed match needs. Roll bookkeeping (order,
     // rolls, queues) is spent once seats are set and must not be replayed.
@@ -234,19 +224,27 @@ function sanitizeSavedState(raw: unknown): GameState | null {
     };
 
     // Build preliminary state
-    let s: GameState = { board, players, current, history, winnerIds, meta };
+    let s: GameState = {
+      board,
+      players,
+      current,
+      history,
+      winnerIds: null,
+      meta,
+    };
 
     // Refresh active flags using current rules
-    s.players = s.players.map((p) => ({
-      ...p,
-      active: p.active && hasAnyLegalMove(s.players, p.id, s.board),
-      score: scoreForRemaining(p.remaining),
-    }));
+    s.players = withScores(
+      s.players.map((p) => ({
+        ...p,
+        active: p.active && hasAnyLegalMove(s.players, p.id, s.board),
+      })),
+      history,
+    );
 
-    // If persisted state forgot winners but game is effectively over, compute them
-    if (!s.winnerIds && isGameOver(s.players, s.board)) {
-      s.winnerIds = pickWinners(s.players);
-    }
+    // Winners come from the rules, never from the save: an old or edited
+    // save can't name its own winners or keep ones from older scoring.
+    if (isGameOver(s.players, s.board)) s.winnerIds = pickWinners(s.players);
 
     // Clamp current to a still-active slot if the saved one is unusable
     if (!s.players[s.current]?.active) {
@@ -365,10 +363,7 @@ export function reducer(state: GameState, action: Action): GameState {
         .filter((p) => !p.isBot)
         .map((p) => p.id);
 
-      const playersWithScores = players.map((p) => ({
-        ...p,
-        score: scoreForRemaining(p.remaining),
-      }));
+      const playersWithScores = withScores(players, []);
 
       return {
         ...state,
@@ -618,11 +613,13 @@ export function reducer(state: GameState, action: Action): GameState {
       );
 
       // refresh active (pass is final) + recompute scores in ONE place
-      next.players = next.players.map((p) => ({
-        ...p,
-        active: p.active && hasAnyLegalMove(next.players, p.id, next.board),
-        score: scoreForRemaining(p.remaining),
-      }));
+      next.players = withScores(
+        next.players.map((p) => ({
+          ...p,
+          active: p.active && hasAnyLegalMove(next.players, p.id, next.board),
+        })),
+        next.history,
+      );
 
       // Decide winners only from the refreshed scores above.
       next.winnerIds = isGameOver(next.players, next.board)
@@ -633,9 +630,12 @@ export function reducer(state: GameState, action: Action): GameState {
 
     case 'SKIP': {
       if (!canAct(state, action.pid)) return state;
-      const players = state.players
-        .map((p) => (p.id === action.pid ? { ...p, active: false } : { ...p }))
-        .map((p) => ({ ...p, score: scoreForRemaining(p.remaining) }));
+      const players = withScores(
+        state.players.map((p) =>
+          p.id === action.pid ? { ...p, active: false } : { ...p },
+        ),
+        state.history,
+      );
 
       // Hand the turn to the next seat that can still move, not just +1.
       const current = nextPlayer(players, action.pid, state.board);

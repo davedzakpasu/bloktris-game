@@ -72,6 +72,11 @@ describe('HUD game over', () => {
       }),
     );
     expect(screen.getByText('Game Over 🎉')).toBeOnTheScreen();
+    // Seat 0 placed every piece, the single square last: +15 +5.
+    expect(screen.getByText('+20')).toBeOnTheScreen();
+    expect(
+      screen.getByText('All pieces placed +15, single square last +5'),
+    ).toBeOnTheScreen();
   });
 });
 

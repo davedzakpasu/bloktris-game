@@ -294,8 +294,8 @@ export function isGameOver(
   return !anyone;
 }
 
-/** Lowest score (fewest remaining squares) wins; ties share the win. */
+/** Highest score wins (see `scoreBreakdown`); ties share the win. */
 export function pickWinners(players: PlayerState[]): PlayerId[] {
-  const best = Math.min(...players.map((p) => p.score));
+  const best = Math.max(...players.map((p) => p.score));
   return players.filter((p) => p.score === best).map((p) => p.id as PlayerId);
 }

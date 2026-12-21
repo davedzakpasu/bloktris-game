@@ -2,7 +2,12 @@ import { ALL_PIECE_IDS, ORIENTATIONS } from '../pieces';
 import { PLAYER_COLORS } from '../rules';
 import { flipH, rotate90 } from '../shape';
 import type { GameState, PieceId, PlayerState } from '../types';
-import { buildPlayers, makeEmptyBoard, scoreForRemaining } from './helpers';
+import {
+  buildPlayers,
+  makeEmptyBoard,
+  scoreBreakdown,
+  scoreForRemaining,
+} from './helpers';
 import { initial, isResumable, reducer } from './reducer';
 
 /** 4 hot-seat players; seat 0 holds `p0`, the rest hold `others`. */
@@ -16,7 +21,7 @@ function stateWith(
     return {
       ...p,
       remaining,
-      score: scoreForRemaining(remaining),
+      score: -scoreForRemaining(remaining),
       active: p.id === 0 ? true : othersActive,
     };
   });
@@ -42,8 +47,23 @@ describe('winner selection', () => {
       at: { x: 0, y: 0 },
     });
 
-    expect(next.players[0].score).toBe(0);
-    // With stale scores this was a 4-way tie at 1.
+    // All pieces placed, the single square last: +15 +5.
+    expect(next.players[0].score).toBe(20);
+    expect(next.players[1].score).toBe(-1);
+    // With stale scores this was a 4-way tie.
+    expect(next.winnerIds).toEqual([0]);
+  });
+
+  it('gives +15 without the +5 when the last piece is not the single square', () => {
+    const s = stateWith(['P2'], ['P1'], false);
+    const next = reducer(s, {
+      type: 'PLACE',
+      pid: 0,
+      pieceId: 'P2',
+      shape: [[1, 1]],
+      at: { x: 0, y: 0 },
+    });
+    expect(next.players[0].score).toBe(15);
     expect(next.winnerIds).toEqual([0]);
   });
 
@@ -64,6 +84,37 @@ describe('winner selection', () => {
     const next = reducer(s, { type: 'SKIP', pid: 0 });
     // Seat 0 has 2 squares left, the others 1 each.
     expect(next.winnerIds).toEqual([1, 2, 3]);
+  });
+});
+
+describe('scoreBreakdown', () => {
+  const placed = (player: 0 | 1, pieceId: PieceId) => ({
+    player,
+    pieceId,
+    at: { x: 0, y: 0 },
+    shape: [[1]],
+  });
+
+  it('counts -1 per square left', () => {
+    expect(scoreBreakdown({ id: 0, remaining: ['P1', 'I5'] }, [])).toEqual({
+      squaresLeft: 6,
+      allPlaced: false,
+      monominoLast: false,
+      total: -6,
+    });
+  });
+
+  it("only looks at the player's own last piece for the +5", () => {
+    // Seat 0 ended on I5; seat 1 placed the single square after that.
+    const history = [placed(0, 'P1'), placed(0, 'I5'), placed(1, 'P1')];
+    expect(scoreBreakdown({ id: 0, remaining: [] }, history).total).toBe(15);
+    expect(scoreBreakdown({ id: 1, remaining: [] }, history).total).toBe(20);
+  });
+
+  it('starts every player at -89', () => {
+    expect(
+      scoreBreakdown({ id: 0, remaining: [...ALL_PIECE_IDS] }, []).total,
+    ).toBe(-89);
   });
 });
 
@@ -291,6 +342,20 @@ describe('saved games (HYDRATE)', () => {
     expect(s.meta?.order).toBeUndefined();
     expect(s.meta?.rolls).toBeUndefined();
     expect(s.history).toHaveLength(1);
+  });
+
+  it('works out winners from the rules, not from the save', () => {
+    // Saved as finished with a made-up winner, but seat 0 can still move.
+    const saved = JSON.parse(JSON.stringify(midGame()));
+    saved.winnerIds = [3];
+    expect(hydrate(saved).winnerIds).toBeNull();
+
+    // A finished game gets its winners recomputed with current scoring.
+    const over = JSON.parse(JSON.stringify(stateWith(['P2'], ['P1'], false)));
+    over.players[0].active = false;
+    over.winnerIds = [0];
+    over.meta = { showedRollOnce: true };
+    expect(hydrate(over).winnerIds).toEqual([1, 2, 3]);
   });
 
   it('keeps a voluntary pass across resume', () => {

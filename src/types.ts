@@ -49,7 +49,7 @@ export interface PlayerState {
   remaining: PieceId[];
   hasPlayed: boolean; // for corner rule
   isBot: boolean;
-  score: number; // negative = remaining squares
+  score: number; // -1 per square left; +15/+20 for placing every piece (higher wins)
   active: boolean; // eliminated (no legal moves) => false
 }
 

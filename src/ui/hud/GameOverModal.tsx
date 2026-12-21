@@ -2,11 +2,23 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useGame } from '../../GameProvider';
 import { shadow } from '../../helpers/shadow';
+import { scoreBreakdown, type ScoreBreakdown } from '../../state/helpers';
 import { Confetti } from '../Confetti';
 import { usePalette } from '../theme';
 import { HUD_COLORS, hudStyles } from './hudStyles';
 
-/** End-of-match dialog with confetti, scores and what to do next. */
+/** e.g. "3 squares left" or "All pieces placed +15, single square last +5". */
+function describeScore(b: ScoreBreakdown) {
+  if (!b.allPlaced)
+    return `${b.squaresLeft} square${b.squaresLeft === 1 ? '' : 's'} left`;
+  return b.monominoLast
+    ? 'All pieces placed +15, single square last +5'
+    : 'All pieces placed +15';
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+/** End-of-match dialog with confetti, ranked scores and what to do next. */
 export const GameOverModal: React.FC<{
   onPlayAgain: () => void;
   onMainMenu?: () => void;
@@ -15,6 +27,11 @@ export const GameOverModal: React.FC<{
   const pal = usePalette();
   const winnerIds = state.winnerIds;
   if (!winnerIds) return null;
+
+  // Best score first; seat order breaks ties.
+  const ranked = state.players
+    .map((p) => ({ p, b: scoreBreakdown(p, state.history) }))
+    .sort((a, z) => z.p.score - a.p.score || a.p.id - z.p.id);
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent>
@@ -29,17 +46,17 @@ export const GameOverModal: React.FC<{
           <Text style={[styles.title, { color: pal.text }]}>Game Over 🎉</Text>
           <Text style={[styles.text, { color: pal.text }]}>
             Winner{winnerIds.length > 1 ? 's' : ''}:{' '}
-            <Text
-              style={[
-                { color: pal.player[winnerIds[0]].fill },
-                hudStyles.bold9,
-              ]}
-            >
-              {state.players[winnerIds[0]].color.toUpperCase()}
-            </Text>
+            {winnerIds.map((id, i) => (
+              <React.Fragment key={id}>
+                {i > 0 && ', '}
+                <Text style={[{ color: pal.player[id].fill }, hudStyles.bold9]}>
+                  {state.players[id].color.toUpperCase()}
+                </Text>
+              </React.Fragment>
+            ))}
           </Text>
           <View style={styles.winnersList}>
-            {state.players.map((p) => {
+            {ranked.map(({ p, b }) => {
               const isWinner = winnerIds.includes(p.id);
               return (
                 <View
@@ -57,22 +74,27 @@ export const GameOverModal: React.FC<{
                     },
                   ]}
                 >
+                  <View style={styles.flex1}>
+                    <Text
+                      style={[
+                        { color: pal.player[p.id].fill },
+                        isWinner ? hudStyles.bold8 : styles.w600,
+                      ]}
+                    >
+                      {p.color.toUpperCase()}
+                    </Text>
+                    <Text style={[styles.detail, { color: pal.text }]}>
+                      {describeScore(b)}
+                    </Text>
+                  </View>
                   <Text
                     style={[
-                      { color: pal.player[p.id].fill },
-                      isWinner ? hudStyles.bold8 : styles.w600,
-                    ]}
-                  >
-                    {p.color.toUpperCase()}
-                  </Text>
-                  <Text
-                    style={[
+                      styles.score,
                       { color: pal.text },
-                      styles.op90,
                       isWinner ? hudStyles.bold8 : styles.w600,
                     ]}
                   >
-                    score: {p.score}
+                    {signed(p.score)}
                   </Text>
                 </View>
               );
@@ -115,7 +137,9 @@ const styles = StyleSheet.create({
     padding: 24,
     width: 520,
   },
-  op90: { opacity: 0.9 },
+  detail: { fontSize: 12, marginTop: 2, opacity: 0.7 },
+  flex1: { flex: 1 },
+  score: { fontSize: 18, opacity: 0.9 },
   scoreRow: {
     alignItems: 'center',
     borderRadius: 8,
