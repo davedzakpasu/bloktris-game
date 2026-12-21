@@ -37,12 +37,26 @@ export const Result: React.FC<ResultProps> = ({ rolls, onDone }) => {
             <Text style={styles.rollText}>
               rolled <Text style={styles.rollStrong}>{r.value}</Text>
             </Text>
+            {r.who && (
+              <Text
+                style={[
+                  styles.whoText,
+                  r.who === 'You' && { color: pal.accentText },
+                ]}
+              >
+                {r.who}
+              </Text>
+            )}
           </View>
         ))}
       </View>
 
-      <Pressable onPress={onDone} style={styles.doneButton}>
-        <Text style={styles.doneButtonText}>Tap to start</Text>
+      <Pressable
+        onPress={onDone}
+        accessibilityRole="button"
+        style={[styles.doneButton, { backgroundColor: pal.accent }]}
+      >
+        <Text style={styles.doneButtonText}>Start game</Text>
       </Pressable>
     </>
   );

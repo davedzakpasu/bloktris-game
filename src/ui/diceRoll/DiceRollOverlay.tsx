@@ -5,9 +5,15 @@ import { Prompt } from './Prompt';
 import { Result } from './Result';
 import { diceRollStyles } from './diceRollStyles';
 
-export type RollRow = { color: string; value: number };
+/** One colour's roll; `who` names the player who got it ("You", "P2"…). */
+export type RollRow = { color: string; value: number; who?: string };
 export type Mode = 'prompt' | 'result';
-export type PartialSeat = { seat: number; value: number | null };
+export type PartialSeat = {
+  seat: number;
+  /** Chip label, e.g. "You", "Bot" or "P2"; defaults to P<seat>. */
+  label?: string;
+  value: number | null;
+};
 
 export type DiceRollOverlayProps =
   | ({

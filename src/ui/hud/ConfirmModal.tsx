@@ -3,12 +3,27 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { usePalette } from '../theme';
 import { hudStyles } from './hudStyles';
 
-/** "Leave this game?" confirmation shown when leaving mid-match. */
-export const LeaveGameModal: React.FC<{
+/** A yes/no dialog, e.g. "Leave this game?" or "Pass for the rest of the game?". */
+export const ConfirmModal: React.FC<{
   open: boolean;
-  onStay: () => void;
-  onLeave: () => void;
-}> = ({ open, onStay, onLeave }) => {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  /** Colour of the confirm button; the accent colour by default. */
+  confirmColor?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({
+  open,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  confirmColor,
+  onCancel,
+  onConfirm,
+}) => {
   const pal = usePalette();
   if (!open) return null;
 
@@ -16,7 +31,7 @@ export const LeaveGameModal: React.FC<{
     <Modal
       transparent
       visible
-      onRequestClose={onStay}
+      onRequestClose={onCancel}
       animationType="fade"
       statusBarTranslucent
     >
@@ -28,14 +43,14 @@ export const LeaveGameModal: React.FC<{
           ]}
         >
           <Text style={[hudStyles.modalTitle, { color: pal.text }]}>
-            Leave this game?
+            {title}
           </Text>
           <Text style={[hudStyles.modalText, { color: pal.text }]}>
-            Your match is saved. Resume it from the home screen.
+            {message}
           </Text>
           <View style={hudStyles.row}>
             <Pressable
-              onPress={onStay}
+              onPress={onCancel}
               style={[
                 hudStyles.button,
                 hudStyles.outlinedButton,
@@ -43,15 +58,18 @@ export const LeaveGameModal: React.FC<{
               ]}
             >
               <Text style={[hudStyles.buttonText, { color: pal.btnText }]}>
-                Stay
+                {cancelLabel}
               </Text>
             </Pressable>
             <Pressable
-              onPress={onLeave}
-              style={[hudStyles.button, { backgroundColor: pal.accent }]}
+              onPress={onConfirm}
+              style={[
+                hudStyles.button,
+                { backgroundColor: confirmColor ?? pal.accent },
+              ]}
             >
               <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
-                Leave game
+                {confirmLabel}
               </Text>
             </Pressable>
           </View>

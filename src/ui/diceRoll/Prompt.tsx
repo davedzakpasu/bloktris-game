@@ -10,9 +10,15 @@ const MAX_SPIN_MS = 900;
 type PromptProps = {
   onRoll?: () => void;
   partial: PartialSeat[];
+  /** Who rolls now: "You", or "Player 2" etc. in hot-seat. */
+  rollerLabel?: string;
 };
 
-export const Prompt: React.FC<PromptProps> = ({ onRoll, partial }) => {
+export const Prompt: React.FC<PromptProps> = ({
+  onRoll,
+  partial,
+  rollerLabel,
+}) => {
   const pal = usePalette();
   const styles = diceRollStyles(pal);
 
@@ -42,7 +48,11 @@ export const Prompt: React.FC<PromptProps> = ({ onRoll, partial }) => {
 
   return (
     <View style={styles.centeredGap}>
-      <Text style={styles.boldText}>Tap to roll the die</Text>
+      <Text style={styles.boldText}>
+        {rollerLabel && rollerLabel !== 'You'
+          ? `${rollerLabel}: tap to roll the die`
+          : 'Tap to roll the die'}
+      </Text>
       <Pressable onPress={startRoll} style={[styles.button, styles.rollButton]}>
         <Animated.View style={{ transform: [{ rotate: spin }] }}>
           <Text style={styles.diceEmoji}>🎲</Text>

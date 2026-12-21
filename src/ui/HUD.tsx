@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useGame } from '../GameProvider';
 import { clearMatch } from '../persist';
+import { BOARD_SIZE } from '../constants';
 import { isLegalMove } from '../rules';
 import { playInvalid, playPlace, playStart } from '../sfx';
 import { flipH, rotate90 } from '../shape';
@@ -19,10 +20,10 @@ import { PaletteFab } from './buttons/PaletteFab';
 import { HelpModal } from './HelpModal';
 import { GameOverModal } from './hud/GameOverModal';
 import { hudStyles } from './hud/hudStyles';
-import { LeaveGameModal } from './hud/LeaveGameModal';
+import { ConfirmModal } from './hud/ConfirmModal';
 import { PaletteRail } from './hud/PaletteRail';
 import { PieceControls } from './hud/PieceControls';
-import { useBoardLayout } from './hud/useBoardLayout';
+import { MIN_CELL, useBoardLayout } from './hud/useBoardLayout';
 import { useBotTurns } from './hud/useBotTurns';
 import { useDiceRollFlow } from './hud/useDiceRollFlow';
 import { useExitGuard } from './hud/useExitGuard';
@@ -49,8 +50,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const [railOpen, setRailOpen] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [confirmPassOpen, setConfirmPassOpen] = useState(false);
 
-  const { isWide, cell, boardPx, paddingTop } = useBoardLayout(railOpen);
+  const { isWide, cell, boardPx, paddingTop, hudHeight, onBoardAreaLayout } =
+    useBoardLayout();
   const botThinking = useBotTurns(state, dispatch);
 
   // Board/controls fade-and-scale in.
@@ -74,7 +77,6 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   const cur = state.players[state.current];
   const isVsBots = state.players.some((p) => p.isBot);
-  const who = isVsBots ? (cur?.isBot ? 'bot' : 'you') : null;
 
   // Humans may only pick, move, place or skip on their own turn of a live match.
   const inputLocked = preGameOverlayUp || !!cur?.isBot || !!state.winnerIds;
@@ -166,6 +168,15 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     onCancel: cancel,
   });
 
+  // Passing is permanent (the player is out for the rest of the match), so it
+  // asks first.
+  const confirmPass = () => {
+    setConfirmPassOpen(false);
+    if (inputLockedRef.current) return;
+    setPending(null);
+    dispatch({ type: 'SKIP', pid: state.current });
+  };
+
   // --- end of match ---
   const restart = async () => {
     try {
@@ -191,7 +202,11 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   // Web: stop the page scrolling behind overlays.
   const anyOverlayUp =
-    preGameOverlayUp || confirmExitOpen || sheetOpen || !!state.winnerIds;
+    preGameOverlayUp ||
+    confirmExitOpen ||
+    confirmPassOpen ||
+    sheetOpen ||
+    !!state.winnerIds;
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const prev = document.body.style.overflow;
@@ -240,47 +255,68 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       onRotate={rotate}
       onFlip={flip}
       onPlace={placeAtGhost}
-      pointVerb={isWide ? 'click' : 'tap'}
-      style={isWide && styles.mt12}
+      onCancel={cancel}
+      pointVerb={isWide ? 'Click' : 'Tap'}
     />
   );
+  // The board takes whatever space is left; useBoardLayout sizes it to fit.
+  const boardArea = (
+    <View style={styles.boardArea} onLayout={onBoardAreaLayout}>
+      <Animated.View style={introStyle}>{board}</Animated.View>
+    </View>
+  );
+  const turnName = cur
+    ? cur.color.charAt(0).toUpperCase() + cur.color.slice(1)
+    : '';
 
   return (
-    <View style={[styles.container, { paddingTop }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop, height: hudHeight },
+        !isWide && styles.narrowBottom,
+      ]}
+    >
       <TopBar
         botThinking={botThinking}
         onHelpPress={() => setHelpOpen(true)}
         onHomePress={requestExit}
       />
-      <View style={hudStyles.center}>
-        {preGameOverlayUp ? (
+      <View style={styles.turnRow}>
+        {preGameOverlayUp || !cur ? (
           <Text style={[styles.turnText, { color: pal.text }]}>
             Rolling for order…
           </Text>
         ) : (
           <Text style={[styles.turnText, { color: pal.text }]}>
-            Turn:{' '}
-            <Text
-              style={[
-                { color: cur ? pal.player[cur.id].fill : pal.text },
-                hudStyles.bold9,
-              ]}
-            >
-              {cur?.color.toUpperCase()}
+            <Text style={[{ color: pal.player[cur.id].fill }, hudStyles.bold9]}>
+              {turnName}
             </Text>
-            {who && <> [{who}]</>}
+            {isVsBots
+              ? cur.isBot
+                ? ' (bot) is playing'
+                : ' (you): your turn'
+              : "'s turn"}
           </Text>
+        )}
+        {!inputLocked && (
+          <Pressable
+            onPress={() => setConfirmPassOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Pass: sit out the rest of the game"
+            style={[styles.passButton, { borderColor: pal.ghostBad }]}
+          >
+            <Text style={[styles.passText, { color: pal.ghostBad }]}>Pass</Text>
+          </Pressable>
         )}
       </View>
 
       {isWide ? (
         /* Wide: board and controls, with the palette rail beside them */
         <View style={styles.wideLayout}>
-          <View style={hudStyles.center}>
-            <Animated.View style={introStyle}>
-              {board}
-              {controls}
-            </Animated.View>
+          <View style={styles.boardColumn}>
+            {boardArea}
+            {controls}
           </View>
           <PaletteRail
             open={railOpen}
@@ -298,9 +334,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       ) : (
         /* Narrow: board, controls, and the palette in a bottom sheet */
         <>
-          <View style={hudStyles.center}>
-            <Animated.View style={introStyle}>{board}</Animated.View>
-          </View>
+          {boardArea}
           {controls}
           <PaletteFab onPress={() => setSheetOpen(true)} />
           <BottomSheet
@@ -317,35 +351,28 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         </>
       )}
 
-      <LeaveGameModal
+      <ConfirmModal
         open={confirmExitOpen}
-        onStay={cancelExit}
-        onLeave={confirmExit}
+        title="Leave this game?"
+        message="Your match is saved. Resume it from the home screen."
+        cancelLabel="Stay"
+        confirmLabel="Leave game"
+        onCancel={cancelExit}
+        onConfirm={confirmExit}
+      />
+
+      <ConfirmModal
+        open={confirmPassOpen}
+        title="Pass for the rest of the game?"
+        message="You won't get another turn this match, and the pieces you still hold count against your score."
+        cancelLabel="Keep playing"
+        confirmLabel="Pass"
+        confirmColor={pal.ghostBad}
+        onCancel={() => setConfirmPassOpen(false)}
+        onConfirm={confirmPass}
       />
 
       <HelpModal open={helpOpen} onClose={closeHelp} canPlace={canPlaceHere} />
-
-      {/* Cancel / Skip row */}
-      <View style={hudStyles.row}>
-        <Pressable
-          onPress={cancel}
-          style={[styles.smallButton, { backgroundColor: pal.btnBg }]}
-        >
-          <Text style={{ color: pal.btnText }}>Cancel</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => dispatch({ type: 'SKIP', pid: state.current })}
-          disabled={inputLocked}
-          accessibilityState={{ disabled: inputLocked }}
-          style={[
-            styles.smallButton,
-            { backgroundColor: pal.btnBg },
-            inputLocked && hudStyles.ctrlDisabled,
-          ]}
-        >
-          <Text style={{ color: pal.btnText }}>Skip</Text>
-        </Pressable>
-      </View>
 
       {rollOverlay}
 
@@ -355,23 +382,45 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 };
 
 const styles = StyleSheet.create({
+  boardArea: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    // Below this the board would be too small to use: let the page scroll.
+    minHeight: MIN_CELL * BOARD_SIZE,
+  },
+  boardColumn: {
+    flex: 1,
+    gap: 12,
+  },
   container: {
     alignItems: 'stretch',
-    gap: 16,
+    flex: 1,
+    gap: 12,
   },
-  mt12: { marginTop: 12 },
-  smallButton: {
-    borderRadius: 6,
-    padding: 10,
+  // Keep the floating Palette button clear of the controls.
+  narrowBottom: { paddingBottom: 64 },
+  passButton: {
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  passText: { fontWeight: '700' },
+  turnRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'center',
+    minHeight: 32,
   },
   turnText: {
     fontSize: 18,
     fontWeight: '700',
   },
   wideLayout: {
-    alignItems: 'flex-start',
+    flex: 1,
     flexDirection: 'row',
     gap: 16,
-    justifyContent: 'center',
   },
 });

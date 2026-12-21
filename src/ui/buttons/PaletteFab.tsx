@@ -1,7 +1,8 @@
-import React from "react";
-import { Platform, Pressable, Text } from "react-native";
-import { shadow } from "../../helpers/shadow";
-import { usePalette } from "../theme";
+import React from 'react';
+import { Platform, Pressable, StyleSheet, Text, ViewStyle } from 'react-native';
+import { PURE_WHITE } from '../colors';
+import { shadow } from '../../helpers/shadow';
+import { usePalette } from '../theme';
 
 export const PALETTE_FAB_HEIGHT = 44;
 
@@ -10,24 +11,35 @@ export const PaletteFab: React.FC<{ onPress: () => void }> = ({ onPress }) => {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Open the piece palette"
       style={[
-        {
-          position: "absolute",
-          right: 16,
-          bottom: 16,
-          paddingHorizontal: 14,
-          height: PALETTE_FAB_HEIGHT,
-          borderRadius: PALETTE_FAB_HEIGHT / 2,
-          backgroundColor: pal.accent,
-          alignItems: "center",
-          justifyContent: "center",
-          ...shadow(10),
-          zIndex: 40,
-        },
-        Platform.OS === "web" ? ({ position: "fixed" } as any) : null,
+        styles.fab,
+        { backgroundColor: pal.accent },
+        shadow(10),
+        Platform.OS === 'web' && WEB_FIXED,
       ]}
     >
-      <Text style={{ color: "#fff", fontWeight: "800" }}>Palette</Text>
+      <Text style={styles.label}>Palette</Text>
     </Pressable>
   );
 };
+
+// RN Web supports position: fixed (keeps the button on screen while the page
+// scrolls); RN's types don't know it.
+const WEB_FIXED = { position: 'fixed' } as unknown as ViewStyle;
+
+const styles = StyleSheet.create({
+  fab: {
+    alignItems: 'center',
+    borderRadius: PALETTE_FAB_HEIGHT / 2,
+    bottom: 16,
+    height: PALETTE_FAB_HEIGHT,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    position: 'absolute',
+    right: 16,
+    zIndex: 40,
+  },
+  label: { color: PURE_WHITE, fontWeight: '800' },
+});

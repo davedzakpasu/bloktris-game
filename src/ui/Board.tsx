@@ -11,6 +11,7 @@ import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { isLegalMove, PLAYER_CORNERS } from '../rules';
 import type { Orientation } from '../types';
+import { TRANSPARENT } from './colors';
 import { usePalette } from './theme';
 
 // Animated tile that "pops" when it appears
@@ -197,7 +198,7 @@ const BoardBase: React.FC<{
           width={width}
           height={height}
           style={styles.overlay}
-          // @ts-ignore
+          // @ts-expect-error -- web-only SVG attribute, missing from SvgProps
           shapeRendering="crispEdges"
         >
           {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
@@ -354,37 +355,37 @@ const styles = StyleSheet.create({
     pointerEvents: 'none',
     position: 'absolute',
   },
-  cornerPulse: {
-    pointerEvents: 'none',
+  capture: {
+    backgroundColor: TRANSPARENT,
+    left: 0,
     position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cornerInner: {
-    borderWidth: 2,
-    borderRadius: 4,
+    top: 0,
   },
   container: {
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  overlay: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
+  cornerInner: {
+    borderRadius: 4,
+    borderWidth: 2,
   },
-  ghost: {
+  cornerPulse: {
+    alignItems: 'center',
+    justifyContent: 'center',
     pointerEvents: 'none',
     position: 'absolute',
+  },
+  ghost: {
     opacity: 0.92,
+    pointerEvents: 'none',
+    position: 'absolute',
     zIndex: 5,
   },
-  capture: {
-    position: 'absolute',
+  overlay: {
     left: 0,
+    position: 'absolute',
     top: 0,
-    backgroundColor: 'transparent',
   },
 });
 

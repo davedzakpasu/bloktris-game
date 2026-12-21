@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash.png",
@@ -33,7 +33,8 @@
     },
     "web": {
       "bundler": "metro",
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "backgroundColor": "#0E0F14"
     },
     "plugins": [
       [
@@ -42,6 +43,7 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "backgroundColor": "#0E0F14"
   }
 }

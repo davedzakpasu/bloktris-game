@@ -38,9 +38,9 @@ const Home: React.FC = () => {
     const canResume = isResumable(state);
     return (
       <View style={[styles.homeContainer, { backgroundColor: pal.boardBg }]}>
-        <AppLogo size={300} />
+        <AppLogo size={200} />
         <Text style={[styles.subtitle, { color: pal.text }]}>
-          Premium Blokus x Tetris — React Native (Web)
+          Claim the board, one corner at a time.
         </Text>
         <View style={styles.buttonRow}>
           <Pressable

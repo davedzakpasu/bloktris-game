@@ -1,5 +1,12 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { PlaceIcon, RotateIcon } from '../icons/icons';
 import { PlaceIconFilled, RotateIconFilled } from '../icons/iconsFilled';
 import { FlipIcon, FlipIconFilled } from '../icons/iconsFlip';
@@ -7,18 +14,33 @@ import { usePalette } from '../theme';
 import { ControlButton } from './ControlButton';
 import { HUD_COLORS, hudStyles } from './hudStyles';
 
-/** Rotate / Flip / Pick & Place row under the board, with a hint line. */
+/** Rotate / Flip / Place row under the board, with a hint line and Cancel. */
 export const PieceControls: React.FC<{
   hasPiece: boolean;
   canPlace: boolean;
   onRotate: () => void;
   onFlip: () => void;
   onPlace: () => void;
-  /** How the hint says to point at a cell: 'click' (desktop) or 'tap'. */
-  pointVerb: 'click' | 'tap';
+  onCancel: () => void;
+  /** How the hint says to point at a cell: 'Click' (desktop) or 'Tap'. */
+  pointVerb: 'Click' | 'Tap';
   style?: StyleProp<ViewStyle>;
-}> = ({ hasPiece, canPlace, onRotate, onFlip, onPlace, pointVerb, style }) => {
+}> = ({
+  hasPiece,
+  canPlace,
+  onRotate,
+  onFlip,
+  onPlace,
+  onCancel,
+  pointVerb,
+  style,
+}) => {
   const pal = usePalette();
+  const hint = !hasPiece
+    ? 'Pick a piece from the palette to begin.'
+    : canPlace
+      ? 'Press Place to put it down, or move it first.'
+      : `${pointVerb} the board to move the piece to a legal spot.`;
 
   return (
     <View style={[hudStyles.center, style]}>
@@ -46,7 +68,7 @@ export const PieceControls: React.FC<{
           disabled={!hasPiece}
         />
         <ControlButton
-          label="Pick & Place"
+          label="Place"
           onPress={onPlace}
           bg={pal.accent}
           activeBg={pal.accent}
@@ -57,21 +79,41 @@ export const PieceControls: React.FC<{
           disabled={!canPlace}
         />
       </View>
-      <Text style={[styles.helperText, { color: pal.text }]}>
-        {hasPiece
-          ? canPlace
-            ? `Rotate/Flip then press Pick & Place (or ${pointVerb} a legal cell).`
-            : 'Rotate/Flip and hover a legal cell to enable Pick & Place.'
-          : 'Pick a piece from the palette to begin.'}
-      </Text>
+      <View style={styles.hintRow}>
+        <Text style={[styles.helperText, { color: pal.text }]}>{hint}</Text>
+        {hasPiece && (
+          <Pressable
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel: put the piece back"
+            hitSlop={8}
+          >
+            <Text style={[styles.cancel, { color: pal.accentText }]}>
+              Cancel
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  cancel: {
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
   helperText: {
-    marginTop: 6,
     opacity: 0.7,
     textAlign: 'center',
+  },
+  hintRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'center',
+    marginTop: 8,
+    minHeight: 20,
   },
 });

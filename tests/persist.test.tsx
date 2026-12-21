@@ -94,7 +94,8 @@ describe('Resume', () => {
 
     fireEvent.press(await screen.findByText('Resume match'));
     // The resumed match is live on the saved player's turn, not a new roll.
-    const turnColor = saved.players[saved.current].color.toUpperCase();
+    const c = saved.players[saved.current].color;
+    const turnColor = c.charAt(0).toUpperCase() + c.slice(1);
     expect(await screen.findByText(turnColor)).toBeOnTheScreen();
     expect(
       screen.getByText('Pick a piece from the palette to begin.'),

@@ -85,6 +85,12 @@ const PiecePaletteBase: React.FC<Props> = ({
               onPress={() => {
                 if (disabled) return;
                 onChooseRef.current(id, preview);
+                // Web: a clicked card keeps keyboard focus, which would
+                // swallow Enter (re-choosing the piece instead of placing it)
+                // and leave a focus ring on the card.
+                if (Platform.OS === 'web') {
+                  (document.activeElement as HTMLElement | null)?.blur();
+                }
               }}
               preview={preview}
               selected={selected}
@@ -247,7 +253,9 @@ const PieceCardBase: React.FC<CardProps> = ({
 
   return (
     <Pressable
-      accessibilityLabel={`${id} piece, ${sizeLabel} squares`}
+      accessibilityLabel={`${id} piece, ${sizeLabel} ${
+        sizeLabel === 1 ? 'square' : 'squares'
+      }`}
       accessibilityRole="button"
       disabled={disabled}
       focusable

@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo } from "react";
-import { Animated, Dimensions, Easing, View } from "react-native";
+import React, { useEffect, useMemo } from 'react';
+import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
 
 type ConfettiBit = {
   x: number; // start X (px)
@@ -13,19 +13,19 @@ type ConfettiBit = {
 };
 
 const COLORS = [
-  "#7b5cff",
-  "#3b82f6",
-  "#f59e0b",
-  "#ef4444",
-  "#10b981",
-  "#e11d48",
+  '#7b5cff',
+  '#3b82f6',
+  '#f59e0b',
+  '#ef4444',
+  '#10b981',
+  '#e11d48',
 ];
 
 export const Confetti: React.FC<{ count?: number; onDone?: () => void }> = ({
   count = 120,
   onDone,
 }) => {
-  const { width, height } = Dimensions.get("window");
+  const { width, height } = Dimensions.get('window');
 
   const bits = useMemo<ConfettiBit[]>(() => {
     const arr: ConfettiBit[] = [];
@@ -78,7 +78,7 @@ export const Confetti: React.FC<{ count?: number; onDone?: () => void }> = ({
         Animated.sequence([
           Animated.delay(b.delay),
           Animated.parallel([rot, fall, sway]),
-        ])
+        ]),
       );
     });
 
@@ -88,42 +88,45 @@ export const Confetti: React.FC<{ count?: number; onDone?: () => void }> = ({
   }, [bits]);
 
   return (
-    <View
-      style={{
-        pointerEvents: "none",
-        position: "absolute",
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        overflow: "hidden",
-      }}
-    >
+    <View style={styles.layer}>
       {bits.map((b, idx) => {
         const spin = b.rotate.interpolate({
           inputRange: [0, 1],
-          outputRange: ["0deg", `${Math.random() > 0.5 ? "" : "-"}720deg`],
+          outputRange: ['0deg', `${Math.random() > 0.5 ? '' : '-'}720deg`],
         });
         return (
           <Animated.View
             key={idx}
-            style={{
-              position: "absolute",
-              left: b.x,
-              transform: [
-                { translateY: b.translateY },
-                { translateX: b.translateX },
-                { rotate: spin },
-              ],
-              width: b.size,
-              height: b.size,
-              backgroundColor: b.color,
-              borderRadius: 1.5,
-              opacity: 0.95,
-            }}
+            style={[
+              styles.bit,
+              {
+                left: b.x,
+                transform: [
+                  { translateY: b.translateY },
+                  { translateX: b.translateX },
+                  { rotate: spin },
+                ],
+                width: b.size,
+                height: b.size,
+                backgroundColor: b.color,
+              },
+            ]}
           />
         );
       })}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  bit: { borderRadius: 1.5, opacity: 0.95, position: 'absolute' },
+  layer: {
+    bottom: 0,
+    left: 0,
+    overflow: 'hidden',
+    pointerEvents: 'none',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+});

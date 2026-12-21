@@ -36,12 +36,16 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
     () => state.players.some((p) => p.isBot),
     [state.players],
   );
+  const humans = state.players.filter((p) => !p.isBot).length;
+  // How a seat is named on the dice screens: "You"/"Bot" against bots,
+  // P1–P4 in hot-seat. `seat` is the original (pre-roll) seat.
+  const seatLabel = (seat: number, isBot: boolean) =>
+    humans === 1 ? (isBot ? 'Bot' : 'You') : `P${seat + 1}`;
 
   const overlaySeatId = rollFreezeSeat ?? botShowcaseSeat ?? nextRollerId;
   const nextRollerLabel =
     overlaySeatId != null
       ? (() => {
-          const humans = state.players.filter((p) => !p.isBot).length;
           if (botShowcaseSeat !== null) return `Bot ${overlaySeatId + 1}`;
           return humans === 1 ? 'You' : `Player ${overlaySeatId + 1}`;
         })()
@@ -63,6 +67,7 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
       botsInMatch && !rollPending && !state.meta?.showedRollOnce;
     return rollsSorted.map((r) => ({
       seat: r.id + 1,
+      label: seatLabel(r.id, state.players[r.id].isBot),
       value: maskBotsNow && state.players[r.id].isBot ? null : r.value,
     }));
   }, [
@@ -78,6 +83,7 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
     () =>
       rollsSorted.map((r) => ({
         seat: r.id + 1,
+        label: seatLabel(r.id, state.players[r.id].isBot),
         value:
           state.players[r.id].isBot && botQueue.includes(r.id) ? null : r.value,
       })),
@@ -156,6 +162,16 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
   const rollerKey = `${phaseKey}:${overlaySeatId ?? -1}`;
   const visible = rollPending || showRollResults;
 
+  // Who ended up with the i-th colour. Before MARK_ROLL_SHOWN re-seats
+  // players, `meta.order` maps colour → original seat; when bots rolled last
+  // the reducer re-seats at once and `meta.rolls` is already in colour order.
+  const whoGotColor = (i: number) => {
+    const order = state.meta?.order;
+    const seat = order ? order[i] : state.meta?.rolls?.[i]?.id;
+    const player = order ? state.players[order[i]] : state.players[i];
+    return seat == null || !player ? undefined : seatLabel(seat, player.isBot);
+  };
+
   // Exactly one overlay at a time, to prevent double mounts.
   let overlay: React.ReactElement | null = null;
   if (rollPending && nextRollerLabel) {
@@ -207,7 +223,10 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
         visible={visible}
         key="overlay-result"
         mode="result"
-        rolls={state.meta.lastRoll}
+        rolls={state.meta.lastRoll.map((row, i) => ({
+          ...row,
+          who: whoGotColor(i),
+        }))}
         tieBreaks={state.meta.tieBreaks || {}}
         onDone={dismissRollResults}
       />
