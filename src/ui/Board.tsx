@@ -6,12 +6,12 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { isLegalMove, PLAYER_CORNERS } from '../rules';
-import type { Orientation } from '../types';
-import { TRANSPARENT } from './colors';
+import type { Coord, Orientation, PlacedPiece } from '../types';
+import { PURE_WHITE, TRANSPARENT } from './colors';
 import { usePalette } from './theme';
 
 // Animated tile that "pops" when it appears
@@ -112,13 +112,48 @@ const CornerPulse: React.FC<{
   );
 };
 
-const BoardBase: React.FC<{
-  // NEW: draggable ghost controlled by HUD
-  ghost?: { shape: Orientation; at: { x: number; y: number } } | null;
-  onGhostMove?: (cell: { x: number; y: number }) => void;
+/** The board-edge segments around a placed piece (its outline, in cells). */
+function pieceOutline(move: PlacedPiece) {
+  const filled = new Set<string>();
+  move.shape.forEach((row, y) =>
+    row.forEach((v, x) => {
+      if (v) filled.add(`${move.at.x + x},${move.at.y + y}`);
+    }),
+  );
+  const segs: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  filled.forEach((k) => {
+    const [x, y] = k.split(',').map(Number);
+    if (!filled.has(`${x},${y - 1}`))
+      segs.push({ x1: x, y1: y, x2: x + 1, y2: y });
+    if (!filled.has(`${x},${y + 1}`))
+      segs.push({ x1: x, y1: y + 1, x2: x + 1, y2: y + 1 });
+    if (!filled.has(`${x - 1},${y}`))
+      segs.push({ x1: x, y1: y, x2: x, y2: y + 1 });
+    if (!filled.has(`${x + 1},${y}`))
+      segs.push({ x1: x + 1, y1: y, x2: x + 1, y2: y + 1 });
+  });
+  return segs;
+}
+
+type BoardProps = {
+  /** The held piece's preview, controlled by the HUD. */
+  ghost?: { shape: Orientation; at: Coord } | null;
+  /** The preview should move to this top-left cell. */
+  onGhostMove?: (cell: Coord) => void;
+  /** Click or tap on the preview where it already is: place it. */
+  onGhostConfirm?: () => void;
+  /** Cells where the current player can start a move, marked with dots. */
+  hints?: Coord[];
   cellSize?: number;
-  // Keep showing placed tiles etc.
-}> = ({ ghost, onGhostMove, cellSize = 24 }) => {
+};
+
+const BoardBase: React.FC<BoardProps> = ({
+  ghost,
+  onGhostMove,
+  onGhostConfirm,
+  hints,
+  cellSize = 24,
+}) => {
   const CELL = cellSize;
   const { state } = useGame();
   const pal = usePalette();
@@ -131,6 +166,10 @@ const BoardBase: React.FC<{
   const current = state.players[state.current];
   const showCornerCue = !!current && !current.hasPlayed;
   const corner = PLAYER_CORNERS[state.current as 0 | 1 | 2 | 3];
+
+  // A legal preview is the player's colour, outlined, so it doesn't read as
+  // a placed piece.
+  const ghostFill = pal.player[state.current]?.fill ?? pal.ghostOk;
 
   // Is the ghost currently in a legal spot?
   const ghostOk = useMemo(() => {
@@ -231,19 +270,129 @@ const BoardBase: React.FC<{
     [width, height, CELL, pal.boardBg, pal.cellBg, pal.grid],
   );
 
-  // Drag-to-move ghost: snap to cell and clamp inside board
-  const moveToEvent = (e: GestureResponderEvent) => {
-    if (!ghost || !onGhostMove) return;
-    const { locationX, locationY } = e.nativeEvent;
-    let x = Math.floor(locationX / CELL);
-    let y = Math.floor(locationY / CELL);
-    // clamp using current shape dims
+  // Markers drawn over the tiles: each player's last move (the latest one
+  // brightest), the starting corners of players yet to move, and the dots
+  // for where the current player can play.
+  const markers = useMemo(() => {
+    const lastByPlayer = new Map<number, number>();
+    state.history.forEach((m, i) => lastByPlayer.set(m.player, i));
+    const latest = state.history.length - 1;
+    return (
+      <Svg width={width} height={height} style={styles.markers}>
+        {[...lastByPlayer.values()].flatMap((i) =>
+          pieceOutline(state.history[i]).map((s, j) => (
+            <Line
+              key={`last-${i}-${j}`}
+              x1={s.x1 * CELL}
+              y1={s.y1 * CELL}
+              x2={s.x2 * CELL}
+              y2={s.y2 * CELL}
+              stroke={PURE_WHITE}
+              strokeWidth={i === latest ? 2.5 : 1.5}
+              strokeLinecap="square"
+              opacity={i === latest ? 0.95 : 0.55}
+            />
+          )),
+        )}
+        {state.players.map((p) => {
+          if (p.hasPlayed) return null;
+          const c = PLAYER_CORNERS[p.id as 0 | 1 | 2 | 3];
+          return (
+            <Rect
+              key={`corner-${p.id}`}
+              x={c.x * CELL + 2}
+              y={c.y * CELL + 2}
+              width={CELL - 4}
+              height={CELL - 4}
+              rx={3}
+              fill={pal.player[p.id].fill}
+              fillOpacity={0.18}
+              stroke={pal.player[p.id].fill}
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+          );
+        })}
+        {hints?.map((c) => (
+          <Circle
+            key={`hint-${c.x}-${c.y}`}
+            cx={(c.x + 0.5) * CELL}
+            cy={(c.y + 0.5) * CELL}
+            r={Math.max(2.5, CELL * 0.16)}
+            fill={pal.player[state.current]?.fill ?? pal.accent}
+            opacity={0.85}
+          />
+        ))}
+      </Svg>
+    );
+  }, [
+    state.history,
+    state.players,
+    state.current,
+    hints,
+    width,
+    height,
+    CELL,
+    pal,
+  ]);
+
+  // The preview is centred on the pointer, snapped to cells and kept on the
+  // board.
+  const ghostAtPoint = (px: number, py: number): Coord | null => {
+    if (!ghost) return null;
     const h = ghost.shape.length;
     const w = ghost.shape[0].length;
-    x = Math.max(0, Math.min(BOARD_SIZE - w, x));
-    y = Math.max(0, Math.min(BOARD_SIZE - h, y));
-    onGhostMove({ x, y });
+    const x = Math.floor(px / CELL) - Math.floor((w - 1) / 2);
+    const y = Math.floor(py / CELL) - Math.floor((h - 1) / 2);
+    return {
+      x: Math.max(0, Math.min(BOARD_SIZE - w, x)),
+      y: Math.max(0, Math.min(BOARD_SIZE - h, y)),
+    };
   };
+  const sameCell = (a: Coord | null | undefined, b: Coord | null | undefined) =>
+    !!a && !!b && a.x === b.x && a.y === b.y;
+
+  // A press that starts where the preview already is, and ends there, places
+  // it: with the mouse the preview follows the pointer, so one click places;
+  // on touch the first tap moves it and a second tap on it places it.
+  const pressStart = useRef<Coord | null>(null);
+  const atFromEvent = (e: GestureResponderEvent) =>
+    ghostAtPoint(e.nativeEvent.locationX, e.nativeEvent.locationY);
+  const onGrant = (e: GestureResponderEvent) => {
+    const at = atFromEvent(e);
+    pressStart.current = sameCell(at, ghost?.at) ? at : null;
+    if (at) onGhostMove?.(at);
+  };
+  const onMove = (e: GestureResponderEvent) => {
+    const at = atFromEvent(e);
+    if (at) onGhostMove?.(at);
+  };
+  const onRelease = (e: GestureResponderEvent) => {
+    const at = atFromEvent(e);
+    if (at) onGhostMove?.(at);
+    if (sameCell(at, pressStart.current)) onGhostConfirm?.();
+    pressStart.current = null;
+  };
+  // Web: the preview follows the mouse without a button held.
+  const webHover =
+    Platform.OS === 'web'
+      ? {
+          onPointerMove: (e: {
+            nativeEvent: {
+              pointerType: string;
+              offsetX: number;
+              offsetY: number;
+            };
+          }) => {
+            if (e.nativeEvent.pointerType !== 'mouse') return;
+            const at = ghostAtPoint(
+              e.nativeEvent.offsetX,
+              e.nativeEvent.offsetY,
+            );
+            if (at) onGhostMove?.(at);
+          },
+        }
+      : {};
 
   return (
     <View style={styles.container}>
@@ -265,6 +414,8 @@ const BoardBase: React.FC<{
           ),
         ),
       )}
+
+      {markers}
 
       {/* 5) Ghost preview (draggable, shake if illegal) — now ABOVE tiles */}
       {ghost && (
@@ -306,7 +457,7 @@ const BoardBase: React.FC<{
                   y1={0}
                   x2={0}
                   y2={8}
-                  stroke="#fff"
+                  stroke={PURE_WHITE}
                   strokeWidth={2}
                   opacity={0.25}
                 />
@@ -321,10 +472,10 @@ const BoardBase: React.FC<{
                     y={yy * CELL}
                     width={CELL}
                     height={CELL}
-                    fill={ghostOk ? pal.ghostOk : 'url(#ghostBadStripes)'}
-                    opacity={ghostOk ? 0.55 : 1}
-                    stroke={ghostOk ? pal.grid : '#fff'}
-                    strokeWidth={ghostOk ? 1 : 2}
+                    fill={ghostOk ? ghostFill : 'url(#ghostBadStripes)'}
+                    fillOpacity={ghostOk ? 0.6 : 1}
+                    stroke={ghostOk ? pal.ghostOk : PURE_WHITE}
+                    strokeWidth={2}
                   />
                 ) : null,
               ),
@@ -341,9 +492,10 @@ const BoardBase: React.FC<{
       {/* 7) Input capture layer for dragging the ghost */}
       <View
         onStartShouldSetResponder={() => true}
-        onResponderGrant={moveToEvent}
-        onResponderMove={moveToEvent}
-        onResponderRelease={moveToEvent}
+        onResponderGrant={onGrant}
+        onResponderMove={onMove}
+        onResponderRelease={onRelease}
+        {...webHover}
         style={[styles.capture, { width, height }]}
       />
     </View>
@@ -381,6 +533,12 @@ const styles = StyleSheet.create({
     pointerEvents: 'none',
     position: 'absolute',
     zIndex: 5,
+  },
+  markers: {
+    left: 0,
+    pointerEvents: 'none',
+    position: 'absolute',
+    top: 0,
   },
   overlay: {
     left: 0,

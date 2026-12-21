@@ -39,8 +39,10 @@ export const PieceControls: React.FC<{
   const hint = !hasPiece
     ? 'Pick a piece from the palette to begin.'
     : canPlace
-      ? 'Press Place to put it down, or move it first.'
-      : `${pointVerb} the board to move the piece to a legal spot.`;
+      ? `${pointVerb} the piece or press Place to put it down.`
+      : pointVerb === 'Click'
+        ? 'Move it onto a dot: it must touch your pieces only at corners.'
+        : 'Tap the board to move it onto a dot.';
 
   return (
     <View style={[hudStyles.center, style]}>
