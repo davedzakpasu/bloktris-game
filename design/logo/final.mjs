@@ -485,6 +485,177 @@ for (const [name, content] of Object.entries(files))
   writeFileSync(join(OUT, name), content);
 console.log(`Wrote ${Object.keys(files).length} SVGs to ${OUT}`);
 
+// ---- Preview page for the final set -----------------------------------------
+// Uses only files in this folder (svg/ and the committed png/ exports), so it
+// opens straight from disk.
+function previewHtml() {
+  const grid = [];
+  for (let i = 0; i <= 6; i++) {
+    grid.push(
+      `<line x1="${i * CELL}" y1="0" x2="${i * CELL}" y2="${EMBLEM_H}"/>`,
+    );
+    grid.push(
+      `<line x1="0" y1="${i * CELL}" x2="${EMBLEM_W}" y2="${i * CELL}"/>`,
+    );
+  }
+  const labels = Object.entries(PIECES)
+    .map(([k, p]) => {
+      const cells = cellsOf(k);
+      const x = cells.reduce((t, [cx]) => t + cx, 0) / cells.length;
+      const y = cells.reduce((t, [, cy]) => t + cy, 0) / cells.length;
+      const dark = p.role === 'counter' || p.role === 'yellow';
+      return `<text x="${x * CELL + 50}" y="${y * CELL + 62}" fill="${dark ? COLORS.navy : COLORS.white}">${k}</text>`;
+    })
+    .join('');
+  const construction = `<svg viewBox="-20 -20 640 640" class="construction">
+  <g fill="none" stroke="#2a3a55" stroke-width="2" stroke-dasharray="6 6">${grid.join('')}</g>
+  ${emblemGroups(SCHEMES.dark)}
+  <g font-family="Montserrat, sans-serif" font-weight="800" font-size="34" text-anchor="middle">${labels}</g>
+</svg>`;
+  const pieceRows = Object.entries(PIECES)
+    .map(([k, p]) => {
+      const c = SCHEMES.dark[p.role];
+      return `<tr><td><span class="chip" style="background:${c}"></span></td><td>${k}</td><td>${p.id.split('-')[0]}</td><td>${EXPECT[k]}</td><td>${cellsOf(k).length}</td><td><code>${c}</code></td></tr>`;
+    })
+    .join('');
+  const swatches = [
+    ['Navy', COLORS.navy, 'Background'],
+    ['Blue', COLORS.blue, 'Stem · player 1'],
+    ['Yellow', COLORS.yellow, 'Cap · player 2'],
+    ['Red', COLORS.red, 'Wall · player 3'],
+    ['Green', COLORS.green, 'Floor · player 4'],
+    ['Warm white', COLORS.warmWhite, 'Wordmark · counter'],
+  ]
+    .map(
+      ([n, c, use]) =>
+        `<figure class="swatch"><div style="background:${c}"></div><figcaption><b>${n}</b><br><code>${c}</code><br>${use}</figcaption></figure>`,
+    )
+    .join('');
+  const sizes = [192, 96, 48, 32, 16]
+    .map(
+      (s) =>
+        `<figure><img src="png/bloktris-icon-${s}.png" width="${s}" height="${s}" alt=""><figcaption>${s} px</figcaption></figure>`,
+    )
+    .join('');
+  // Android launchers show the middle 72/108 of the adaptive layers, masked.
+  const adaptive = (shape, label) =>
+    `<figure><div class="adaptive ${shape}"><img src="png/app/adaptive-logo.png" alt=""></div><figcaption>${label}</figcaption></figure>`;
+  const fig = (src, cls, cap) =>
+    `<figure><div class="frame ${cls}"><img src="${src}" alt=""></div><figcaption>${cap}</figcaption></figure>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BLOKTRIS — final identity</title>
+<style>
+  body { margin: 0; padding: 40px; background: #10151d; color: #e8e6e1; font: 15px/1.55 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .02em; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  p { max-width: 72ch; color: #b9c0ca; }
+  section { border-top: 1px solid #2a3340; padding: 28px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: 12px; color: #8fa0b5; margin-top: 8px; }
+  .frame { width: 300px; height: 300px; border-radius: 8px; display: grid; place-items: center; overflow: hidden; }
+  .frame img { max-width: 78%; max-height: 78%; }
+  .frame.full img { max-width: 100%; max-height: 100%; }
+  .navy { background: ${COLORS.navy}; } .light { background: ${COLORS.warmWhite}; } .white { background: #fff; }
+  .app { background: #0E0F14; } .check { background: repeating-conic-gradient(#d9dde3 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+  .hero { width: 420px; height: 420px; }
+  .construction { width: 380px; height: 380px; background: ${COLORS.navy}; border-radius: 8px; }
+  table { border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 6px 14px 6px 0; text-align: left; }
+  th { color: #8fa0b5; font-weight: 600; }
+  .chip { display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; }
+  .swatch div { width: 120px; height: 80px; border-radius: 8px; box-shadow: inset 0 0 0 1px #ffffff22; }
+  .swatch figcaption { text-align: left; color: #b9c0ca; }
+  .adaptive { width: 120px; height: 120px; overflow: hidden; background: ${COLORS.navy}; position: relative; }
+  .adaptive img { position: absolute; width: 150%; height: 150%; left: -25%; top: -25%; }
+  .circle { border-radius: 50%; } .squircle { border-radius: 30%; } .square { border-radius: 12%; }
+  .themed { width: 120px; height: 120px; border-radius: 50%; background: #d7e3ff; position: relative; overflow: hidden; }
+  .themed img { position: absolute; width: 150%; height: 150%; left: -25%; top: -25%; filter: brightness(0); opacity: .78; }
+  .grid { display: grid; grid-template-columns: repeat(4, 64px); gap: 18px; padding: 20px; border-radius: 16px; background: linear-gradient(160deg, #263a5e, #0f1a2e); }
+  .grid span { width: 64px; height: 64px; border-radius: 22%; background: #ffffff1f; }
+  .grid img { width: 64px; height: 64px; border-radius: 22%; }
+  code { color: #e8e6e1; }
+</style>
+</head>
+<body>
+<h1>BLOKTRIS — final identity</h1>
+<p>Direction <b>b2d</b>: five Blokus pieces whose empty space draws a lowercase <b>b</b>. The pieces touch only corner to corner, and they use the app's four player colours. A warm-white domino fills the counter. Generated by <code>design/logo/final.mjs</code>. The spec is in <code>BRAND.md</code>.</p>
+
+<section>
+  <h2>Primary lockup</h2>
+  <div class="row">
+    ${fig('svg/bloktris-stacked-dark.svg', 'navy hero full', 'Stacked, on navy (primary)')}
+    ${fig('svg/bloktris-stacked-light.svg', 'light hero full', 'Stacked, on warm white')}
+  </div>
+</section>
+
+<section>
+  <h2>Construction</h2>
+  <div class="row">
+    <figure>${construction}<figcaption>6 × 6 grid of 100-unit cells. Radius 16, inset 2.5. Pieces meet only at corners.</figcaption></figure>
+    <table>
+      <tr><th></th><th>Key</th><th>Role</th><th>Piece</th><th>Cells</th><th>Colour</th></tr>
+      ${pieceRows}
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Colour</h2>
+  <div class="row">${swatches}</div>
+</section>
+
+<section>
+  <h2>App icon</h2>
+  <div class="row">
+    ${fig('svg/bloktris-icon.svg', 'full', '1024 master (no text, no baked corners)')}
+    <figure><div class="grid"><span></span><span></span><img src="png/bloktris-icon-192.png" alt=""><span></span><span></span><span></span><span></span><span></span></div><figcaption>Among other apps</figcaption></figure>
+  </div>
+  <h2 style="margin-top:24px">Size checks (actual exported PNGs)</h2>
+  <div class="row">${sizes}</div>
+</section>
+
+<section>
+  <h2>Android adaptive icon</h2>
+  <div class="row">
+    ${adaptive('circle', 'Circle mask')}
+    ${adaptive('squircle', 'Squircle mask')}
+    ${adaptive('square', 'Rounded-square mask')}
+    <figure><div class="themed"><img src="png/app/adaptive-monochrome.png" alt=""></div><figcaption>Themed (monochrome layer)</figcaption></figure>
+    ${fig('png/app/adaptive-logo.png', 'check full', 'Foreground layer (transparent)')}
+  </div>
+</section>
+
+<section>
+  <h2>Variants</h2>
+  <div class="row">
+    ${fig('svg/bloktris-emblem-dark.svg', 'navy', 'Emblem, dark')}
+    ${fig('svg/bloktris-emblem-light.svg', 'light', 'Emblem, light')}
+    ${fig('svg/bloktris-emblem-black.svg', 'white', 'One colour, black')}
+    ${fig('svg/bloktris-emblem-white.svg', 'navy', 'One colour, white')}
+    ${fig('svg/bloktris-stacked-black.svg', 'white full', 'Lockup, black')}
+    ${fig('svg/bloktris-stacked-white.svg', 'navy full', 'Lockup, white')}
+    ${fig('svg/bloktris-wordmark-warm-white.svg', 'navy', 'Wordmark, warm white')}
+    ${fig('svg/bloktris-wordmark-navy.svg', 'light', 'Wordmark, navy')}
+  </div>
+</section>
+
+<section>
+  <h2>In the app</h2>
+  <div class="row">
+    ${fig('png/app/logo-stacked.png', 'app', 'Home screen (assets/logo-stacked.png)')}
+    ${fig('png/app/splash.png', 'app', 'Splash on #0E0F14 (assets/splash.png)')}
+  </div>
+</section>
+</body>
+</html>
+`;
+}
+writeFileSync(join(OUT, 'preview.html'), previewHtml());
+
 // ---- PNG export (headless Chrome / Edge) ------------------------------------
 if (process.argv.includes('--png')) {
   const browser = [

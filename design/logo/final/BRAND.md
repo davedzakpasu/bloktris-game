@@ -76,6 +76,7 @@ Montserrat ExtraBold installed.
 
 | File | Use |
 |---|---|
+| `preview.html` | One-page presentation of the final set: lockups, construction, colours, icon sizes, Android masks, variants, in-app use |
 | `svg/bloktris-stacked-dark.svg` / `-light.svg` | Primary lockup on navy / warm white |
 | `svg/bloktris-stacked-*-transparent.svg` | Lockup with no background |
 | `svg/bloktris-stacked-black.svg` / `-white.svg` | One-colour lockups |
