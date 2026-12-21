@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect id="background" width="1024" height="1024" fill="#071426"/>
+  <g id="emblem" transform="translate(237.91 149.67) scale(1.1264)">
+    <g id="plus-piece" fill="#FFB900">
+      <rect x="202.5" y="2.5" width="95" height="95" rx="12"/>
+      <rect x="102.5" y="102.5" width="95" height="95" rx="12"/>
+      <rect x="202.5" y="102.5" width="95" height="95" rx="12"/>
+      <rect x="302.5" y="102.5" width="95" height="95" rx="12"/>
+      <rect x="202.5" y="202.5" width="95" height="95" rx="12"/>
+    </g>
+    <g id="l-piece" fill="#0799F2">
+      <rect x="2.5" y="202.5" width="95" height="95" rx="12"/>
+      <rect x="2.5" y="302.5" width="95" height="95" rx="12"/>
+      <rect x="2.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="2.5" y="502.5" width="95" height="95" rx="12"/>
+      <rect x="102.5" y="502.5" width="95" height="95" rx="12"/>
+    </g>
+    <g id="t-piece" fill="#A934D0">
+      <rect x="402.5" y="302.5" width="95" height="95" rx="12"/>
+      <rect x="202.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="302.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="402.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="402.5" y="502.5" width="95" height="95" rx="12"/>
+    </g>
+  </g>
+</svg>

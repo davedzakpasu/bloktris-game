@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+  <rect id="background" width="1200" height="1200" fill="#FFF9EF"/>
+  <g id="emblem" transform="translate(366.67 200) scale(0.93333)">
+    <g id="plus-piece" fill="#FFB900">
+      <rect x="202.5" y="2.5" width="95" height="95" rx="12"/>
+      <rect x="102.5" y="102.5" width="95" height="95" rx="12"/>
+      <rect x="202.5" y="102.5" width="95" height="95" rx="12"/>
+      <rect x="302.5" y="102.5" width="95" height="95" rx="12"/>
+      <rect x="202.5" y="202.5" width="95" height="95" rx="12"/>
+    </g>
+    <g id="l-piece" fill="#0799F2">
+      <rect x="2.5" y="202.5" width="95" height="95" rx="12"/>
+      <rect x="2.5" y="302.5" width="95" height="95" rx="12"/>
+      <rect x="2.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="2.5" y="502.5" width="95" height="95" rx="12"/>
+      <rect x="102.5" y="502.5" width="95" height="95" rx="12"/>
+    </g>
+    <g id="t-piece" fill="#A934D0">
+      <rect x="402.5" y="302.5" width="95" height="95" rx="12"/>
+      <rect x="202.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="302.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="402.5" y="402.5" width="95" height="95" rx="12"/>
+      <rect x="402.5" y="502.5" width="95" height="95" rx="12"/>
+    </g>
+  </g>
+  <text id="wordmark" x="600" y="990" text-anchor="middle" fill="#071426" font-family="Montserrat, 'Montserrat ExtraBold', sans-serif" font-weight="800" font-size="168" letter-spacing="10">BLOKTRIS</text>
+</svg>

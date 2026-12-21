@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-25 0 550 600" width="550" height="600">
+  <g id="plus-piece" fill="#071426">
+    <rect x="202.5" y="2.5" width="95" height="95" rx="12"/>
+    <rect x="102.5" y="102.5" width="95" height="95" rx="12"/>
+    <rect x="202.5" y="102.5" width="95" height="95" rx="12"/>
+    <rect x="302.5" y="102.5" width="95" height="95" rx="12"/>
+    <rect x="202.5" y="202.5" width="95" height="95" rx="12"/>
+  </g>
+  <g id="l-piece" fill="#071426">
+    <rect x="-22.5" y="202.5" width="95" height="95" rx="12"/>
+    <rect x="-22.5" y="302.5" width="95" height="95" rx="12"/>
+    <rect x="-22.5" y="402.5" width="95" height="95" rx="12"/>
+    <rect x="-22.5" y="502.5" width="95" height="95" rx="12"/>
+    <rect x="77.5" y="502.5" width="95" height="95" rx="12"/>
+  </g>
+  <g id="t-piece" fill="#071426">
+    <rect x="427.5" y="302.5" width="95" height="95" rx="12"/>
+    <rect x="227.5" y="402.5" width="95" height="95" rx="12"/>
+    <rect x="327.5" y="402.5" width="95" height="95" rx="12"/>
+    <rect x="427.5" y="402.5" width="95" height="95" rx="12"/>
+    <rect x="427.5" y="502.5" width="95" height="95" rx="12"/>
+  </g>
+</svg>
