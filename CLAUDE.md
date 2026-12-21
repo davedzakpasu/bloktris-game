@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Bloktris is an Expo (SDK 53) / React Native 0.79 / React 19 game: Blokus-style polyomino placement on a 20×20 board for 4 seats (1 human + 3 bots, or 4 humans hot-seat). Runs on Android, iOS and web (react-native-web).
+
+## Commands
+
+```powershell
+npm start            # Expo dev server (also: npm run android | ios | web)
+npx tsc --noEmit     # type-check (strict, extends expo/tsconfig.base)
+npm run format       # Prettier: single quotes, semicolons, trailing commas
+```
+
+- **Lint**: `npm run lint` uses POSIX env-prefix syntax (`ESLINT_USE_FLAT_CONFIG=false eslint ...`), which fails in PowerShell/cmd. On Windows run `$env:ESLINT_USE_FLAT_CONFIG='false'; npx eslint . --ext .ts,.tsx`. Config is legacy `.eslintrc.cjs` (TS + react + `react-native/all`).
+- **Tests**: Jest with the `jest-expo` preset (`jest.config.js`; keep Jest config there only, not in `package.json`). Component tests use `@testing-library/react-native` v13, whose matchers (`toBeOnTheScreen`, …) register automatically on import. `jest.setup.js` mocks AsyncStorage (official in-memory mock) and stubs `react-native-svg` (15.16 won't load under jest with RN 0.79). Logic tests sit next to the source (`src/**/*.test.ts`), component tests in `tests/`. Tests that render `App` also mock `src/sfx` (needs native `expo-av`) and `react-native-safe-area-context` (its `jest/mock` default export).
+  ```powershell
+  npm test
+  npx jest src/rules.test.ts      # one file
+  npx jest -t "first move"        # one test by name
+  ```
+  Components that animate (e.g. the dice `Prompt`) need `jest.useFakeTimers()` + `act(() => jest.runAllTimers())` to finish `Animated` callbacks. `react-test-renderer` must stay pinned to the exact `react` version. Jest runs as iOS, so `useNativeDriver: true` animations never change JS-side styles: assert that `Animated.timing` was called rather than on opacity.
+
+## Architecture
+
+**Entry**: `index.ts` registers `App.tsx`, which wraps everything in `SafeAreaProvider` + `GameProvider`, shows the splash/main menu (New game / Resume), then renders `src/ui/HUD.tsx` for gameplay.
+
+**State** — a single `useReducer` exposed through `useGame()` (`src/GameProvider.tsx`):
+- `src/state/reducer.ts` holds all actions: `START`, `HUMAN_ROLL`, `BOT_ROLL`, `PLACE`, `SKIP`, `MARK_ROLL_SHOWN`, `HYDRATE`. `src/state/helpers.ts` builds the board/players and scores.
+- `GameState` (`src/types.ts`): `board[y][x]` holds `PlayerId | null`; `players` is indexed by `PlayerId` (0..3 = blue, yellow, red, green; corners TL, TR, BR, BL per `PLAYER_CORNERS` in `rules.ts`). `meta: MatchMeta` carries pre-game/UI state (seed, roll queue, rolls, tie-breaks, `order`, overlay flags).
+- **Pre-game dice roll decides turn order**. Rolls are deterministic from `meta.rngSeed` (mulberry32 seeded by strings like `${seed}-H-${id}`, `-B-`, `-TB-` for tie-breaks). Once order is resolved, players are **re-seated** so that `players[i]` is the i-th to move and takes color/corner i — seat ids in `meta.rolls` refer to the *original* seats, `meta.order` maps new position → old seat. Keep this remapping in mind when touching roll or player code.
+- The reducer is the rules authority: `PLACE`/`SKIP` are ignored unless it is that player's turn of a live match (`canAct`), and `PLACE` also needs a held piece, a real orientation of it and a legal cell (`isValidPlacement`). After each one it recomputes scores and `active` (has any legal move), then picks winners once via `pickWinners` (lowest remaining squares) when `isGameOver`. `applyMove` (`rules.ts`) only paints; it never decides winners. `SKIP` is a permanent pass and hands the turn to `nextPlayer`.
+- **Persistence** (`src/persist.ts`): the provider auto-saves the whole `GameState` as JSON (key `bloktris.match.v1`) via AsyncStorage (native storage on device, `localStorage` on web) and loads it once on mount. `loadMatch` returns `unknown`: the save is untrusted and only becomes state through `HYDRATE`, whose `sanitizeSavedState` clamps everything and rejects saves made mid dice-roll. `HYDRATE` is ignored once a match is in the provider (the async load can resolve after `START`). The home screen shows **Resume** when `isResumable(state)`. Changing the `GameState` shape affects saved matches; bump the key if it's incompatible.
+
+**Game logic (pure, framework-free, unit-testable)**:
+- `src/pieces.ts` — the 21 piece definitions (`PIECES`), sizes, and precomputed `ORIENTATIONS`.
+- `src/shape.ts` — `Shape` (2D 0/1 matrix) utilities: `rotate90`, `flipH`, `normalize`, `orientationsOf`. Placement is `shape` + top-left `at` coordinate.
+- `src/rules.ts` — bounds, overlap, same-color side-contact ban, corner-contact requirement, first-move-covers-corner, `isLegalMove`, `applyMove`, `hasAnyLegalMove`, `isGameOver`.
+- `src/bots.ts` — `botMove` brute-forces every remaining piece × orientation × cell and scores by diagonal mobility, outward distance and piece size; returns `null` when the bot must skip.
+
+**UI** (`src/ui/`):
+- `HUD.tsx` is the orchestrator (large file): piece selection, rotate/flip, drag/ghost placement on `Board.tsx`, the dice-roll overlay flow (`diceRoll/`), bot turn scheduling (it calls `botMove` on a timer and dispatches `PLACE`/`SKIP`), game-over confetti, help modal. `hudUtils.ts` holds its pure helpers.
+- `src/ui/hud/*` (BotController, BoardControls, ConfirmExitOverlay, RollPrompt) are extracted pieces of the HUD that are **not currently imported anywhere** — HUD still contains its own inline versions. Check which copy is live before editing.
+- Theming via `usePalette()` in `theme.ts` (light/dark + player colors); `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-av with WebAudio fallback; assets in `assets/sfx/`). Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
+
+`res/` contains design/reference images, not app assets (the app uses `assets/`).

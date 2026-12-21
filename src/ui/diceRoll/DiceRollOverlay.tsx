@@ -1,0 +1,79 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Modal, View } from 'react-native';
+import { usePalette } from '../theme';
+import { Prompt } from './Prompt';
+import { Result } from './Result';
+import { diceRollStyles } from './diceRollStyles';
+
+export type RollRow = { color: string; value: number };
+export type Mode = 'prompt' | 'result';
+export type PartialSeat = { seat: number; value: number | null };
+
+export type DiceRollOverlayProps =
+  | ({
+      visible: boolean;
+    } & {
+      mode: 'prompt';
+      rollerLabel?: string;
+      onRoll?: () => void;
+      revealedValue?: number | null;
+      lockRollButton?: boolean;
+      partial: PartialSeat[];
+      rollerKey?: number | string;
+      autoPlay?: boolean;
+      onAutoDone?: () => void;
+      visible: boolean;
+    })
+  | ({
+      visible: boolean;
+    } & {
+      mode: 'result';
+      rolls: RollRow[];
+      onDone?: () => void;
+      tieBreaks?: Record<number, { from: number; to: number }>;
+    });
+
+export const DiceRollOverlay: React.FC<DiceRollOverlayProps> = (props) => {
+  const pal = usePalette();
+  const styles = useMemo(() => diceRollStyles(pal), [pal]);
+
+  // Entry spring animation
+  const scaleIn = useRef(new Animated.Value(0.94)).current;
+  useEffect(() => {
+    const anim = Animated.spring(scaleIn, {
+      toValue: 1,
+      useNativeDriver: true,
+      friction: 7,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [scaleIn]);
+
+  return (
+    <Modal
+      transparent
+      visible={props.visible}
+      animationType="fade"
+      statusBarTranslucent
+    >
+      <View style={[styles.backdrop, { backgroundColor: pal.backdrop }]}>
+        <Animated.View
+          style={[
+            styles.card,
+            {
+              backgroundColor: pal.card,
+              borderColor: pal.grid,
+              transform: [{ scale: scaleIn }],
+            },
+          ]}
+        >
+          {props.mode === 'prompt' ? (
+            <Prompt {...props} />
+          ) : (
+            <Result rolls={props.rolls} onDone={props.onDone} />
+          )}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { useGame } from "../../GameProvider";
-import { DiceRollOverlay } from "../DiceRollOverlay";
+import React, { useEffect, useState } from 'react';
+import { useGame } from '../../GameProvider';
+import { DiceRollOverlay } from '../diceRoll/DiceRollOverlay';
 
 export const RollPrompt: React.FC<{ onRollResultsDone?: () => void }> = ({
   onRollResultsDone,
@@ -16,13 +16,13 @@ export const RollPrompt: React.FC<{ onRollResultsDone?: () => void }> = ({
     overlaySeatId != null
       ? (() => {
           const humans = state.players.filter((p) => !p.isBot).length;
-          return humans === 1 ? "You" : `Player ${overlaySeatId + 1}`;
+          return humans === 1 ? 'You' : `Player ${overlaySeatId + 1}`;
         })()
       : undefined;
 
   const currentRollValue =
     overlaySeatId != null
-      ? state.meta?.rolls?.find((r) => r.id === overlaySeatId)?.value ?? null
+      ? (state.meta?.rolls?.find((r) => r.id === overlaySeatId)?.value ?? null)
       : null;
 
   const partial = (state.meta?.rolls ?? [])
@@ -40,7 +40,7 @@ export const RollPrompt: React.FC<{ onRollResultsDone?: () => void }> = ({
 
   const dismissRollResults = () => {
     setShowRollResults(false);
-    dispatch({ type: "MARK_ROLL_SHOWN" });
+    dispatch({ type: 'MARK_ROLL_SHOWN' });
     onRollResultsDone?.();
   };
 
@@ -48,11 +48,12 @@ export const RollPrompt: React.FC<{ onRollResultsDone?: () => void }> = ({
     <>
       {rollPending && nextRollerLabel && (
         <DiceRollOverlay
+          visible={rollPending || showRollResults}
           mode="prompt"
           rollerLabel={nextRollerLabel}
           onRoll={() => {
             const justRolled = nextRollerId;
-            dispatch({ type: "HUMAN_ROLL" });
+            dispatch({ type: 'HUMAN_ROLL' });
             if (justRolled != null) {
               setRollFreezeSeat(justRolled);
               setTimeout(() => setRollFreezeSeat(null), 1000);
@@ -66,6 +67,7 @@ export const RollPrompt: React.FC<{ onRollResultsDone?: () => void }> = ({
       )}
       {showRollResults && state.meta?.lastRoll && (
         <DiceRollOverlay
+          visible={rollPending || showRollResults}
           mode="result"
           rolls={state.meta.lastRoll}
           tieBreaks={state.meta?.tieBreaks || {}}

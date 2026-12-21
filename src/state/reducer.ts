@@ -1,18 +1,23 @@
 import { BOARD_SIZE } from '../constants';
-import { ALL_PIECE_IDS } from '../pieces';
+import { ALL_PIECE_IDS, ORIENTATIONS } from '../pieces';
 import {
   PLAYER_COLORS,
   applyMove,
   hasAnyLegalMove,
   isGameOver,
+  isLegalMove,
+  nextPlayer,
+  pickWinners,
 } from '../rules';
 import {
   GameState,
+  MatchMeta,
   PieceId,
   PlacedPiece,
   PlayerColor,
   PlayerId,
   PlayerState,
+  Shape,
 } from '../types';
 import { buildPlayers, makeEmptyBoard, scoreForRemaining } from './helpers';
 
@@ -46,6 +51,23 @@ function makeMatchId() {
 }
 
 /** ---------- Helpers ---------- */
+/** An integer seat id 0..3 (rejects -1, 1.5, NaN, strings). */
+const isSeat = (n: unknown): n is PlayerId =>
+  Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 3;
+
+/** A non-empty rectangular grid of 0/1 cells. */
+const isShape = (v: unknown): v is Shape =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  Array.isArray(v[0]) &&
+  v[0].length > 0 &&
+  v.every(
+    (row) =>
+      Array.isArray(row) &&
+      row.length === v[0].length &&
+      row.every((c) => c === 0 || c === 1),
+  );
+
 function normalizeBoard(b: unknown): (PlayerId | null)[][] {
   const size = BOARD_SIZE;
   if (!Array.isArray(b) || b.length === 0) return makeEmptyBoard();
@@ -54,7 +76,7 @@ function normalizeBoard(b: unknown): (PlayerId | null)[][] {
     Array.from({ length: size }, (_, x) => {
       const row = Array.isArray(rows[y]) ? (rows[y] as unknown[]) : null;
       const cell = row && row[x];
-      return typeof cell === 'number' ? ((cell % 4) as PlayerId) : null;
+      return isSeat(cell) ? cell : null;
     }),
   );
   return out;
@@ -98,19 +120,35 @@ function sanitizeSavedState(raw: unknown): GameState | null {
     const obj = raw as Record<string, unknown>;
     if (!Array.isArray(obj.players) || obj.players.length !== 4) return null;
 
+    const rawMeta =
+      obj.meta && typeof obj.meta === 'object'
+        ? (obj.meta as Record<string, unknown>)
+        : {};
+    // Saved mid dice-roll: seats were never re-ordered, so there is nothing
+    // worth resuming. Start fresh instead of resuming a half-set-up match.
+    if (rawMeta.rollPending || (rawMeta.lastRoll && !rawMeta.showedRollOnce))
+      return null;
+
     let board = normalizeBoard(obj.board);
     const rawHistory = Array.isArray(obj.history)
       ? (obj.history as unknown[])
       : [];
 
-    const isPlacedPiece = (mv: unknown): mv is PlacedPiece =>
-      !!mv &&
-      typeof mv === 'object' &&
-      typeof (mv as { player?: unknown }).player === 'number' &&
-      typeof (mv as { at?: unknown }).at === 'object' &&
-      typeof (mv as { at?: { x?: unknown } }).at?.x === 'number' &&
-      typeof (mv as { at?: { y?: unknown } }).at?.y === 'number' &&
-      Array.isArray((mv as { shape?: unknown }).shape);
+    const isPlacedPiece = (mv: unknown): mv is PlacedPiece => {
+      if (!mv || typeof mv !== 'object') return false;
+      const m = mv as Record<string, unknown>;
+      const at = m.at as Record<string, unknown> | null | undefined;
+      return (
+        isSeat(m.player) &&
+        typeof m.pieceId === 'string' &&
+        (ALL_PIECE_IDS as readonly string[]).includes(m.pieceId) &&
+        !!at &&
+        typeof at === 'object' &&
+        Number.isInteger(at.x) &&
+        Number.isInteger(at.y) &&
+        isShape(m.shape)
+      );
+    };
 
     const history: PlacedPiece[] = rawHistory.filter(
       isPlacedPiece,
@@ -142,7 +180,7 @@ function sanitizeSavedState(raw: unknown): GameState | null {
       const p = playersById.get(id);
       const rawRemaining = p?.['remaining'];
       const remaining = Array.isArray(rawRemaining)
-        ? (rawRemaining as unknown[]).filter(isPieceId)
+        ? [...new Set((rawRemaining as unknown[]).filter(isPieceId))]
         : [...ALL_PIECE_IDS];
       const rawColor = p?.['color'];
       const color =
@@ -157,7 +195,8 @@ function sanitizeSavedState(raw: unknown): GameState | null {
         hasPlayed: !!p?.['hasPlayed'],
         isBot: !!p?.['isBot'],
         score: 0, // recompute below
-        active: true, // recompute below
+        // Keep a voluntary pass (Skip) across resume; re-checked below.
+        active: p?.['active'] !== false,
       };
     });
 
@@ -172,30 +211,25 @@ function sanitizeSavedState(raw: unknown): GameState | null {
     for (const p of players) p.score = scoreForRemaining(p.remaining);
 
     // Current player clamp
-    const current: PlayerId = ((typeof obj.current === 'number'
-      ? obj.current
-      : 0) % 4) as PlayerId;
+    const current: PlayerId = isSeat(obj.current) ? obj.current : 0;
 
     // Winner ids normalization (ensure null or int[])
     let winnerIds: PlayerId[] | null = null;
-    if (Array.isArray(obj.winnerIds) && obj.winnerIds.length) {
-      winnerIds = obj.winnerIds.map((n) => (Number(n) % 4) as PlayerId);
+    if (Array.isArray(obj.winnerIds)) {
+      const ids = [...new Set(obj.winnerIds.filter(isSeat))];
+      if (ids.length) winnerIds = ids;
     }
 
-    // Meta defaults
-    const rawMeta = obj.meta;
-    const metaSource =
-      rawMeta && typeof rawMeta === 'object'
-        ? (rawMeta as Record<string, unknown>)
-        : {};
-    const meta = {
-      ...metaSource,
+    // Meta: keep only what a resumed match needs. Roll bookkeeping (order,
+    // rolls, queues) is spent once seats are set and must not be replayed.
+    const meta: MatchMeta = {
       matchId:
-        typeof metaSource['matchId'] === 'string'
-          ? (metaSource['matchId'] as string)
-          : makeMatchId(),
-      rollPending: !!metaSource['rollPending'] && false, // never resume into roll UI
-      showedRollOnce: true, // suppress roll overlay after resume
+        typeof rawMeta.matchId === 'string' ? rawMeta.matchId : makeMatchId(),
+      ...(typeof rawMeta.rngSeed === 'string'
+        ? { rngSeed: rawMeta.rngSeed }
+        : {}),
+      rollPending: false,
+      showedRollOnce: true,
       hydrated: true,
     };
 
@@ -205,14 +239,13 @@ function sanitizeSavedState(raw: unknown): GameState | null {
     // Refresh active flags using current rules
     s.players = s.players.map((p) => ({
       ...p,
-      active: hasAnyLegalMove(s.players, p.id, s.board),
+      active: p.active && hasAnyLegalMove(s.players, p.id, s.board),
       score: scoreForRemaining(p.remaining),
     }));
 
     // If persisted state forgot winners but game is effectively over, compute them
     if (!s.winnerIds && isGameOver(s.players, s.board)) {
-      const best = Math.min(...s.players.map((p) => p.score));
-      s.winnerIds = s.players.filter((p) => p.score === best).map((p) => p.id);
+      s.winnerIds = pickWinners(s.players);
     }
 
     // Clamp current to a still-active slot if the saved one is unusable
@@ -247,7 +280,7 @@ export type Action =
     }
   | { type: 'SKIP'; pid: PlayerId }
   | { type: 'MARK_ROLL_SHOWN' }
-  | { type: 'HYDRATE'; payload: GameState };
+  | { type: 'HYDRATE'; payload: unknown }; // raw save; sanitized here
 
 /** ---------- Initial ---------- */
 export const initial: GameState = {
@@ -258,6 +291,63 @@ export const initial: GameState = {
   winnerIds: null,
   meta: {}, // see types.ts MatchMeta
 };
+
+/** ---------- Turn guards ---------- */
+
+/** True while the dice roll or its results screen is still up. */
+function inPreGame(state: GameState): boolean {
+  const m = state.meta;
+  return !!m?.rollPending || (!!m?.lastRoll && !m?.showedRollOnce);
+}
+
+/** A match worth offering "Resume" for: started, past the dice roll, unfinished. */
+export function isResumable(state: GameState): boolean {
+  return (
+    state.players.length === 4 &&
+    !state.winnerIds &&
+    !inPreGame(state) &&
+    state.history.length > 0
+  );
+}
+
+/** Is it `pid`'s turn in a running match (past the dice roll, not over)?
+ *  SKIP needs only this, so a turn can always be moved on. */
+function canAct(state: GameState, pid: PlayerId): boolean {
+  return (
+    !state.winnerIds &&
+    !inPreGame(state) &&
+    pid === state.current &&
+    !!state.players[pid]
+  );
+}
+
+function sameShape(a: Shape, b: Shape): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (row, y) =>
+        Array.isArray(b[y]) &&
+        row.length === b[y].length &&
+        row.every((v, x) => !!v === !!b[y][x]),
+    )
+  );
+}
+
+/** PLACE is accepted only for the current player, with a piece they still
+ *  hold, in one of that piece's real orientations, on a legal cell. */
+function isValidPlacement(
+  state: GameState,
+  action: Extract<Action, { type: 'PLACE' }>,
+): boolean {
+  const { pid, pieceId, shape, at } = action;
+  if (!canAct(state, pid) || !state.players[pid].active) return false;
+  const remaining: readonly string[] = state.players[pid].remaining;
+  if (!remaining.includes(pieceId)) return false;
+  if (!Array.isArray(shape) || !shape.length) return false;
+  if (!ORIENTATIONS[pieceId as PieceId].some((o) => sameShape(o, shape)))
+    return false;
+  return isLegalMove(state, pid, shape, at);
+}
 
 /** ---------- Reducer ---------- */
 export function reducer(state: GameState, action: Action): GameState {
@@ -518,6 +608,7 @@ export function reducer(state: GameState, action: Action): GameState {
     }
 
     case 'PLACE': {
+      if (!isValidPlacement(state, action)) return state;
       const next = applyMove(
         state,
         action.pid,
@@ -533,26 +624,23 @@ export function reducer(state: GameState, action: Action): GameState {
         score: scoreForRemaining(p.remaining),
       }));
 
-      if (isGameOver(next.players, next.board) && !next.winnerIds) {
-        const best = Math.min(...next.players.map((p) => p.score));
-        next.winnerIds = next.players
-          .filter((p) => p.score === best)
-          .map((p) => p.id);
-      }
+      // Decide winners only from the refreshed scores above.
+      next.winnerIds = isGameOver(next.players, next.board)
+        ? pickWinners(next.players)
+        : null;
       return next;
     }
 
     case 'SKIP': {
+      if (!canAct(state, action.pid)) return state;
       const players = state.players
         .map((p) => (p.id === action.pid ? { ...p, active: false } : { ...p }))
         .map((p) => ({ ...p, score: scoreForRemaining(p.remaining) }));
 
-      const current = ((state.current + 1) % 4) as PlayerId;
+      // Hand the turn to the next seat that can still move, not just +1.
+      const current = nextPlayer(players, action.pid, state.board);
       const winnerIds = isGameOver(players, state.board)
-        ? (() => {
-            const best = Math.min(...players.map((p) => p.score));
-            return players.filter((p) => p.score === best).map((p) => p.id);
-          })()
+        ? pickWinners(players)
         : null;
 
       return { ...state, players, current, winnerIds };
@@ -594,6 +682,9 @@ export function reducer(state: GameState, action: Action): GameState {
     }
 
     case 'HYDRATE': {
+      // A save only restores into an empty provider: never over a match the
+      // user already started (the async load can resolve after START).
+      if (state.players.length > 0) return state;
       const s = sanitizeSavedState(action.payload);
       return s ? s : state;
     }

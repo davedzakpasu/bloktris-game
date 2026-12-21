@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Animated,
   BackHandler,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -17,22 +18,20 @@ import { useGame } from '../GameProvider';
 import { shadow } from '../helpers/shadow';
 import { clearMatch, saveMatch } from '../persist';
 import { isLegalMove } from '../rules';
-import type { GameState, PieceId, PlayerId } from '../types';
-import { AppLogo } from './AppLogo';
+import type { PieceId, PlayerId, Shape } from '../types';
 import { Board } from './Board';
 import { BottomSheet } from './BottomSheet';
 import { PaletteFab } from './buttons/PaletteFab';
 import { Confetti } from './Confetti';
-import { DiceRollOverlay } from './DiceRollOverlay';
+import { DiceRollOverlay } from './diceRoll/DiceRollOverlay';
+import { HelpModal } from './HelpModal';
+import { centerCellFor, firstLegalNear, flipH, rotate90 } from './hudUtils';
 import { PlaceIcon, RotateIcon } from './icons/icons';
 import { PlaceIconFilled, RotateIconFilled } from './icons/iconsFilled';
 import { FlipIcon, FlipIconFilled } from './icons/iconsFlip';
 import { PiecePalette } from './PiecePalette';
-import { ShortcutTooltip } from './ShortcutTooltip';
 import { usePalette } from './theme';
 import { TopBar } from './TopBar';
-
-type Shape = number[][];
 
 const MIN_CELL = 16;
 const MAX_CELL = 34;
@@ -49,45 +48,6 @@ const COLORS = {
   transparent: 'transparent',
 } as const;
 
-function centerCellFor(shape: Shape) {
-  const h = shape.length;
-  const w = shape[0].length;
-  const x = Math.max(0, Math.floor((BOARD_SIZE - w) / 2));
-  const y = Math.max(0, Math.floor((BOARD_SIZE - h) / 2));
-  return { x, y };
-}
-
-function rotate90(m: Shape): Shape {
-  const h = m.length,
-    w = m[0].length;
-  const out = Array.from({ length: w }, () => Array(h).fill(0));
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) out[x][h - 1 - y] = m[y][x];
-  return out;
-}
-
-function flipH(m: Shape): Shape {
-  return m.map((r) => [...r].reverse());
-}
-
-function firstLegalNear(
-  state: GameState,
-  pid: PlayerId,
-  shape: number[][],
-  seedCell: { x: number; y: number },
-) {
-  const maxR = BOARD_SIZE; // small board; cheap spiral search
-  for (let r = 0; r < maxR; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const at = { x: seedCell.x + dx, y: seedCell.y + dy };
-        if (isLegalMove(state, pid, shape, at)) return at;
-      }
-    }
-  }
-  return seedCell; // fallback
-}
-
 export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const { state, dispatch } = useGame();
   const pal = usePalette();
@@ -96,7 +56,6 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const isWide = Platform.OS === 'web' && vw >= 1024;
   // const TOPBAR_H = 48;
   const introA = React.useRef(new Animated.Value(0)).current;
-  const [showShortcuts, setShowShortcuts] = useState(true);
   const [pending, setPending] = useState<{
     pieceId: PieceId;
     shape: Shape;
@@ -198,6 +157,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     [state.players],
   );
   const [showRollResults, setShowRollResults] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // Human roll “freeze” to avoid tap-spam and to keep the prompt up while value reveals
   const [rollFreezeSeat, setRollFreezeSeat] = React.useState<number | null>(
@@ -307,6 +267,14 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     botShowcaseSeat !== null ||
     (!!state.meta?.lastRoll && !state.meta?.showedRollOnce);
 
+  // Humans may only pick, move, place or skip on their own turn of a live match.
+  const inputLocked = preGameOverlayUp || !!cur?.isBot || !!state.winnerIds;
+
+  // A piece picked on one turn must not carry over to the next player.
+  useEffect(() => {
+    setPending(null);
+  }, [state.current]);
+
   const dismissRollResults = () => {
     // SFX
     playStart();
@@ -323,17 +291,23 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     showcaseStartedRef.current = false;
   };
 
-  // After roll resolves, show results once
+  // After roll resolves, show results once. HUMAN_ROLL fills in bot rolls
+  // itself, so this must fire with or without bots — otherwise
+  // MARK_ROLL_SHOWN is never dispatched and the match never starts.
   useEffect(() => {
-    const anyBots = state.players.some((p) => p.isBot);
-    if (!rollPending && state.meta?.lastRoll && !state.meta?.showedRollOnce) {
-      if (!anyBots) setShowRollResults(true); // hot-seat only
+    if (
+      !rollPending &&
+      botShowcaseSeat === null &&
+      state.meta?.lastRoll &&
+      !state.meta?.showedRollOnce
+    ) {
+      setShowRollResults(true);
     }
   }, [
     rollPending,
+    botShowcaseSeat,
     state.meta?.lastRoll,
     state.meta?.showedRollOnce,
-    state.players,
   ]);
 
   // Phase-aware key so human→bot transitions always remount prompt
@@ -344,8 +318,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     'none';
   const rollerKey = `${phaseKey}:${overlaySeatId ?? -1}`;
 
-  // Auto-play bots when it's their turn
-  const botThinkingRef = React.useRef(false);
+  // Auto-play bots when it's their turn. There is deliberately no "thinking"
+  // lock: if state changes mid-think, the cleanup cancels the pending move and
+  // the rerun schedules a fresh one from the new state, so a bot can't be left
+  // stuck and never plays a move computed from stale state.
   useEffect(() => {
     const cur = state.current;
     const p = state.players[cur];
@@ -358,9 +334,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       return;
     }
 
-    if (!p?.isBot || state.winnerIds || botThinkingRef.current) return;
+    if (!p?.isBot || state.winnerIds) return;
 
-    botThinkingRef.current = true;
     setBotThinking(true);
 
     const t = setTimeout(() => {
@@ -376,20 +351,14 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           at: best.at,
         });
       }
-      botThinkingRef.current = false;
       setBotThinking(false);
     }, botDelay());
 
-    return () => clearTimeout(t);
-  }, [
-    state.current,
-    state.winnerIds,
-    state.players,
-    state.board,
-    state.meta?.rollPending,
-    state.meta?.lastRoll,
-    state.meta?.showedRollOnce,
-  ]);
+    return () => {
+      clearTimeout(t);
+      setBotThinking(false);
+    };
+  }, [state, dispatch]);
 
   // choose from palette -> spawn ghost centered
   const handleChoose = (pieceId: PieceId, shape: Shape) => {
@@ -427,7 +396,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     });
 
   const placeAt = (x: number, y: number) => {
-    if (!pending || preGameOverlayUp) return;
+    if (!pending || inputLocked) return;
     if (!isLegalMove(state, state.current, pending.shape, { x, y })) {
       playInvalid();
       return;
@@ -449,7 +418,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     isLegalMove(state, state.current, pending.shape, ghostCell);
 
   const placeAtHover = () => {
-    if (!pending || !ghostCell || preGameOverlayUp) {
+    if (!pending || !ghostCell || inputLocked) {
       playInvalid();
       return;
     }
@@ -490,6 +459,25 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     if (isMidGame) setConfirmExitOpen(true);
     else onExitHome();
   };
+
+  const anyOverlayUp =
+    !!state.meta?.rollPending ||
+    !!botShowcaseSeat ||
+    (!!state.meta?.lastRoll && !state.meta?.showedRollOnce) ||
+    confirmExitOpen ||
+    sheetOpen ||
+    !!state.winnerIds;
+
+  const curPlayer = state.players[state.current];
+  const paletteTitleShort =
+    preGameOverlayUp || !curPlayer
+      ? 'Rolling…'
+      : `${curPlayer.color.toUpperCase()} • ${curPlayer.remaining.length} left`;
+
+  const paletteTitle =
+    preGameOverlayUp || !curPlayer
+      ? 'Rolling for order…'
+      : `${curPlayer.color.toUpperCase()} • ${curPlayer.remaining.length} left (Choose a piece)`;
 
   // keep the latest onExitHome in a ref to avoid stale closures
   const onExitHomeRef = React.useRef<undefined | (() => void)>(onExitHome);
@@ -532,6 +520,15 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     return () => sub.remove();
   }, [isMidGame, confirmExitOpen]);
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = anyOverlayUp ? 'hidden' : prev;
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [anyOverlayUp]);
+
   // Web: warn on refresh/close if mid-game
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -549,8 +546,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onKey = (e: KeyboardEvent) => {
-      // Don’t allow shortcuts while roll overlay is up
-      if (preGameOverlayUp) return;
+      // Only on a human's own turn of a live match
+      if (inputLocked) return;
 
       const t = e.target as HTMLElement | null;
       const tag = t?.tagName?.toLowerCase();
@@ -584,28 +581,9 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pending, preGameOverlayUp]);
-
-  // Tooltip persistence
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    try {
-      const v = window.localStorage.getItem('bloktris.shortcuts.hidden');
-      if (v === '1') setShowShortcuts(false);
-    } catch (e) {
-      console.debug('[HUD] localStorage.getItem failed:', e);
-    }
-  }, []);
-
-  const showShortcutsNow = () => {
-    setShowShortcuts(true);
-    if (Platform.OS === 'web')
-      try {
-        window.localStorage.setItem('bloktris.shortcuts.hidden', '1');
-      } catch (e) {
-        console.debug('[HUD] localStorage.setItem failed:', e);
-      }
-  };
+    // No deps: re-subscribe each render so the handler never sees a stale
+    // ghostCell, pending piece or game state.
+  });
 
   const introScale = introA.interpolate({
     inputRange: [0, 1],
@@ -616,9 +594,11 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     outputRange: [0, 1],
   });
 
+  // Mount-only: fade the board in when the HUD opens on a live match (Resume,
+  // or returning from Home). A fresh match fades in from dismissRollResults
+  // instead, once its dice results are acknowledged.
   React.useEffect(() => {
-    if (!state.meta?.rollPending && !state.meta?.showedRollOnce) {
-      // Safety run on first render of a match
+    if (!preGameOverlayUp) {
       introA.setValue(0);
       Animated.timing(introA, {
         toValue: 1,
@@ -631,15 +611,11 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   return (
     <View style={[styles.container, { paddingTop: insets.top + TOPBAR_H + 8 }]}>
       <TopBar
-        matchId={state.meta?.matchId}
         botThinking={botThinking}
-        onHelpPress={showShortcutsNow}
+        onHelpPress={() => setHelpOpen(true)}
         onHomePress={requestExit}
       />
       <View style={styles.center}>
-        <View style={styles.logoRow}>
-          <AppLogo size={120} />
-        </View>
         {preGameOverlayUp ? (
           <Text style={[styles.turnText, { color: pal.text }]}>
             Rolling for order…
@@ -674,7 +650,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
                     : null
                 }
                 onGhostMove={(cell) => {
-                  if (preGameOverlayUp) return;
+                  if (inputLocked) return;
                   setGhostCell(cell);
                 }}
               />
@@ -742,7 +718,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             {/* Rail header (collapse) */}
             <View style={[styles.railHeader, { borderBottomColor: pal.grid }]}>
               <Text style={[{ color: pal.text }, styles.bold8]}>
-                {railOpen ? 'Palette' : ''}
+                {railOpen ? paletteTitleShort : ''}
               </Text>
               <Pressable
                 onPress={() => setRailOpen((v) => !v)}
@@ -768,7 +744,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
               >
                 <PiecePalette
                   onChoose={handleChoose}
-                  disabled={preGameOverlayUp}
+                  disabled={inputLocked}
                 />
               </ScrollView>
             ) : (
@@ -794,7 +770,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
                     : null
                 }
                 onGhostMove={(cell) => {
-                  if (preGameOverlayUp) return;
+                  if (inputLocked) return;
                   setGhostCell(cell);
                 }}
               />
@@ -854,79 +830,81 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           <BottomSheet
             open={sheetOpen}
             onClose={() => setSheetOpen(false)}
-            title="Palette"
+            title={paletteTitle}
           >
-            <ScrollView
-              style={styles.sheetScroll}
-              contentContainerStyle={styles.sheetScrollContent}
-            >
-              <PiecePalette
-                onChoose={(id, shape) => {
-                  handleChoose(id, shape);
-                  setSheetOpen(false);
-                }}
-                disabled={preGameOverlayUp}
-              />
-            </ScrollView>
+            <PiecePalette
+              onChoose={(id, shape) => {
+                handleChoose(id, shape);
+                setSheetOpen(false);
+              }}
+              disabled={inputLocked}
+            />
           </BottomSheet>
         </>
       )}
 
       {/* Confirm leave mid-game */}
       {confirmExitOpen && (
-        <View style={[styles.overlay, styles.overlayDim]}>
-          <View
-            style={[
-              styles.modal,
-              { backgroundColor: pal.card, borderColor: pal.grid },
-            ]}
-          >
-            <Text style={[styles.modalTitle, { color: pal.text }]}>
-              Leave this game?
-            </Text>
-            <Text style={[styles.modalText, { color: pal.text }]}>
-              Your current match will be discarded.
-            </Text>
-            <View style={styles.row}>
-              <Pressable
-                onPress={cancelExit}
-                style={[
-                  styles.button,
-                  styles.outlinedButton,
-                  { backgroundColor: pal.btnBg, borderColor: pal.grid },
-                ]}
-              >
-                <Text style={[styles.buttonText, { color: pal.btnText }]}>
-                  Stay
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={confirmExit}
-                style={[styles.button, { backgroundColor: pal.accent }]}
-              >
-                <Text style={[styles.buttonText, styles.whiteText]}>
-                  Leave game
-                </Text>
-              </Pressable>
+        <Modal
+          transparent
+          visible
+          onRequestClose={cancelExit}
+          animationType="fade"
+          statusBarTranslucent
+        >
+          <View style={[styles.overlay, styles.overlayDim]}>
+            <View
+              style={[
+                styles.modal,
+                { backgroundColor: pal.card, borderColor: pal.grid },
+              ]}
+            >
+              <Text style={[styles.modalTitle, { color: pal.text }]}>
+                Leave this game?
+              </Text>
+              <Text style={[styles.modalText, { color: pal.text }]}>
+                Your match is saved. Resume it from the home screen.
+              </Text>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={cancelExit}
+                  style={[
+                    styles.button,
+                    styles.outlinedButton,
+                    { backgroundColor: pal.btnBg, borderColor: pal.grid },
+                  ]}
+                >
+                  <Text style={[styles.buttonText, { color: pal.btnText }]}>
+                    Stay
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={confirmExit}
+                  style={[styles.button, { backgroundColor: pal.accent }]}
+                >
+                  <Text style={[styles.buttonText, styles.whiteText]}>
+                    Leave game
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           </View>
-        </View>
+        </Modal>
       )}
 
-      {showShortcuts && (
-        <ShortcutTooltip
-          onDismiss={() => {
-            setShowShortcuts(false);
-            if (Platform.OS === 'web')
-              try {
-                window.localStorage.setItem('bloktris.shortcuts.hidden', '1');
-              } catch (e) {
-                console.debug('[HUD] localStorage.setItem failed:', e);
-              }
-          }}
-          canPlace={canPlaceHere}
-        />
-      )}
+      <HelpModal
+        open={helpOpen}
+        onClose={() => {
+          setHelpOpen(false);
+          if (Platform.OS === 'web')
+            try {
+              window.localStorage.setItem('bloktris.shortcuts.hidden', '1');
+            } catch (e) {
+              console.debug('[HUD] localStorage.setItem failed:', e);
+            }
+        }}
+        canPlace={canPlaceHere}
+      />
 
       {/* Cancel / Skip row */}
       <View style={styles.row}>
@@ -938,7 +916,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         </Pressable>
         <Pressable
           onPress={() => dispatch({ type: 'SKIP', pid: state.current })}
-          style={[styles.smallButton, { backgroundColor: pal.btnBg }]}
+          disabled={inputLocked}
+          accessibilityState={{ disabled: inputLocked }}
+          style={[
+            styles.smallButton,
+            { backgroundColor: pal.btnBg },
+            inputLocked && styles.ctrlDisabled,
+          ]}
         >
           <Text style={{ color: pal.btnText }}>Skip</Text>
         </Pressable>
@@ -946,27 +930,18 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
       {/* ==== Single-overlay switch to prevent double-mounts ==== */}
       {(() => {
-        const overlay = React.useMemo(() => {
-          type OverlayPhase =
-            | 'humanPrompt'
-            | 'botShowcase'
-            | 'finalResults'
-            | null;
-          let phase: OverlayPhase = null;
-          if (rollPending && nextRollerLabel) phase = 'humanPrompt';
-          else if (botShowcaseSeat !== null) phase = 'botShowcase';
-          else if (showRollResults && state.meta?.lastRoll)
-            phase = 'finalResults';
-          return { phase };
-        }, [
-          rollPending,
-          nextRollerLabel,
-          botShowcaseSeat,
-          showRollResults,
-          state.meta?.lastRoll,
-        ]);
+        type OverlayPhase =
+          | 'humanPrompt'
+          | 'botShowcase'
+          | 'finalResults'
+          | null;
+        let phase: OverlayPhase = null;
+        if (rollPending && nextRollerLabel) phase = 'humanPrompt';
+        else if (botShowcaseSeat !== null) phase = 'botShowcase';
+        else if (showRollResults && state.meta?.lastRoll)
+          phase = 'finalResults';
 
-        switch (overlay.phase) {
+        switch (phase) {
           case 'humanPrompt': {
             // LOCK the button if: still frozen OR the queue head hasn't advanced yet after clicking.
             const lock =
@@ -975,6 +950,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
               nextRollerId == null;
             return (
               <DiceRollOverlay
+                visible={rollPending || showRollResults}
                 key={`overlay-human-${overlaySeatId ?? -1}`}
                 mode="prompt"
                 rollerLabel={nextRollerLabel!}
@@ -982,7 +958,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
                   const justRolled = nextRollerId;
                   if (justRolled == null) return;
                   setRollFreezeSeat(justRolled);
-                  dispatch({ type: 'HUMAN_ROLL' });
+                  setTimeout(() => {
+                    dispatch({ type: 'HUMAN_ROLL' });
+                    setTimeout(() => setRollFreezeSeat(null), 1500);
+                  }, 900);
                 }}
                 revealedValue={currentRollValue}
                 partial={partialHuman}
@@ -997,6 +976,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
               null;
             return (
               <DiceRollOverlay
+                visible={rollPending || showRollResults}
                 mode="prompt"
                 rollerLabel={`Bot ${botShowcaseSeat! + 1}`}
                 autoPlay
@@ -1012,9 +992,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           case 'finalResults': {
             return (
               <DiceRollOverlay
+                visible={rollPending || showRollResults}
                 key="overlay-result"
                 mode="result"
-                rolls={state.meta!.lastRoll}
+                rolls={state.meta!.lastRoll ?? []}
                 tieBreaks={state.meta?.tieBreaks || {}}
                 onDone={dismissRollResults}
               />
@@ -1027,101 +1008,102 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
       {/* End-game overlay with confetti */}
       {state.winnerIds && (
-        <View style={[styles.overlay, styles.overlayDim]}>
-          {confettiOn && <Confetti count={140} />}
-          <View
-            style={[
-              styles.endGameContainer,
-              { backgroundColor: pal.card, ...shadow(10) },
-            ]}
-          >
-            <Text style={[styles.endGameTitle, { color: pal.text }]}>
-              Game Over 🎉
-            </Text>
-            <Text style={[styles.endGameText, { color: pal.text }]}>
-              Winner{state.winnerIds.length > 1 ? 's' : ''}:{' '}
-              <Text
-                style={[
-                  { color: pal.player[state.winnerIds![0]].fill },
-                  styles.bold9,
-                ]}
-              >
-                {state.players[state.winnerIds![0]].color.toUpperCase()}
+        <Modal transparent visible animationType="fade" statusBarTranslucent>
+          <View style={[styles.overlay, styles.overlayDim]}>
+            {confettiOn && <Confetti count={160} />}
+            <View
+              style={[
+                styles.endGameContainer,
+                { backgroundColor: pal.card, ...shadow(10) },
+              ]}
+            >
+              <Text style={[styles.endGameTitle, { color: pal.text }]}>
+                Game Over 🎉
               </Text>
-            </Text>
-            <View style={styles.winnersList}>
-              {state.players.map((p) => {
-                const isWinner = state.winnerIds?.includes(p.id);
-                const colorHex = pal.player[p.id].fill;
-                const weight = isWinner ? ('800' as const) : ('600' as const);
-                const scoreRowDyn = React.useMemo(
-                  () => ({
+              <Text style={[styles.endGameText, { color: pal.text }]}>
+                Winner{state.winnerIds.length > 1 ? 's' : ''}:{' '}
+                <Text
+                  style={[
+                    { color: pal.player[state.winnerIds![0]].fill },
+                    styles.bold9,
+                  ]}
+                >
+                  {state.players[state.winnerIds![0]].color.toUpperCase()}
+                </Text>
+              </Text>
+              <View style={styles.winnersList}>
+                {state.players.map((p) => {
+                  const isWinner = state.winnerIds?.includes(p.id);
+                  const colorHex = pal.player[p.id].fill;
+                  const weight = isWinner ? ('800' as const) : ('600' as const);
+                  // Plain object, not a hook: this block only renders once
+                  // winnerIds is set, so a hook here changes the hook count.
+                  const scoreRowDyn = {
                     backgroundColor: isWinner
                       ? COLORS.winnerBg
                       : COLORS.transparent,
                     borderColor: isWinner ? pal.accent : COLORS.transparent,
-                  }),
-                  [isWinner, pal.accent],
-                );
+                  };
 
-                return (
-                  <View
-                    key={p.id}
-                    style={[
-                      styles.scoreRow,
-                      isWinner && styles.scoreRowWinner,
-                      scoreRowDyn,
-                    ]}
-                  >
-                    <Text style={{ color: colorHex, fontWeight: weight }}>
-                      {p.color.toUpperCase()}
-                    </Text>
-                    <Text
+                  return (
+                    <View
+                      key={p.id}
                       style={[
-                        { color: pal.text },
-                        styles.op90,
-                        isWinner ? styles.bold8 : styles.w600,
+                        styles.scoreRow,
+                        isWinner && styles.scoreRowWinner,
+                        scoreRowDyn,
                       ]}
                     >
-                      score: {p.score}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <View style={styles.row}>
-              <Pressable
-                onPress={restart}
-                style={[styles.button, { backgroundColor: pal.accent }]}
-              >
-                <Text style={[styles.buttonText, styles.whiteText]}>
-                  Play again
-                </Text>
-              </Pressable>
-              {onExitHome && (
+                      <Text style={{ color: colorHex, fontWeight: weight }}>
+                        {p.color.toUpperCase()}
+                      </Text>
+                      <Text
+                        style={[
+                          { color: pal.text },
+                          styles.op90,
+                          isWinner ? styles.bold8 : styles.w600,
+                        ]}
+                      >
+                        score: {p.score}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={styles.row}>
                 <Pressable
-                  onPress={async () => {
-                    try {
-                      await clearMatch();
-                    } catch (e) {
-                      console.debug('[HUD] clearMatch failed:', e);
-                    }
-                    onExitHome();
-                  }}
-                  style={[
-                    styles.button,
-                    styles.outlinedButton,
-                    { backgroundColor: pal.btnBg, borderColor: pal.grid },
-                  ]}
+                  onPress={restart}
+                  style={[styles.button, { backgroundColor: pal.accent }]}
                 >
-                  <Text style={[styles.buttonText, { color: pal.btnText }]}>
-                    Main menu
+                  <Text style={[styles.buttonText, styles.whiteText]}>
+                    Play again
                   </Text>
                 </Pressable>
-              )}
+                {onExitHome && (
+                  <Pressable
+                    onPress={async () => {
+                      try {
+                        await clearMatch();
+                      } catch (e) {
+                        console.debug('[HUD] clearMatch failed:', e);
+                      }
+                      onExitHome();
+                    }}
+                    style={[
+                      styles.button,
+                      styles.outlinedButton,
+                      { backgroundColor: pal.btnBg, borderColor: pal.grid },
+                    ]}
+                  >
+                    <Text style={[styles.buttonText, { color: pal.btnText }]}>
+                      Main menu
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
             </View>
           </View>
-        </View>
+        </Modal>
       )}
     </View>
   );
@@ -1179,12 +1161,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
     opacity: 0.7,
     textAlign: 'center',
-  },
-  logoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    width: '100%',
   },
   modal: {
     borderRadius: 12,
@@ -1254,8 +1230,6 @@ const styles = StyleSheet.create({
   },
   scoreRowWinner: { borderWidth: 1 },
   scrollContent: { gap: 8, padding: 8 },
-  sheetScroll: { maxHeight: '100%' },
-  sheetScrollContent: { paddingBottom: 8 },
   smallButton: {
     borderRadius: 6,
     padding: 10,

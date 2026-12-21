@@ -1,11 +1,11 @@
-import { LinearGradient } from "expo-linear-gradient";
-import React, { useEffect, useRef } from "react";
-import { Animated, Platform, StyleSheet, View } from "react-native";
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 
 let playStart = () => {};
 try {
   // optional start sound
-  ({ playStart } = require("../../sfx"));
+  ({ playStart } = require('../../sfx'));
 } catch {}
 
 export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
@@ -13,7 +13,7 @@ export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
 }) => {
   const opacity = useRef(new Animated.Value(0)).current;
   const glow = useRef(new Animated.Value(0.7)).current;
-  const useNativeDriv = Platform.OS !== "web";
+  const useNativeDriv = Platform.OS !== 'web';
 
   useEffect(() => {
     playStart?.();
@@ -44,7 +44,7 @@ export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
           duration: 900,
           useNativeDriver: useNativeDriv,
         }),
-      ])
+      ]),
     ).start();
   }, []);
 
@@ -57,21 +57,21 @@ export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
     <View style={styles.container}>
       {/* Background gradient */}
       <LinearGradient
-        colors={["#0f2027", "#203a43", "#2c5364"]}
+        colors={['#0f2027', '#203a43', '#2c5364']}
         style={StyleSheet.absoluteFill}
       />
 
       <Animated.View
         style={{
           transform: [{ scale: glowScale }],
-          shadowColor: "#fff",
+          shadowColor: '#fff',
           shadowOpacity: 0.5,
           shadowRadius: 20,
           shadowOffset: { width: 0, height: 0 },
         }}
       >
         <Animated.Image
-          source={require("../../assets/logo.png")}
+          source={require('../../assets/logo.png')}
           style={[styles.logo, { opacity }]}
           resizeMode="contain"
         />
@@ -82,13 +82,13 @@ export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
 
 const styles = StyleSheet.create({
   container: {
+    alignItems: 'center',
+    backgroundColor: '#000',
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#000",
+    justifyContent: 'center',
   },
   logo: {
-    width: 220,
     height: 220,
+    width: 220,
   },
 });

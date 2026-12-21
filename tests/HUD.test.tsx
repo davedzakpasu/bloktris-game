@@ -1,0 +1,118 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GameProvider, useGame } from '../src/GameProvider';
+import type { Action } from '../src/state/reducer';
+import { buildPlayers, makeEmptyBoard } from '../src/state/helpers';
+import type { GameState } from '../src/types';
+import { HUD } from '../src/ui/HUD';
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
+let dispatch: React.Dispatch<Action> = () => {};
+let latest: GameState;
+
+/** Exposes dispatch/state and mounts the HUD only once a match is loaded. */
+function Harness() {
+  const game = useGame();
+  dispatch = game.dispatch;
+  latest = game.state;
+  return game.state.players.length === 4 ? <HUD /> : null;
+}
+
+function renderGame() {
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <GameProvider>
+        <Harness />
+      </GameProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+/** Mid-game, past the dice roll: seat 0 has one monomino left, others are out. */
+function lastMoveState(): GameState {
+  return {
+    board: makeEmptyBoard(),
+    players: buildPlayers(4).map((p) => ({
+      ...p,
+      remaining: p.id === 0 ? ['P1'] : [],
+    })),
+    current: 0,
+    history: [],
+    winnerIds: null,
+    meta: { showedRollOnce: true },
+  };
+}
+
+beforeEach(() => AsyncStorage.clear());
+
+describe('HUD game over', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('renders the game-over screen when the last piece is placed', () => {
+    renderGame();
+
+    act(() => dispatch({ type: 'HYDRATE', payload: lastMoveState() }));
+    expect(screen.queryByText('Game Over 🎉')).toBeNull();
+
+    // winnerIds flips from null to set while the HUD stays mounted.
+    act(() =>
+      dispatch({
+        type: 'PLACE',
+        pid: 0,
+        pieceId: 'P1',
+        shape: [[1]],
+        at: { x: 0, y: 0 },
+      }),
+    );
+    expect(screen.getByText('Game Over 🎉')).toBeOnTheScreen();
+  });
+});
+
+/** Fresh match past the dice roll; seat 0 is a bot and it is its turn. */
+function botTurnState(): GameState {
+  return {
+    board: makeEmptyBoard(),
+    players: buildPlayers(4).map((p) => ({ ...p, isBot: p.id === 0 })),
+    current: 0,
+    history: [],
+    winnerIds: null,
+    meta: { showedRollOnce: true },
+  };
+}
+
+describe('HUD bot turns', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('disables Skip while a bot is playing', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
+
+    const skip = screen.getByText('Skip');
+    expect(skip).toBeDisabled();
+    fireEvent.press(skip);
+    expect(latest.players[0].active).toBe(true);
+  });
+
+  it('still plays when state changes while the bot is thinking', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
+    act(() => jest.advanceTimersByTime(300));
+
+    // Any state change mid-think used to leave the bot locked forever.
+    // (MARK_ROLL_SHOWN is a no-op re-mark here, but yields a new state.)
+    act(() => dispatch({ type: 'MARK_ROLL_SHOWN' }));
+    act(() => jest.advanceTimersByTime(2000));
+
+    expect(latest.history).toHaveLength(1);
+    expect(latest.history[0].player).toBe(0);
+    expect(latest.current).toBe(1);
+  });
+});
