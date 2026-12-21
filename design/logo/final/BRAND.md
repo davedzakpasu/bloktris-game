@@ -74,9 +74,13 @@ Montserrat ExtraBold installed.
 
 ## Files
 
+Only `svg/` and this file are committed. `preview.html` and `png/` are written into
+this folder by the script and stay local: they are git-ignored, so rebuild them with
+`--png`.
+
 | File | Use |
 |---|---|
-| `preview.html` | One-page presentation of the final set: lockups, construction, colours, icon sizes, Android masks, variants, in-app use |
+| `preview.html` (local) | One-page presentation of the final set: lockups, construction, colours, icon sizes, Android masks, variants, in-app use |
 | `svg/bloktris-stacked-dark.svg` / `-light.svg` | Primary lockup on navy / warm white |
 | `svg/bloktris-stacked-*-transparent.svg` | Lockup with no background |
 | `svg/bloktris-stacked-black.svg` / `-white.svg` | One-colour lockups |
@@ -87,9 +91,9 @@ Montserrat ExtraBold installed.
 | `svg/android-adaptive-background.svg` | Android adaptive icon background (navy) |
 | `svg/android-monochrome.svg` | Android 13+ themed icon layer |
 | `svg/source/*-live-text.svg` | Editable sources with live text |
-| `png/bloktris-icon-{1024…16}.png` | Icon master and size checks (sRGB, no alpha) |
-| `png/*.png` | PNG copies of the lockups, emblems and wordmarks |
-| `png/app/` | Ready-to-use app assets with the names `assets/` uses: `logo.png`, `adaptive-logo.png`, `adaptive-monochrome.png`, `favicon.png`, `splash.png` |
+| `png/bloktris-icon-{1024…16}.png` (local) | Icon master and size checks (sRGB, no alpha) |
+| `png/*.png` (local) | PNG copies of the lockups, emblems and wordmarks |
+| `png/app/` (local) | Ready-to-use app assets with the names `assets/` uses: `logo.png`, `adaptive-logo.png`, `adaptive-monochrome.png`, `favicon.png`, `splash.png` |
 
 ## In the app
 
@@ -102,12 +106,4 @@ Montserrat ExtraBold installed.
 - `splash.png` is the emblem on the `#0E0F14` splash background.
 - `logo-stacked.png` is the home-screen lockup (`src/ui/AppLogo.tsx`).
 
-After changing the script, rebuild with `--png` and copy the files again. The previous
-assets are in `design/logo/legacy-assets/`.
-
-## Before release
-
-- Run a trademark and app-store search for the name BLOKTRIS and this mark. The
-  four-colour palette plus a polyomino emblem sits close to Blokus's trade dress; the
-  app's own colour values and this original composition help, but a check is still
-  needed.
+After changing the script, rebuild with `--png` and copy the files again.
