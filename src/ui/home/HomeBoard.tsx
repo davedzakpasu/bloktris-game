@@ -17,6 +17,8 @@ const STAGGER_MS = 90;
 const LAND_MS = 220;
 /** Space between the menu and the edge of its panel, at the least. */
 const PANEL_PAD = 12;
+/** How opaque a landed piece is: dimmed, so the menu stands out. */
+const PIECE_OPACITY = 0.55;
 
 type Props = {
   width: number;
@@ -183,7 +185,10 @@ const LandingPiece: React.FC<{ piece: HomePiece; cell: number }> = ({
           top: y0 * cell,
           width: w,
           height: h,
-          opacity: progress,
+          opacity: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, PIECE_OPACITY],
+          }),
           transform: [
             {
               scale: progress.interpolate({
