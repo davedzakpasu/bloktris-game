@@ -18,7 +18,9 @@ const DARK = {
   btnText: '#fff',
   btnDisabled: '#2b2f3a',
   btnHover: '#2d2f42',
+  btnBorder: '#3b4358', // secondary buttons on the home panel
   accentText: '#b9a4ff',
+  homePanel: '#0a1422', // the logo tile's own colour (assets/logo.png)
   player: [
     { fill: '#3b82f6' },
     { fill: '#f59e0b' },
