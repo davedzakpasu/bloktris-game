@@ -31,7 +31,6 @@ export function isInsideBoard(
 
 export function wouldOverlap(
   board: (PlayerId | null)[][],
-  pid: PlayerId,
   shape: number[][],
   at: { x: number; y: number },
 ): boolean {
@@ -182,7 +181,7 @@ export function isLegalMove(
   const boardW = state.board[0]?.length || BOARD_SIZE;
 
   if (!isInsideBoard(shape, at, boardW, boardH)) return false;
-  if (wouldOverlap(state.board, pid, shape, at)) return false;
+  if (wouldOverlap(state.board, shape, at)) return false;
   if (touchSideSame(state.board, pid, shape, at)) return false;
 
   const player = state.players[pid];

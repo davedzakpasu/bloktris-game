@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -32,16 +31,23 @@ const COLORS = {
 // ---------- component ----------
 type Props = {
   onChoose: (pieceId: PieceId, shape: Orientation) => void;
+  /** The piece currently held, outlined in the grid. */
+  selectedId: PieceId | null;
   disabled?: boolean;
 };
 
-export const PiecePalette: React.FC<Props> = ({
+const PiecePaletteBase: React.FC<Props> = ({
   onChoose,
+  selectedId,
   disabled = false,
 }) => {
   const { state } = useGame();
   const pal = usePalette();
   const [wrapW, setWrapW] = useState(0);
+  // Cards skip re-rendering when only onPress changes, so they call the
+  // latest onChoose through this ref.
+  const onChooseRef = useRef(onChoose);
+  onChooseRef.current = onChoose;
 
   const player = state.players[state.current];
 
@@ -57,8 +63,6 @@ export const PiecePalette: React.FC<Props> = ({
     );
   }
 
-  const [pieceId, setPieceId] = useState<PieceId | null>(null);
-
   return (
     <View style={styles.container}>
       {/* Remaining pieces grid */}
@@ -68,7 +72,7 @@ export const PiecePalette: React.FC<Props> = ({
       >
         {player.remaining.map((id: PieceId) => {
           const preview = ORIENTATIONS[id][0];
-          const selected = id === pieceId;
+          const selected = id === selectedId;
           return (
             <PieceCard
               key={id}
@@ -80,8 +84,7 @@ export const PiecePalette: React.FC<Props> = ({
               id={id}
               onPress={() => {
                 if (disabled) return;
-                setPieceId(id);
-                onChoose(id, preview);
+                onChooseRef.current(id, preview);
               }}
               preview={preview}
               selected={selected}
@@ -93,6 +96,10 @@ export const PiecePalette: React.FC<Props> = ({
     </View>
   );
 };
+
+// Re-renders only when its own props or the game state change, not on every
+// ghost move in the HUD.
+export const PiecePalette = React.memo(PiecePaletteBase);
 
 // ---------- card ----------
 type CardProps = {
@@ -306,114 +313,8 @@ const PieceCard = React.memo(PieceCardBase, (a, b) => {
   );
 });
 
-// ---------- animated button (kept) ----------
-export const AnimatedButton: React.FC<{
-  onPress: () => void;
-  label: string;
-  baseBg: string;
-  hoverBg: string;
-  pressBg: string;
-  textColor: string;
-  textColorPressed: string;
-  iconDefault: React.ReactNode;
-  iconActive: React.ReactNode;
-  disabled?: boolean;
-}> = ({
-  onPress,
-  label,
-  baseBg,
-  hoverBg,
-  pressBg,
-  textColor,
-  textColorPressed,
-  iconDefault,
-  iconActive,
-  disabled,
-}) => {
-  const [hover, setHover] = useState(false);
-  const [press, setPress] = useState(false);
-  const anim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const target = press ? 1 : hover ? 0.5 : 0;
-    Animated.timing(anim, {
-      duration: press ? 80 : 140,
-      easing: press ? Easing.out(Easing.quad) : Easing.inOut(Easing.quad),
-      toValue: target,
-      useNativeDriver: false,
-    }).start();
-  }, [hover, press, anim]);
-
-  const bgColor = anim.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [baseBg, hoverBg, pressBg],
-  });
-  const scale = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.98],
-  });
-  const isActive = hover || press;
-
-  return (
-    <Animated.View
-      style={[
-        styles.animatedBtnWrap,
-        disabled && styles.animatedBtnDisabled,
-        { transform: [{ scale }] },
-      ]}
-    >
-      <Pressable
-        disabled={disabled}
-        onHoverIn={() => setHover(true)}
-        onHoverOut={() => setHover(false)}
-        onPress={disabled ? undefined : onPress}
-        onPressIn={() => setPress(true)}
-        onPressOut={() => setPress(false)}
-        style={styles.animatedBtnPressable}
-      >
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.animatedBtnBg,
-            { backgroundColor: bgColor as unknown as string },
-          ]}
-        />
-        {isActive ? iconActive : iconDefault}
-        <Text
-          style={[
-            styles.animatedBtnText,
-            { color: isActive ? textColorPressed : textColor },
-          ]}
-        >
-          {label}
-        </Text>
-      </Pressable>
-    </Animated.View>
-  );
-};
-
 // ---------- styles (alphabetized keys & properties) ----------
 const styles = StyleSheet.create({
-  animatedBtnBg: {
-    borderRadius: 6,
-  },
-  animatedBtnDisabled: {
-    opacity: 0.6,
-  },
-  animatedBtnPressable: {
-    alignItems: 'center',
-    backgroundColor: COLORS.transparent,
-    borderRadius: 6,
-    flexDirection: 'row',
-    gap: 8,
-    padding: 10,
-  },
-  animatedBtnText: {
-    fontWeight: '600',
-  },
-  animatedBtnWrap: {
-    borderRadius: 6,
-  },
   cardFocusRing: {
     borderColor: COLORS.accentFocus,
     borderRadius: 10,

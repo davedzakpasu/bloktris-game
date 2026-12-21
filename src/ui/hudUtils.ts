@@ -10,17 +10,12 @@ export function centerCellFor(shape: Shape) {
   return { x, y };
 }
 
-export function rotate90(m: Shape): Shape {
-  const h = m.length,
-    w = m[0].length;
-  const out = Array.from({ length: w }, () => Array(h).fill(0));
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) out[x][h - 1 - y] = m[y][x];
-  return out;
-}
-
-export function flipH(m: Shape): Shape {
-  return m.map((r) => [...r].reverse());
+/** Moves `at` so that `shape` placed there stays inside the board. */
+export function clampToBoard(shape: Shape, at: { x: number; y: number }) {
+  return {
+    x: Math.max(0, Math.min(BOARD_SIZE - shape[0].length, at.x)),
+    y: Math.max(0, Math.min(BOARD_SIZE - shape.length, at.y)),
+  };
 }
 
 export function firstLegalNear(

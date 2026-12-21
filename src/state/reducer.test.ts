@@ -1,6 +1,6 @@
 import { ALL_PIECE_IDS, ORIENTATIONS } from '../pieces';
 import { PLAYER_COLORS } from '../rules';
-import { flipH, rotate90 } from '../ui/hudUtils';
+import { flipH, rotate90 } from '../shape';
 import type { GameState, PieceId, PlayerState } from '../types';
 import { buildPlayers, makeEmptyBoard, scoreForRemaining } from './helpers';
 import { initial, isResumable, reducer } from './reducer';

@@ -36,13 +36,15 @@ npm run format       # Prettier: single quotes, semicolons, trailing commas
 
 **Game logic (pure, framework-free, unit-testable)**:
 - `src/pieces.ts` — the 21 piece definitions (`PIECES`), sizes, and precomputed `ORIENTATIONS`.
-- `src/shape.ts` — `Shape` (2D 0/1 matrix) utilities: `rotate90`, `flipH`, `normalize`, `orientationsOf`. Placement is `shape` + top-left `at` coordinate.
+- `src/shape.ts` — `Shape` (2D 0/1 matrix) utilities: `rotate90`, `flipH`, `normalize`, `orientationsOf`. The HUD's rotate/flip buttons use these same functions, so its shapes always match a precomputed orientation. Placement is `shape` + top-left `at` coordinate.
 - `src/rules.ts` — bounds, overlap, same-color side-contact ban, corner-contact requirement, first-move-covers-corner, `isLegalMove`, `applyMove`, `hasAnyLegalMove`, `isGameOver`.
 - `src/bots.ts` — `botMove` brute-forces every remaining piece × orientation × cell and scores by diagonal mobility, outward distance and piece size; returns `null` when the bot must skip.
 
 **UI** (`src/ui/`):
-- `HUD.tsx` is the orchestrator (large file): piece selection, rotate/flip, drag/ghost placement on `Board.tsx`, the dice-roll overlay flow (`diceRoll/`), bot turn scheduling (it calls `botMove` on a timer and dispatches `PLACE`/`SKIP`), game-over confetti, help modal. `hudUtils.ts` holds its pure helpers.
-- `src/ui/hud/*` (BotController, BoardControls, ConfirmExitOverlay, RollPrompt) are extracted pieces of the HUD that are **not currently imported anywhere** — HUD still contains its own inline versions. Check which copy is live before editing.
+- `HUD.tsx` is the game screen: it owns the held piece (`pending`) and the ghost position, and wires `Board.tsx`, `PiecePalette.tsx` and the controls together. Its logic lives in `src/ui/hud/`:
+  - `useBotTurns` plays bots on a timer (`botMove` → `PLACE`/`SKIP`); `useDiceRollFlow` runs the pre-game roll (human prompt → bot showcase → results → `MARK_ROLL_SHOWN`) and returns `preGameOverlayUp` plus the overlay to render; `useExitGuard` (leave confirmation, Android Back, web `beforeunload`); `useKeyboardShortcuts` (web R/F/Enter/Esc); `useBoardLayout` (cell size from window width *and* height).
+  - Components: `PieceControls`, `ControlButton`, `PaletteRail`, `GameOverModal`, `LeaveGameModal`; shared styles in `hudStyles.ts`. `hudUtils.ts` holds pure helpers.
+- `Board` and `PiecePalette` are `React.memo`'d and the board's empty grid is memoized: pointer moves only re-render when the ghost changes cell. Keep the props passed to them stable (`useCallback`/`useMemo`). The palette's selection outline comes from the HUD (`selectedId`), not local state.
 - Theming via `usePalette()` in `theme.ts` (light/dark + player colors); `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-audio, one preloaded player per cue; failures are swallowed so audio never breaks play; assets in `assets/sfx/`). `app.json` sets `microphonePermission: false` on the expo-audio plugin and blocks Android storage permissions: the app needs neither. Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
 
 `res/` contains design/reference images, not app assets (the app uses `assets/`).

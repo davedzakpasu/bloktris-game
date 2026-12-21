@@ -18,7 +18,6 @@
     "expo": "~53.0.20",
     "expo-audio": "~0.4.9",
     "expo-haptics": "^14.1.4",
-    "expo-linear-gradient": "~14.1.5",
     "expo-status-bar": "~2.2.3",
     "react": "19.0.0",
     "react-dom": "19.0.0",

@@ -1,5 +1,3 @@
-export type Cell = 0 | 1;
-
 export type Shape = number[][]; // 2D matrix, 1 = filled
 export type Orientation = Shape;
 
@@ -7,30 +5,30 @@ export type Coord = { x: number; y: number };
 
 export type PlayerId = 0 | 1 | 2 | 3;
 
-export type PlayerColor = "blue" | "yellow" | "red" | "green";
+export type PlayerColor = 'blue' | 'yellow' | 'red' | 'green';
 
 export type PieceId =
-  | "P1"
-  | "P2"
-  | "I3"
-  | "L3"
-  | "I4"
-  | "O4"
-  | "L4"
-  | "T4"
-  | "S4"
-  | "F5"
-  | "I5"
-  | "L5"
-  | "P5"
-  | "N5"
-  | "T5"
-  | "U5"
-  | "V5"
-  | "W5"
-  | "X5"
-  | "Y5"
-  | "Z5";
+  | 'P1'
+  | 'P2'
+  | 'I3'
+  | 'L3'
+  | 'I4'
+  | 'O4'
+  | 'L4'
+  | 'T4'
+  | 'S4'
+  | 'F5'
+  | 'I5'
+  | 'L5'
+  | 'P5'
+  | 'N5'
+  | 'T5'
+  | 'U5'
+  | 'V5'
+  | 'W5'
+  | 'X5'
+  | 'Y5'
+  | 'Z5';
 
 export interface PieceDef {
   id: PieceId;
@@ -105,11 +103,3 @@ export interface GameState {
   /** Optional per-match metadata used by UI (dice, seeds, overlays). */
   meta?: MatchMeta;
 }
-
-export type GameEvent =
-  | { type: "placed"; piece: PlacedPiece }
-  | { type: "pass"; player: PlayerId }
-  | { type: "gameOver"; winnerIds: PlayerId[] }
-  | { type: "reset" }
-  | { type: "start" }
-  | { type: "error"; message: string };
