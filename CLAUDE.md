@@ -9,7 +9,8 @@ Bloktris is an Expo (SDK 58) / React Native 0.88 / React 19.3 game (TypeScript 6
 ## Commands
 
 ```powershell
-npm start            # Expo dev server (also: npm run android | ios | web)
+npm start            # Expo dev server (also: npm run web)
+npm run android      # development build on an emulator or phone (expo run:android; npm run ios on a Mac)
 npx tsc --noEmit     # type-check (strict, extends expo/tsconfig.base; `types: ["jest"]` since TS 6 no longer loads every @types package)
 npm run format       # Prettier: single quotes, semicolons, trailing commas
 ```
