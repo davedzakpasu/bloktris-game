@@ -26,6 +26,7 @@ import { MIN_CELL, useBoardLayout } from './hud/useBoardLayout';
 import { useBotTurns } from './hud/useBotTurns';
 import { useDiceRollFlow } from './hud/useDiceRollFlow';
 import { useExitGuard } from './hud/useExitGuard';
+import { markHelpSeen, useFirstRunHelp } from './hud/useFirstRunHelp';
 import { useKeyboardShortcuts } from './hud/useKeyboardShortcuts';
 import { centerCellFor, clampToBoard, firstLegalNear } from './hudUtils';
 import { PiecePalette } from './PiecePalette';
@@ -223,14 +224,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     };
   }, [anyOverlayUp]);
 
+  // First game on this device: explain the rules once the match is live.
+  useFirstRunHelp(!preGameOverlayUp && !state.winnerIds, () =>
+    setHelpOpen(true),
+  );
   const closeHelp = () => {
     setHelpOpen(false);
-    if (Platform.OS === 'web')
-      try {
-        window.localStorage.setItem('bloktris.shortcuts.hidden', '1');
-      } catch (e) {
-        console.debug('[HUD] localStorage.setItem failed:', e);
-      }
+    markHelpSeen();
   };
 
   const owner = paletteOwner === null ? undefined : state.players[paletteOwner];
@@ -378,7 +378,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         onConfirm={confirmPass}
       />
 
-      <HelpModal open={helpOpen} onClose={closeHelp} canPlace={canPlaceHere} />
+      <HelpModal open={helpOpen} onClose={closeHelp} />
 
       {rollOverlay}
 

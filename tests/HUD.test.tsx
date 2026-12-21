@@ -236,3 +236,33 @@ describe('HUD touch placing', () => {
     ]);
   });
 });
+
+describe('HUD how to play', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('opens by itself on the first game, then only from the Help button', async () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+
+    // First live match on this device: the rules show up.
+    expect(await screen.findByText('How to play')).toBeOnTheScreen();
+    expect(screen.getByText('1. Start in your corner')).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.queryByText('How to play')).toBeNull();
+    await act(async () => {}); // let the "seen" flag save
+    expect(await AsyncStorage.getItem('bloktris.help.seen.v1')).toBe('1');
+
+    // The Help button brings it back.
+    fireEvent.press(screen.getByLabelText('Help'));
+    expect(screen.getByText('How to play')).toBeOnTheScreen();
+  });
+
+  it('stays closed once the player has seen it', async () => {
+    await AsyncStorage.setItem('bloktris.help.seen.v1', '1');
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+    await act(async () => {});
+    expect(screen.queryByText('How to play')).toBeNull();
+  });
+});
