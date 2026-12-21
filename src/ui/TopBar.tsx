@@ -1,156 +1,169 @@
-import React, { useEffect, useRef } from "react";
-import { Animated, Platform, Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { shadow } from "../helpers/shadow";
-import { MatchBadge } from "./MatchBadge";
-import { usePalette } from "./theme";
-
-// Inline help icon (uses your icon set if available; falls back to "?")
-type IconFC = React.FC<{ size?: number; color?: string }>;
-let HelpGlyph: IconFC = ({ size = 18, color = "#fff" }) => (
-  <Text style={{ color, fontSize: size, fontWeight: "900" }}>?</Text>
-);
-let HomeGlyph: IconFC = ({ size = 18, color = "#fff" }) => (
-  <Text style={{ color, fontSize: size, fontWeight: "900" }}>⌂</Text>
-);
-
-try {
-  const icons = require("./icons/icons");
-  if (icons.HelpIcon) {
-    HelpGlyph = ({ size = 18, color = "#fff" }) => (
-      <icons.HelpIcon size={size} color={color} />
-    );
-  }
-  if (icons.HomeIcon) {
-    HomeGlyph = ({ size = 18, color = "#fff" }) => (
-      <icons.HomeIcon size={size} color={color} />
-    );
-  }
-} catch {}
+import { MaterialIcons } from '@expo/vector-icons';
+import React, { useEffect, useRef } from 'react';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shadow } from '../helpers/shadow';
+import { usePalette } from './theme';
 
 export const TOPBAR_H = 48;
 
-export const TopBar: React.FC<{
-  matchId?: string;
+interface TopBarProps {
   botThinking?: boolean;
   onHelpPress?: () => void;
   onHomePress?: () => void;
-}> = ({ matchId, botThinking, onHelpPress, onHomePress }) => {
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  botThinking,
+  onHelpPress,
+  onHomePress,
+}) => {
   const pal = usePalette();
   const insets = useSafeAreaInsets();
+
   const fade = useRef(new Animated.Value(0)).current;
+  const lift = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.timing(fade, {
-      toValue: botThinking ? 1 : 0,
-      duration: 180,
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [botThinking]);
+    Animated.parallel([
+      Animated.timing(fade, {
+        duration: 180,
+        toValue: botThinking ? 1 : 0,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(lift, {
+        bounciness: 6,
+        speed: 16,
+        toValue: botThinking ? 1 : 0,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [botThinking, fade, lift]);
+
+  const transY = lift.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-4, 0],
+  });
 
   return (
     <View
-      style={{
-        pointerEvents: "box-none",
-        position: "absolute",
-        left: 0,
-        right: 0,
-        top: insets.top,
-        height: TOPBAR_H,
-        backgroundColor: pal.card,
-        borderBottomWidth: 1,
-        borderBottomColor: pal.grid,
-        zIndex: 50,
-        paddingHorizontal: 12,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        ...shadow(8),
-      }}
+      style={[
+        styles.container,
+        {
+          backgroundColor: pal.card,
+          borderBottomColor: pal.grid,
+          top: insets.top,
+          ...shadow(8),
+        },
+      ]}
+      accessibilityRole="header"
     >
-      {/* Left: Match ID (reserve width to avoid jitter) */}
-      <View style={{ minWidth: 160 }}>
-        {matchId ? <MatchBadge id={matchId} /> : null}
-      </View>
+      {/* Left: Home / Logo */}
+      <Pressable
+        accessibilityLabel="Home"
+        accessibilityRole="button"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        onPress={onHomePress}
+        style={styles.leftSection}
+      >
+        <Text style={[styles.logoText, { color: pal.text }]}>BlokTris</Text>
+      </Pressable>
 
-      {/* Center: (optional) title/logo spot */}
-      <View />
-
-      {/* Right: bot thinking pill + help + home */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {/* Right: bot thinking pill + help */}
+      <View style={styles.rightSection}>
         <Animated.View
-          style={{
-            opacity: fade,
-            transform: [
-              {
-                translateY: fade.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-4, 0],
-                }),
-              },
-            ],
-          }}
+          style={{ opacity: fade, transform: [{ translateY: transY }] }}
         >
           <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              borderRadius: 999,
-              backgroundColor: pal.card,
-              borderWidth: 1,
-              borderColor: pal.grid,
-            }}
+            style={[
+              styles.botThinkingContainer,
+              { backgroundColor: pal.card, borderColor: pal.grid },
+            ]}
           >
             <View
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: pal.accent,
-              }}
+              style={[styles.botThinkingDot, { backgroundColor: pal.accent }]}
             />
-            <Text style={{ color: pal.text, opacity: 0.9, fontWeight: "600" }}>
+            <Text style={[styles.botThinkingText, { color: pal.text }]}>
               Bot is thinking…
             </Text>
           </View>
         </Animated.View>
 
         <Pressable
-          onPress={onHelpPress}
+          accessibilityLabel="Help"
           accessibilityRole="button"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            backgroundColor: pal.accent,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          onPress={onHelpPress}
+          style={[styles.helpButton, { backgroundColor: pal.accent }]}
         >
-          <HelpGlyph size={18} color="#fff" />
+          <MaterialIcons name="info-outline" size={20} color="#fff" />
         </Pressable>
-        {onHomePress && (
-          <Pressable
-            onPress={onHomePress}
-            accessibilityRole="button"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: pal.btnBg,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor: pal.grid,
-            }}
-          >
-            <HomeGlyph size={18} color={pal.btnText} />
-          </Pressable>
-        )}
       </View>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  botThinkingContainer: {
+    alignItems: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  botThinkingDot: {
+    borderRadius: 3,
+    height: 6,
+    width: 6,
+  },
+  botThinkingText: {
+    fontSize: 13,
+    fontWeight: '600',
+    opacity: 0.9,
+  },
+  container: {
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderRadius: 30,
+    flexDirection: 'row',
+    height: TOPBAR_H,
+    justifyContent: 'space-between',
+    left: 0,
+    margin: 8,
+    paddingHorizontal: 16,
+    pointerEvents: 'box-none',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 50,
+  },
+  helpButton: {
+    alignItems: 'center',
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  leftSection: {
+    flex: 1,
+  },
+  logoText: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  rightSection: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+  },
+});

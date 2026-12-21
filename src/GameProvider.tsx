@@ -4,7 +4,6 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
-  useRef,
 } from "react";
 import { loadMatch, saveMatch } from "./persist";
 import { Action, initial, reducer } from "./state/reducer";
@@ -21,16 +20,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [state, dispatch] = useReducer(reducer, initial);
 
-  // Hydrate once on mount if a saved match exists
-  const hydratedRef = useRef(false);
+  // Load a saved match once on mount. The load is async, so the user may have
+  // already started a new match by the time it resolves; the reducer ignores
+  // HYDRATE in that case, and sanitizes the untrusted payload otherwise.
   useEffect(() => {
-    (async () => {
-      const saved = await loadMatch();
-      if (saved && saved.players?.length === 4) {
-        dispatch({ type: "HYDRATE", payload: saved });
-        hydratedRef.current = true;
-      }
-    })();
+    let cancelled = false;
+    loadMatch().then((saved) => {
+      if (!cancelled && saved) dispatch({ type: "HYDRATE", payload: saved });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Auto-save whenever a "real" game state exists

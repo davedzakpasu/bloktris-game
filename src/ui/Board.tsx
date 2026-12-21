@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   GestureResponderEvent,
   Platform,
   StyleSheet,
   View,
-} from "react-native";
-import Svg, { Defs, Line, Pattern, Rect } from "react-native-svg";
-import { BOARD_SIZE } from "../constants";
-import { useGame } from "../GameProvider";
-import { isLegalMove, PLAYER_CORNERS } from "../rules";
-import type { Orientation } from "../types";
-import { usePalette } from "./theme";
+} from 'react-native';
+import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
+import { BOARD_SIZE } from '../constants';
+import { useGame } from '../GameProvider';
+import { isLegalMove, PLAYER_CORNERS } from '../rules';
+import type { Orientation } from '../types';
+import { usePalette } from './theme';
 
 // Animated tile that "pops" when it appears
 const AnimatedCell: React.FC<{
@@ -28,7 +28,7 @@ const AnimatedCell: React.FC<{
     Animated.spring(s, {
       toValue: 1,
       friction: 6,
-      useNativeDriver: Platform.OS !== "web",
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [keyStr]);
   return (
@@ -72,14 +72,14 @@ const CornerPulse: React.FC<{
         Animated.timing(a, {
           toValue: 1,
           duration: 900,
-          useNativeDriver: Platform.OS !== "web",
+          useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.timing(a, {
           toValue: 0,
           duration: 900,
-          useNativeDriver: Platform.OS !== "web",
+          useNativeDriver: Platform.OS !== 'web',
         }),
-      ])
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -111,7 +111,7 @@ const CornerPulse: React.FC<{
   );
 };
 
-export const Board: React.FC<{
+const BoardBase: React.FC<{
   // NEW: draggable ghost controlled by HUD
   ghost?: { shape: Orientation; at: { x: number; y: number } } | null;
   onGhostMove?: (cell: { x: number; y: number }) => void;
@@ -150,17 +150,17 @@ export const Board: React.FC<{
       Animated.timing(ghostOffset, {
         toValue: 1,
         duration: 40,
-        useNativeDriver: Platform.OS !== "web",
+        useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.timing(ghostOffset, {
         toValue: -1,
         duration: 60,
-        useNativeDriver: Platform.OS !== "web",
+        useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.timing(ghostOffset, {
         toValue: 0,
         duration: 60,
-        useNativeDriver: Platform.OS !== "web",
+        useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
   }, [ghost, ghostOk]);
@@ -169,6 +169,66 @@ export const Board: React.FC<{
     inputRange: [-1, 1],
     outputRange: [-2, 2],
   });
+
+  // The empty grid (400 cells + lines) never changes during a match: build it
+  // once per size/theme instead of on every ghost move.
+  const gridLayers = useMemo(
+    () => (
+      <>
+        {/* 1) Base grid background + cell fills */}
+        <Svg width={width} height={height}>
+          <Rect x={0} y={0} width={width} height={height} fill={pal.boardBg} />
+          {Array.from({ length: BOARD_SIZE }, (_, y) =>
+            Array.from({ length: BOARD_SIZE }, (_, x) => (
+              <Rect
+                key={`g-${x}-${y}`}
+                x={x * CELL}
+                y={y * CELL}
+                width={CELL}
+                height={CELL}
+                fill={pal.cellBg}
+              />
+            )),
+          )}
+        </Svg>
+
+        {/* 2) Crisp grid lines overlay */}
+        <Svg
+          width={width}
+          height={height}
+          style={styles.overlay}
+          // @ts-ignore
+          shapeRendering="crispEdges"
+        >
+          {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
+            <Line
+              key={`v-${i}`}
+              x1={i * CELL}
+              y1={0}
+              x2={i * CELL}
+              y2={height}
+              stroke={pal.grid}
+              strokeWidth={1}
+              opacity={0.9}
+            />
+          ))}
+          {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
+            <Line
+              key={`h-${i}`}
+              x1={0}
+              y1={i * CELL}
+              x2={width}
+              y2={i * CELL}
+              stroke={pal.grid}
+              strokeWidth={1}
+              opacity={0.9}
+            />
+          ))}
+        </Svg>
+      </>
+    ),
+    [width, height, CELL, pal.boardBg, pal.cellBg, pal.grid],
+  );
 
   // Drag-to-move ghost: snap to cell and clamp inside board
   const moveToEvent = (e: GestureResponderEvent) => {
@@ -186,56 +246,7 @@ export const Board: React.FC<{
 
   return (
     <View style={styles.container}>
-      {/* 1) Base grid background + cell fills */}
-      <Svg width={width} height={height}>
-        <Rect x={0} y={0} width={width} height={height} fill={pal.boardBg} />
-        {grid.map((row, y) =>
-          row.map((_, x) => (
-            <Rect
-              key={`g-${x}-${y}`}
-              x={x * CELL}
-              y={y * CELL}
-              width={CELL}
-              height={CELL}
-              fill={pal.cellBg}
-            />
-          ))
-        )}
-      </Svg>
-
-      {/* 2) Crisp grid lines overlay */}
-      <Svg
-        width={width}
-        height={height}
-        style={styles.overlay}
-        // @ts-ignore
-        shapeRendering="crispEdges"
-      >
-        {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
-          <Line
-            key={`v-${i}`}
-            x1={i * CELL}
-            y1={0}
-            x2={i * CELL}
-            y2={height}
-            stroke={pal.grid}
-            strokeWidth={1}
-            opacity={0.9}
-          />
-        ))}
-        {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
-          <Line
-            key={`h-${i}`}
-            x1={0}
-            y1={i * CELL}
-            x2={width}
-            y2={i * CELL}
-            stroke={pal.grid}
-            strokeWidth={1}
-            opacity={0.9}
-          />
-        ))}
-      </Svg>
+      {gridLayers}
 
       {/* 4) Placed tiles (animated overlay) */}
       {grid.map((row, y) =>
@@ -250,8 +261,8 @@ export const Board: React.FC<{
               keyStr={`${x}-${y}-${owner}`}
               cell={CELL}
             />
-          )
-        )
+          ),
+        ),
       )}
 
       {/* 5) Ghost preview (draggable, shake if illegal) — now ABOVE tiles */}
@@ -309,13 +320,13 @@ export const Board: React.FC<{
                     y={yy * CELL}
                     width={CELL}
                     height={CELL}
-                    fill={ghostOk ? pal.ghostOk : "url(#ghostBadStripes)"}
+                    fill={ghostOk ? pal.ghostOk : 'url(#ghostBadStripes)'}
                     opacity={ghostOk ? 0.55 : 1}
-                    stroke={ghostOk ? pal.grid : "#fff"}
+                    stroke={ghostOk ? pal.grid : '#fff'}
                     strokeWidth={ghostOk ? 1 : 2}
                   />
-                ) : null
-              )
+                ) : null,
+              ),
             )}
           </Svg>
         </Animated.View>
@@ -340,39 +351,42 @@ export const Board: React.FC<{
 
 const styles = StyleSheet.create({
   animatedCell: {
-    pointerEvents: "none",
-    position: "absolute",
+    pointerEvents: 'none',
+    position: 'absolute',
   },
   cornerPulse: {
-    pointerEvents: "none",
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
+    pointerEvents: 'none',
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cornerInner: {
     borderWidth: 2,
     borderRadius: 4,
   },
   container: {
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
   overlay: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     top: 0,
   },
   ghost: {
-    pointerEvents: "none",
-    position: "absolute",
+    pointerEvents: 'none',
+    position: 'absolute',
     opacity: 0.92,
     zIndex: 5,
   },
   capture: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     top: 0,
-    backgroundColor: "transparent",
+    backgroundColor: 'transparent',
   },
 });
+
+// Re-renders only when its props or the game state change.
+export const Board = React.memo(BoardBase);

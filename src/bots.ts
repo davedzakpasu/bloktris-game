@@ -1,7 +1,8 @@
-import { BOARD_SIZE } from "./constants";
-import { PIECES } from "./pieces";
-import { isLegalMove, orientationsOf } from "./rules";
-import { Coord, GameState, PlayerId } from "./types";
+import { BOARD_SIZE } from './constants';
+import { PIECES } from './pieces';
+import { isLegalMove } from './rules';
+import { orientationsOf } from './shape';
+import { Coord, GameState, PlayerId } from './types';
 
 // Count potential future anchors (empty diagonals after placing)
 function mobilityEstimate(state: GameState, shape: number[][], at: Coord) {

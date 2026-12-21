@@ -1,7 +1,7 @@
-import { BOARD_SIZE } from "../constants";
-import { ALL_PIECE_IDS, PIECE_SIZES } from "../pieces";
-import { PLAYER_COLORS } from "../rules";
-import { PieceId, PlayerId, PlayerState } from "../types";
+import { BOARD_SIZE } from '../constants';
+import { ALL_PIECE_IDS, PIECE_SIZES } from '../pieces';
+import { PLAYER_COLORS } from '../rules';
+import { PieceId, PlacedPiece, PlayerId, PlayerState } from '../types';
 
 export function makeEmptyBoard() {
   return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
@@ -20,6 +20,56 @@ export function buildPlayers(humans: 1 | 4): PlayerState[] {
   }));
 }
 
+/** Squares still in hand. */
 export function scoreForRemaining(remaining: PieceId[]) {
   return remaining.reduce((sum, id) => sum + PIECE_SIZES[id], 0);
+}
+
+/** Bonus for placing all 21 pieces. */
+export const ALL_PIECES_BONUS = 15;
+/** Extra bonus when the last piece placed was the single square. */
+export const MONOMINO_LAST_BONUS = 5;
+
+export type ScoreBreakdown = {
+  squaresLeft: number;
+  allPlaced: boolean;
+  monominoLast: boolean;
+  total: number;
+};
+
+/**
+ * Standard Blokus scoring: -1 per square left in hand; a player who placed
+ * every piece gets +15, plus +5 if the single square was their last piece.
+ * Highest score wins.
+ */
+export function scoreBreakdown(
+  player: Pick<PlayerState, 'id' | 'remaining'>,
+  history: PlacedPiece[],
+): ScoreBreakdown {
+  const squaresLeft = scoreForRemaining(player.remaining);
+  const allPlaced = player.remaining.length === 0;
+  let monominoLast = false;
+  if (allPlaced) {
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].player === player.id) {
+        monominoLast = history[i].pieceId === 'P1';
+        break;
+      }
+    }
+  }
+  const total = allPlaced
+    ? ALL_PIECES_BONUS + (monominoLast ? MONOMINO_LAST_BONUS : 0)
+    : -squaresLeft;
+  return { squaresLeft, allPlaced, monominoLast, total };
+}
+
+/** Returns `players` with `score` recomputed from their hands and `history`. */
+export function withScores<P extends PlayerState>(
+  players: P[],
+  history: PlacedPiece[],
+): P[] {
+  return players.map((p) => ({
+    ...p,
+    score: scoreBreakdown(p, history).total,
+  }));
 }
