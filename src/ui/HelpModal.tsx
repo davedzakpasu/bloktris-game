@@ -13,6 +13,7 @@ import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { shadow } from '../helpers/shadow';
 import { ALL_PIECES_BONUS, MONOMINO_LAST_BONUS } from '../state/helpers';
 import { PURE_WHITE } from './colors';
+import { FONTS } from './fonts';
 import { usePalette } from './theme';
 
 type Props = {
@@ -72,6 +73,10 @@ export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
             <Text style={text}>
               Place as many of your 21 pieces on the board as you can. Players
               take turns in order: blue, yellow, red, green.
+            </Text>
+            <Text style={text}>
+              Each color also has a shape on its squares, so you can tell them
+              apart without color: blue ●, yellow ▲, red ✕, green ◆.
             </Text>
 
             <Rule
@@ -427,11 +432,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sectionTitle: {
+    fontFamily: FONTS.heading,
     fontSize: 15,
-    fontWeight: '800',
   },
   title: {
+    fontFamily: FONTS.display,
     fontSize: 18,
-    fontWeight: '800',
   },
 });

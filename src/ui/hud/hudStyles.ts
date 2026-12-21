@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { FONTS } from '../fonts';
 
 export const HUD_COLORS = {
   white: '#fff',
@@ -10,21 +11,21 @@ export const HUD_COLORS = {
 
 /** Styles shared by the HUD and its dialogs. */
 export const hudStyles = StyleSheet.create({
-  bold7: { fontWeight: '700' },
   bold8: { fontWeight: '800' },
-  bold9: { fontWeight: '900' },
   button: {
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   buttonText: {
-    fontWeight: '700',
+    fontFamily: FONTS.heading,
   },
   center: {
     alignItems: 'center',
   },
   ctrlDisabled: { opacity: 0.6 },
+  // Display font: the wordmark, titles and highlighted names.
+  display: { fontFamily: FONTS.display },
   modal: {
     borderRadius: 12,
     borderWidth: 1,
@@ -38,8 +39,8 @@ export const hudStyles = StyleSheet.create({
     textAlign: 'center',
   },
   modalTitle: {
+    fontFamily: FONTS.display,
     fontSize: 18,
-    fontWeight: '800',
     marginBottom: 8,
     textAlign: 'center',
   },

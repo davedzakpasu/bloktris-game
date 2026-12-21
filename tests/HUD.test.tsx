@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from '../src/GameProvider';
+import { hapticInvalid, hapticPlace } from '../src/haptics';
 import type { Action } from '../src/state/reducer';
 import { buildPlayers, makeEmptyBoard } from '../src/state/helpers';
 import type { GameState } from '../src/types';
@@ -49,7 +50,12 @@ function lastMoveState(): GameState {
   };
 }
 
-beforeEach(() => AsyncStorage.clear());
+// Most tests aren't about the first-run "How to play": mark it seen so it
+// doesn't open (and update the HUD) after a test has finished.
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem('bloktris.help.seen.v1', '1');
+});
 
 describe('HUD game over', () => {
   beforeEach(() => jest.useFakeTimers());
@@ -242,6 +248,7 @@ describe('HUD how to play', () => {
   afterEach(() => jest.useRealTimers());
 
   it('opens by itself on the first game, then only from the Help button', async () => {
+    await AsyncStorage.removeItem('bloktris.help.seen.v1');
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
 
@@ -259,10 +266,47 @@ describe('HUD how to play', () => {
   });
 
   it('stays closed once the player has seen it', async () => {
-    await AsyncStorage.setItem('bloktris.help.seen.v1', '1');
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
     await act(async () => {});
     expect(screen.queryByText('How to play')).toBeNull();
+  });
+});
+
+describe('HUD haptics', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.mocked(hapticPlace).mockClear();
+    jest.mocked(hapticInvalid).mockClear();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('buzzes on an illegal spot and taps when a piece lands', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+    fireEvent.press(screen.getByLabelText('P1 piece, 1 square'));
+    const input = screen.getByTestId('board-input');
+    const style = [input.props.style].flat(Infinity) as { width?: number }[];
+    const C = (style.find((s) => s?.width)?.width ?? 0) / 20;
+    const touch = (name: string, x: number, y: number) =>
+      fireEvent(input, name, {
+        nativeEvent: { locationX: x * C, locationY: y * C },
+      });
+
+    // Move the monomino mid-board (not its corner), then tap it: illegal.
+    touch('responderGrant', 5.5, 5.5);
+    touch('responderRelease', 5.5, 5.5);
+    touch('responderGrant', 5.5, 5.5);
+    touch('responderRelease', 5.5, 5.5);
+    expect(hapticInvalid).toHaveBeenCalledTimes(1);
+    expect(hapticPlace).not.toHaveBeenCalled();
+
+    // Into the corner, then tap it: placed.
+    touch('responderGrant', 0.5, 0.5);
+    touch('responderRelease', 0.5, 0.5);
+    touch('responderGrant', 0.5, 0.5);
+    touch('responderRelease', 0.5, 0.5);
+    expect(hapticPlace).toHaveBeenCalledTimes(1);
+    expect(latest.history).toHaveLength(1);
   });
 });

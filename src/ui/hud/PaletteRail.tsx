@@ -25,20 +25,14 @@ export const PaletteRail: React.FC<{
       ]}
     >
       <View style={[styles.header, { borderBottomColor: pal.grid }]}>
-        <Text style={[{ color: pal.text }, hudStyles.bold8]}>
+        <Text style={[{ color: pal.text }, hudStyles.buttonText]}>
           {open ? title : ''}
         </Text>
         <Pressable
           onPress={onToggle}
           style={[styles.toggle, { backgroundColor: pal.btnBg }]}
         >
-          <Text
-            style={[
-              hudStyles.buttonText,
-              { color: pal.btnText },
-              hudStyles.bold9,
-            ]}
-          >
+          <Text style={[hudStyles.buttonText, { color: pal.btnText }]}>
             {open ? '»' : '«'}
           </Text>
         </Pressable>

@@ -1,9 +1,13 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useGame } from '../../GameProvider';
-import { usePalette } from '../theme';
+import Svg, { Rect } from 'react-native-svg';
+import { colorName as capitalize, PURE_BLACK } from '../colors';
+import { PlayerSymbol } from '../PlayerSymbol';
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const SWATCH = 12;
+import { FONTS } from '../fonts';
+import { usePalette } from '../theme';
 
 /**
  * One chip per player: colour, who they are, pieces left, and whether they
@@ -41,12 +45,22 @@ export const PlayerStrip: React.FC = () => {
             ]}
           >
             <View style={styles.nameRow}>
-              <View
-                style={[
-                  styles.swatch,
-                  { backgroundColor: pal.player[p.id].fill },
-                ]}
-              />
+              <Svg width={SWATCH} height={SWATCH}>
+                <Rect
+                  width={SWATCH}
+                  height={SWATCH}
+                  rx={3}
+                  fill={pal.player[p.id].fill}
+                />
+                <PlayerSymbol
+                  id={p.id}
+                  cx={SWATCH / 2}
+                  cy={SWATCH / 2}
+                  cell={SWATCH}
+                  color={PURE_BLACK}
+                  opacity={0.45}
+                />
+              </Svg>
               <Text
                 numberOfLines={1}
                 style={[styles.name, { color: pal.text }]}
@@ -77,18 +91,17 @@ const styles = StyleSheet.create({
     flexBasis: 0,
     flexGrow: 1,
     maxWidth: 140,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 4,
   },
   chipOut: { opacity: 0.6 },
-  chipTurn: { borderWidth: 2, paddingHorizontal: 7, paddingVertical: 3 },
-  name: { flexShrink: 1, fontSize: 13, fontWeight: '800' },
-  nameRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  chipTurn: { borderWidth: 2, paddingHorizontal: 5, paddingVertical: 3 },
+  name: { flexShrink: 1, fontFamily: FONTS.heading, fontSize: 12 },
+  nameRow: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   row: {
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'center',
   },
   status: { fontSize: 12, opacity: 0.85 },
-  swatch: { borderRadius: 3, height: 10, width: 10 },
 });

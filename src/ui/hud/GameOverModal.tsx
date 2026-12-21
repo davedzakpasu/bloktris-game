@@ -3,7 +3,9 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useGame } from '../../GameProvider';
 import { shadow } from '../../helpers/shadow';
 import { scoreBreakdown, type ScoreBreakdown } from '../../state/helpers';
+import { colorName } from '../colors';
 import { Confetti } from '../Confetti';
+import { FONTS } from '../fonts';
 import { usePalette } from '../theme';
 import { HUD_COLORS, hudStyles } from './hudStyles';
 
@@ -63,8 +65,10 @@ export const GameOverModal: React.FC<{
             {winnerIds.map((id, i) => (
               <React.Fragment key={id}>
                 {i > 0 && ', '}
-                <Text style={[{ color: pal.player[id].fill }, hudStyles.bold9]}>
-                  {state.players[id].color.toUpperCase()}
+                <Text
+                  style={[{ color: pal.player[id].fill }, hudStyles.display]}
+                >
+                  {colorName(state.players[id].color)}
                 </Text>
               </React.Fragment>
             ))}
@@ -95,7 +99,7 @@ export const GameOverModal: React.FC<{
                         isWinner ? hudStyles.bold8 : styles.w600,
                       ]}
                     >
-                      {p.color.toUpperCase()}
+                      {colorName(p.color)}
                     </Text>
                     <Text style={[styles.detail, { color: pal.text }]}>
                       {describeScore(b)}
@@ -169,8 +173,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   title: {
+    fontFamily: FONTS.display,
     fontSize: 22,
-    fontWeight: '800',
     marginBottom: 8,
     textAlign: 'center',
   },

@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { CHIP_BG, PIP_COLOR, PURE_BLACK, PURE_WHITE } from '../colors';
+import { FONTS } from '../fonts';
 
 interface Palette {
   text: string;
@@ -83,7 +84,7 @@ export const diceRollStyles = (pal: Palette) =>
     },
     doneButtonText: {
       color: PURE_WHITE,
-      fontWeight: '800',
+      fontFamily: FONTS.heading,
     },
     infoText: { color: pal.text, opacity: 0.8, textAlign: 'center' },
     item: {
@@ -126,8 +127,8 @@ export const diceRollStyles = (pal: Palette) =>
     },
     title: {
       color: pal.text,
+      fontFamily: FONTS.display,
       fontSize: 18,
-      fontWeight: '900',
       textAlign: 'center',
     },
     whoText: {
