@@ -125,6 +125,9 @@ installed app reloads as you edit.
 
 ## Development
 
+Every pull request and push to `master` runs the checks below on GitHub
+Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
 ```powershell
 npm test                 # Jest (jest-expo preset)
 npx tsc --noEmit         # type-check
