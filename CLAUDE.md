@@ -56,3 +56,27 @@ npm run format       # Prettier: single quotes, semicolons, trailing commas
 - Theming via `usePalette()` in `theme.ts`: the app is **dark-only** (`app.json` `userInterfaceStyle: dark`). The board background colour is repeated in `app.json` and `public/index.html` (Expo's web template, customised so the page has no white flash); keep them in sync. Player colors live there too; `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-audio, one preloaded player per cue; failures are swallowed so audio never breaks play; assets in `assets/sfx/`). The splash screen is configured through the `expo-splash-screen` plugin in `app.json` (the top-level and `ios.splash` fields are gone since SDK 58); edge-to-edge is always on, so `<StatusBar>` takes only `style`. `app.json` sets `microphonePermission: false` on the expo-audio plugin and blocks Android storage permissions: the app needs neither. Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
 
 `res/` contains design/reference images, not app assets (the app uses `assets/`).
+
+## Design direction
+
+Read this before designing or restyling any screen (including with a design skill such as frontend-design). Bold choices are welcome inside these limits; change this section when the direction itself changes.
+
+**Character**: a dark, tactile board game. The board and its coloured tiles are the hero; the chrome around them (header, status row, controls, dialogs) stays quiet so the four player colours carry the energy. Big moments (dice roll, last move, game over) may be louder: motion, confetti, sound, haptics.
+
+**Fixed (don't change without asking)**:
+- **Dark-only.** All colours come from `usePalette()` (`theme.ts`) and `colors.ts`; add tokens there rather than hard-coding hex values in components. The board background `#0e0f14` is repeated in `app.json` and `public/index.html`.
+- **Player colours and symbols**: blue `#3b82f6` ●, yellow `#f59e0b` ▲, red `#ef4444` ✕, green `#10b981` ◆, in that seat order. Every place a player is shown by colour also shows the symbol or the name, never hue alone. Legal-spot hints stay hollow rings, so they never read as blue's ●.
+- **Ghost preview** reads at a glance: green outline (`ghostOk`) when legal, red hatching (`ghostBad`) when not.
+- **Accent** violet `#7b5cff` (`accent`, text on dark `accentText`) marks the primary action and the current selection; one primary button per dialog.
+- **Type**: Montserrat (`FONTS.display` 800 for the wordmark and big titles, `FONTS.heading` 700 for titles, names and buttons); body text stays on the system font. Set `fontFamily`, never `fontWeight`, on Montserrat text. The app is "Bloktris", the wordmark "BLOKTRIS"; colours are written "Blue", not "BLUE".
+- **Logo**: `assets/logo.png` as is; the header mark is the four-square colour grid.
+
+**Free to evolve**: layout and spacing of the home screen and dialogs, backgrounds and surfaces (gradients, texture, depth via `src/helpers/shadow.ts`), corner radii (8–14 today), motion and transitions, iconography, empty and loading states, copy tone (short, friendly, plain English).
+
+**Constraints that come from the platform and the code**:
+- Everything must render on Android, iOS and react-native-web: use `StyleSheet`, `Animated` and `react-native-svg`, no CSS-only effects or web-only libraries unless guarded by `Platform.OS`.
+- Animate with `useNativeDriver: true` (transform and opacity) wherever possible; Jest can't see native-driver style changes, so tests assert that `Animated.timing` was called.
+- Keep `Board` and `PiecePalette` cheap to re-render: no new per-render props, no per-cell animations on the 20×20 grid.
+- The game screen must fit the window with no page scroll on any size (`useBoardLayout`); decorations around the board can't steal the height it needs.
+- Touch targets at least 44 pt; text contrast at least WCAG AA against its background.
+- Check changes at desktop 1280×800 and a phone (375×812) in the web build; README screenshots live in `docs/screenshots/` and should be retaken when a pictured screen changes.
