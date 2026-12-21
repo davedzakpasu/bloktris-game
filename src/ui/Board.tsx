@@ -12,6 +12,7 @@ import { useGame } from '../GameProvider';
 import { isLegalMove, PLAYER_CORNERS } from '../rules';
 import type { Coord, Orientation, PlacedPiece } from '../types';
 import { PURE_WHITE, TRANSPARENT } from './colors';
+import { dragLift, ghostCovers, ghostTopLeft } from './hudUtils';
 import { usePalette } from './theme';
 
 // Animated tile that "pops" when it appears
@@ -338,40 +339,78 @@ const BoardBase: React.FC<BoardProps> = ({
 
   // The preview is centred on the pointer, snapped to cells and kept on the
   // board.
-  const ghostAtPoint = (px: number, py: number): Coord | null => {
-    if (!ghost) return null;
-    const h = ghost.shape.length;
-    const w = ghost.shape[0].length;
-    const x = Math.floor(px / CELL) - Math.floor((w - 1) / 2);
-    const y = Math.floor(py / CELL) - Math.floor((h - 1) / 2);
-    return {
-      x: Math.max(0, Math.min(BOARD_SIZE - w, x)),
-      y: Math.max(0, Math.min(BOARD_SIZE - h, y)),
-    };
-  };
+  const ghostAtPoint = (px: number, py: number): Coord | null =>
+    ghost ? ghostTopLeft(ghost.shape, px, py, CELL) : null;
   const sameCell = (a: Coord | null | undefined, b: Coord | null | undefined) =>
     !!a && !!b && a.x === b.x && a.y === b.y;
 
-  // A press that starts where the preview already is, and ends there, places
-  // it: with the mouse the preview follows the pointer, so one click places;
-  // on touch the first tap moves it and a second tap on it places it.
-  const pressStart = useRef<Coord | null>(null);
-  const atFromEvent = (e: GestureResponderEvent) =>
-    ghostAtPoint(e.nativeEvent.locationX, e.nativeEvent.locationY);
+  // Mouse: the preview follows the pointer (see webHover), so a press that
+  // starts and ends where it already is places it: one click.
+  // Touch: a tap on the preview places it, a tap elsewhere moves it there,
+  // and a drag carries it lifted above the finger so the finger doesn't hide
+  // it (a drag never places).
+  const press = useRef<{
+    touch: boolean;
+    x: number;
+    y: number;
+    onGhost: boolean;
+    dragging: boolean;
+  } | null>(null);
+  const isTouch = (e: GestureResponderEvent) =>
+    Platform.OS !== 'web' ||
+    String((e.nativeEvent as { type?: string }).type ?? '').startsWith('touch');
   const onGrant = (e: GestureResponderEvent) => {
-    const at = atFromEvent(e);
-    pressStart.current = sameCell(at, ghost?.at) ? at : null;
-    if (at) onGhostMove?.(at);
+    if (!ghost) return;
+    const { locationX: px, locationY: py } = e.nativeEvent;
+    const touch = isTouch(e);
+    const at = ghostAtPoint(px, py);
+    press.current = {
+      touch,
+      x: px,
+      y: py,
+      onGhost: touch
+        ? ghostCovers(
+            ghost.shape,
+            ghost.at,
+            Math.floor(px / CELL),
+            Math.floor(py / CELL),
+          )
+        : sameCell(at, ghost.at),
+      dragging: false,
+    };
+    if (!touch && at) onGhostMove?.(at);
   };
   const onMove = (e: GestureResponderEvent) => {
-    const at = atFromEvent(e);
+    const p = press.current;
+    if (!ghost || !p) return;
+    const { locationX: px, locationY: py } = e.nativeEvent;
+    if (!p.touch) {
+      const at = ghostAtPoint(px, py);
+      if (at) onGhostMove?.(at);
+      return;
+    }
+    if (!p.dragging && Math.hypot(px - p.x, py - p.y) < CELL * 0.6) return;
+    p.dragging = true;
+    const at = ghostAtPoint(px, py - dragLift(ghost.shape, CELL));
     if (at) onGhostMove?.(at);
   };
   const onRelease = (e: GestureResponderEvent) => {
-    const at = atFromEvent(e);
+    const p = press.current;
+    press.current = null;
+    if (!ghost || !p) return;
+    const { locationX: px, locationY: py } = e.nativeEvent;
+    if (p.touch) {
+      if (p.dragging) return;
+      if (p.onGhost) onGhostConfirm?.();
+      else {
+        const at = ghostAtPoint(px, py);
+        if (at) onGhostMove?.(at);
+      }
+      return;
+    }
+    const at = ghostAtPoint(px, py);
     if (at) onGhostMove?.(at);
-    if (sameCell(at, pressStart.current)) onGhostConfirm?.();
-    pressStart.current = null;
+    if (p.onGhost && sameCell(at, ghost.at)) onGhostConfirm?.();
   };
   // Web: the preview follows the mouse without a button held.
   const webHover =
@@ -496,6 +535,7 @@ const BoardBase: React.FC<BoardProps> = ({
         onResponderMove={onMove}
         onResponderRelease={onRelease}
         {...webHover}
+        testID="board-input"
         style={[styles.capture, { width, height }]}
       />
     </View>

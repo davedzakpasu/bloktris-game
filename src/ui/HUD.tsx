@@ -15,8 +15,6 @@ import { playInvalid, playPlace, playStart } from '../sfx';
 import { flipH, rotate90 } from '../shape';
 import type { PieceId, PlayerId, Shape } from '../types';
 import { Board } from './Board';
-import { BottomSheet } from './BottomSheet';
-import { PaletteFab } from './buttons/PaletteFab';
 import { HelpModal } from './HelpModal';
 import { GameOverModal } from './hud/GameOverModal';
 import { hudStyles } from './hud/hudStyles';
@@ -49,7 +47,6 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const [pending, setPending] = useState<Pending | null>(null);
   const [ghostCell, setGhostCell] = useState<Cell | null>(null);
   const [railOpen, setRailOpen] = useState(true);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [confirmPassOpen, setConfirmPassOpen] = useState(false);
 
@@ -122,13 +119,6 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const rotate = () => transform(rotate90);
   const flip = () => transform(flipH);
   const cancel = () => setPending(null);
-  const chooseFromSheet = useCallback(
-    (pieceId: PieceId, shape: Shape) => {
-      handleChoose(pieceId, shape);
-      setSheetOpen(false);
-    },
-    [handleChoose],
-  );
 
   // Pointer moves arrive on every mouse/finger move; only re-render when the
   // ghost actually lands on another cell.
@@ -223,11 +213,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   // Web: stop the page scrolling behind overlays.
   const anyOverlayUp =
-    preGameOverlayUp ||
-    confirmExitOpen ||
-    confirmPassOpen ||
-    sheetOpen ||
-    !!state.winnerIds;
+    preGameOverlayUp || confirmExitOpen || confirmPassOpen || !!state.winnerIds;
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const prev = document.body.style.overflow;
@@ -299,13 +285,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     : '';
 
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingTop, height: hudHeight },
-        !isWide && styles.narrowBottom,
-      ]}
-    >
+    <View style={[styles.container, { paddingTop, height: hudHeight }]}>
       <TopBar
         botThinking={botThinking}
         onHelpPress={() => setHelpOpen(true)}
@@ -363,23 +343,17 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           </PaletteRail>
         </View>
       ) : (
-        /* Narrow: board, controls, and the palette in a bottom sheet */
+        /* Narrow: board, controls, and the pieces in a sideways tray */
         <>
           {boardArea}
           {controls}
-          <PaletteFab onPress={() => setSheetOpen(true)} />
-          <BottomSheet
-            open={sheetOpen}
-            onClose={() => setSheetOpen(false)}
-            title={paletteTitle()}
-          >
-            <PiecePalette
-              playerId={paletteOwner}
-              onChoose={chooseFromSheet}
-              selectedId={pending?.pieceId ?? null}
-              disabled={inputLocked}
-            />
-          </BottomSheet>
+          <PiecePalette
+            layout="row"
+            playerId={paletteOwner}
+            onChoose={handleChoose}
+            selectedId={pending?.pieceId ?? null}
+            disabled={inputLocked}
+          />
         </>
       )}
 
@@ -430,8 +404,6 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 12,
   },
-  // Keep the floating Palette button clear of the controls.
-  narrowBottom: { paddingBottom: 64 },
   passButton: {
     borderRadius: 8,
     borderWidth: 1,

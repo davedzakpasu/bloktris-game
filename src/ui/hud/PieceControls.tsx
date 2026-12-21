@@ -42,7 +42,7 @@ export const PieceControls: React.FC<{
       ? `${pointVerb} the piece or press Place to put it down.`
       : pointVerb === 'Click'
         ? 'Move it onto a dot: it must touch your pieces only at corners.'
-        : 'Tap the board to move it onto a dot.';
+        : 'Tap or drag it onto a dot.';
 
   return (
     <View style={[hudStyles.center, style]}>
