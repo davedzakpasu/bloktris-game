@@ -11,7 +11,8 @@ import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { isLegalMove, PLAYER_CORNERS } from '../rules';
 import type { Coord, Orientation, PlacedPiece } from '../types';
-import { PURE_WHITE, TRANSPARENT } from './colors';
+import { PURE_BLACK, PURE_WHITE, TRANSPARENT } from './colors';
+import { PlayerSymbol } from './PlayerSymbol';
 import { dragLift, ghostCovers, ghostTopLeft } from './hudUtils';
 import { usePalette } from './theme';
 
@@ -23,7 +24,9 @@ const AnimatedCell: React.FC<{
   stroke: string;
   keyStr: string;
   cell: number;
-}> = ({ x, y, fill, stroke, keyStr, cell }) => {
+  /** Whose cell: picks the colour-blind mark. */
+  owner: number;
+}> = ({ x, y, fill, stroke, keyStr, cell, owner }) => {
   const s = useRef(new Animated.Value(0.6)).current;
   useEffect(() => {
     s.setValue(0.6);
@@ -54,6 +57,13 @@ const AnimatedCell: React.FC<{
           height={cell}
           fill={fill}
           stroke={stroke}
+        />
+        <PlayerSymbol
+          id={owner}
+          cx={cell / 2}
+          cy={cell / 2}
+          cell={cell}
+          color={PURE_BLACK}
         />
       </Svg>
     </Animated.View>
@@ -319,9 +329,12 @@ const BoardBase: React.FC<BoardProps> = ({
             key={`hint-${c.x}-${c.y}`}
             cx={(c.x + 0.5) * CELL}
             cy={(c.y + 0.5) * CELL}
-            r={Math.max(2.5, CELL * 0.16)}
-            fill={pal.player[state.current]?.fill ?? pal.accent}
-            opacity={0.85}
+            // A hollow ring, so it doesn't read as blue's filled ● mark.
+            r={Math.max(3, CELL * 0.2)}
+            fill="none"
+            stroke={pal.player[state.current]?.fill ?? pal.accent}
+            strokeWidth={Math.max(1.5, CELL * 0.08)}
+            opacity={0.9}
           />
         ))}
       </Svg>
@@ -449,6 +462,7 @@ const BoardBase: React.FC<BoardProps> = ({
               stroke={pal.grid}
               keyStr={`${x}-${y}-${owner}`}
               cell={CELL}
+              owner={owner}
             />
           ),
         ),

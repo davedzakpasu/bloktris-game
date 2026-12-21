@@ -14,6 +14,7 @@ import { isResumable } from './src/state/reducer';
 import { initSfx } from './src/sfx';
 import { AppLogo } from './src/ui/AppLogo';
 import { HUD } from './src/ui/HUD';
+import { FONTS, useAppFonts } from './src/ui/fonts';
 import { usePalette } from './src/ui/theme';
 
 const Home: React.FC = () => {
@@ -115,6 +116,12 @@ function Root() {
 
 export default function App() {
   const pal = usePalette();
+  const fontsReady = useAppFonts();
+  // Hold the first frame until the display font is in (or failed), so
+  // titles don't jump from the system font.
+  if (!fontsReady) {
+    return <View style={[styles.fullFlex, { backgroundColor: pal.boardBg }]} />;
+  }
   return (
     <SafeAreaProvider>
       <GameProvider>
@@ -143,7 +150,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   buttonText: {
-    fontWeight: '700',
+    fontFamily: FONTS.heading,
   },
   fullFlex: {
     flex: 1,

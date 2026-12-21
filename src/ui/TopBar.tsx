@@ -9,8 +9,42 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Rect } from 'react-native-svg';
 import { shadow } from '../helpers/shadow';
+import { FONTS } from './fonts';
 import { usePalette } from './theme';
+
+/**
+ * A small mark for the top bar: four blocks in the player colours, each in
+ * its own starting corner (blue top-left, yellow top-right, red
+ * bottom-right, green bottom-left), echoing the logo.
+ */
+const BrandMark: React.FC = () => {
+  const pal = usePalette();
+  const s = 10; // block size
+  const g = 2; // gap
+  const blocks: [number, number, number][] = [
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 1, 1],
+    [3, 0, 1],
+  ];
+  return (
+    <Svg width={s * 2 + g} height={s * 2 + g} style={styles.mark}>
+      {blocks.map(([id, x, y]) => (
+        <Rect
+          key={id}
+          x={x * (s + g)}
+          y={y * (s + g)}
+          width={s}
+          height={s}
+          rx={2}
+          fill={pal.player[id].fill}
+        />
+      ))}
+    </Svg>
+  );
+};
 
 export const TOPBAR_H = 48;
 
@@ -73,7 +107,13 @@ export const TopBar: React.FC<TopBarProps> = ({
         onPress={onHomePress}
         style={styles.leftSection}
       >
-        <Text style={[styles.logoText, { color: pal.text }]}>BlokTris</Text>
+        <BrandMark />
+        <Text
+          accessibilityLabel="Bloktris"
+          style={[styles.logoText, { color: pal.text }]}
+        >
+          BLOKTRIS
+        </Text>
       </Pressable>
 
       {/* Right: bot thinking pill + help */}
@@ -154,13 +194,18 @@ const styles = StyleSheet.create({
     width: 36,
   },
   leftSection: {
+    alignItems: 'center',
     flex: 1,
+    flexDirection: 'row',
+    gap: 10,
   },
   logoText: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontFamily: FONTS.display,
+    fontSize: 18,
+    letterSpacing: 0.5,
   },
+  // Never squeezed by the right-hand pill on narrow screens.
+  mark: { flexShrink: 0 },
   rightSection: {
     alignItems: 'center',
     flexDirection: 'row',

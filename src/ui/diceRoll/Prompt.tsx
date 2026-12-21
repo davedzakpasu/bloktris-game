@@ -59,8 +59,8 @@ export const Prompt: React.FC<PromptProps> = ({
         </Animated.View>
       </Pressable>
       <Text style={styles.infoText}>
-        Highest becomes <Text style={styles.strongText}>BLUE</Text>, then
-        YELLOW, RED, GREEN.
+        Highest roll plays <Text style={styles.strongText}>Blue</Text> and goes
+        first, then Yellow, Red and Green.
       </Text>
 
       {/* Progress chips */}

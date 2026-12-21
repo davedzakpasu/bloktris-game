@@ -11,6 +11,7 @@ import { useGame } from '../GameProvider';
 import { clearMatch } from '../persist';
 import { BOARD_SIZE } from '../constants';
 import { isLegalMove, playableAnchors } from '../rules';
+import { hapticInvalid, hapticPlace } from '../haptics';
 import { playInvalid, playPlace, playStart } from '../sfx';
 import { flipH, rotate90 } from '../shape';
 import type { PieceId, PlayerId, Shape } from '../types';
@@ -30,6 +31,8 @@ import { markHelpSeen, useFirstRunHelp } from './hud/useFirstRunHelp';
 import { useKeyboardShortcuts } from './hud/useKeyboardShortcuts';
 import { centerCellFor, clampToBoard, firstLegalNear } from './hudUtils';
 import { PiecePalette } from './PiecePalette';
+import { colorName } from './colors';
+import { FONTS } from './fonts';
 import { usePalette } from './theme';
 import { TopBar } from './TopBar';
 
@@ -151,6 +154,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const placeAtGhost = () => {
     if (!pending || !ghostCell || inputLocked || !canPlaceHere) {
       playInvalid();
+      hapticInvalid();
       return;
     }
     dispatch({
@@ -161,6 +165,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       at: ghostCell,
     });
     playPlace();
+    hapticPlace();
     setPending(null);
   };
 
@@ -236,9 +241,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const owner = paletteOwner === null ? undefined : state.players[paletteOwner];
   const paletteTitle = () => {
     if (preGameOverlayUp || !owner) return 'Rolling…';
-    const who = isVsBots
-      ? 'Your pieces'
-      : `${owner.color.charAt(0).toUpperCase()}${owner.color.slice(1)}'s pieces`;
+    const who = isVsBots ? 'Your pieces' : `${colorName(owner.color)}'s pieces`;
     return `${who} · ${owner.remaining.length} left`;
   };
 
@@ -280,9 +283,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       <Animated.View style={introStyle}>{board}</Animated.View>
     </View>
   );
-  const turnName = cur
-    ? cur.color.charAt(0).toUpperCase() + cur.color.slice(1)
-    : '';
+  const turnName = cur ? colorName(cur.color) : '';
 
   return (
     <View style={[styles.container, { paddingTop, height: hudHeight }]}>
@@ -298,7 +299,9 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           </Text>
         ) : (
           <Text style={[styles.turnText, { color: pal.text }]}>
-            <Text style={[{ color: pal.player[cur.id].fill }, hudStyles.bold9]}>
+            <Text
+              style={[{ color: pal.player[cur.id].fill }, hudStyles.display]}
+            >
               {turnName}
             </Text>
             {isVsBots
@@ -419,8 +422,8 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   turnText: {
+    fontFamily: FONTS.heading,
     fontSize: 18,
-    fontWeight: '700',
   },
   wideLayout: {
     flex: 1,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { YELLOW_TEXT } from '../colors';
+import { colorName, YELLOW_TEXT } from '../colors';
 import { usePalette } from '../theme';
 import { RollRow } from './DiceRollOverlay';
 import { DiePips } from './DiePips';
@@ -32,7 +32,7 @@ export const Result: React.FC<ResultProps> = ({ rolls, onDone }) => {
                 },
               ]}
             >
-              {r.color.toUpperCase()}
+              {colorName(r.color)}
             </Text>
             <Text style={styles.rollText}>
               rolled <Text style={styles.rollStrong}>{r.value}</Text>

@@ -49,7 +49,7 @@ export const ControlButton: React.FC<{
       ]}
     >
       <IconNow size={18} color={color} />
-      <Text style={[hudStyles.bold7, { color }]}>{label}</Text>
+      <Text style={[hudStyles.buttonText, { color }]}>{label}</Text>
     </Pressable>
   );
 };
