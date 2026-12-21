@@ -12,7 +12,8 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-logo.png",
-        "backgroundColor": "#0E0F14"
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#071426"
       },
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",

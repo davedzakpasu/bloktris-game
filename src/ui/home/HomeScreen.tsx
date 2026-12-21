@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { AppLogo } from '../AppLogo';
+import { AppLogo, LOGO_MARGIN } from '../AppLogo';
 import { FONTS } from '../fonts';
 import { usePalette } from '../theme';
 import { HomeBoard } from './HomeBoard';
@@ -19,9 +19,6 @@ type Props = {
   /** Start a new match with this many human players. */
   onNewGame: (humans: 1 | 4) => void;
 };
-
-/** Empty margin around the mark inside assets/logo.png, as a share of its size. */
-const LOGO_INSET = 0.15;
 
 type Size = { width: number; height: number };
 
@@ -74,10 +71,9 @@ export const HomeScreen: React.FC<Props> = ({
           style={[
             styles.menu,
             short && styles.menuShort,
-            // The logo's mark sits inside its own tile, which melts into the
-            // panel: match that margin under the buttons so the panel looks
-            // evenly filled.
-            { paddingBottom: Math.round(logoSize * LOGO_INSET) },
+            // The logo image has a clear-space margin round its artwork:
+            // match it under the buttons so the panel looks evenly filled.
+            { paddingBottom: Math.round(logoSize * LOGO_MARGIN) },
           ]}
           onLayout={onMenuLayout}
         >

@@ -46,3 +46,13 @@ coverage/
 
 # design/reference images (not app assets)
 /res/
+
+# local design work (kept on disk, not committed): exploration drafts, the
+# old-logo backup, and the final set's preview and PNG exports (rebuild with
+# `node design/logo/final.mjs --png`)
+/design/logo/build.mjs
+/design/logo/preview.html
+/design/logo/drafts/
+/design/logo/legacy-assets/
+/design/logo/final/preview.html
+/design/logo/final/png/
