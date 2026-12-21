@@ -109,7 +109,7 @@ One-time setup on Windows:
 Then build, install and start it:
 
 ```powershell
-npx expo run:android            # on the running emulator
+npm run android                 # npx expo run:android, on the running emulator
 npx expo run:android --device   # pick a connected phone
 ```
 
@@ -120,7 +120,7 @@ installed app reloads as you edit.
 
 ### iOS
 
-`npx expo run:ios` builds on a Mac with Xcode. On Windows, use EAS Build
+`npm run ios` (`npx expo run:ios`) builds on a Mac with Xcode. On Windows, use EAS Build
 (`eas build --platform ios`), which needs an Apple developer account.
 
 ## Development
