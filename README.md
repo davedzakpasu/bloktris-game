@@ -147,7 +147,7 @@ architecture, testing conventions and SDK upgrade notes.
 ```text
 .
 ├── index.ts                  # Registers App
-├── App.tsx                   # Providers, fonts, home screen (New game / Resume)
+├── App.tsx                   # Providers, fonts, home / game switch
 ├── app.json                  # Expo config (icons, splash plugin, permissions)
 ├── public/index.html         # Web page template (dark background, no white flash)
 ├── src/
@@ -165,6 +165,7 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── Board.tsx         # Board, ghost preview, legal-spot hints
 │       ├── PiecePalette.tsx  # Piece picker
 │       ├── HelpModal.tsx     # "How to play"
+│       ├── home/             # Home screen and its board backdrop
 │       ├── diceRoll/         # Turn-order dice overlay
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts

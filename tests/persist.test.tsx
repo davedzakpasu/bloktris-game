@@ -116,7 +116,7 @@ describe('Resume', () => {
 
   it('does not offer Resume when nothing is saved', async () => {
     render(<App />);
-    await screen.findByText('1 Player vs Bots');
+    await screen.findByText('Play vs 3 bots');
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
