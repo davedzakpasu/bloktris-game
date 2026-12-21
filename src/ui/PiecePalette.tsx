@@ -3,6 +3,7 @@ import {
   Animated,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -18,6 +19,9 @@ import { usePalette } from './theme';
 const COLS = 4;
 const GAP = 8; // gap between cards
 const CARD_PAD = 6; // inner padding inside each card
+const TRAY_CARD = 60; // card size in the phone tray (one scrolling row)
+/** Height the phone tray needs: a row of cards. */
+export const TRAY_HEIGHT = TRAY_CARD + 4;
 
 // centralize colors to satisfy react-native/no-color-literals
 const COLORS = {
@@ -36,6 +40,8 @@ type Props = {
   /** The piece currently held, outlined in the grid. */
   selectedId: PieceId | null;
   disabled?: boolean;
+  /** 'grid' (side rail, 4 columns) or 'row' (phone tray, scrolls sideways). */
+  layout?: 'grid' | 'row';
 };
 
 const PiecePaletteBase: React.FC<Props> = ({
@@ -43,6 +49,7 @@ const PiecePaletteBase: React.FC<Props> = ({
   onChoose,
   selectedId,
   disabled = false,
+  layout = 'grid',
 }) => {
   const { state } = useGame();
   const pal = usePalette();
@@ -66,6 +73,48 @@ const PiecePaletteBase: React.FC<Props> = ({
     );
   }
 
+  const cards = player.remaining.map((id: PieceId) => {
+    const preview = ORIENTATIONS[id][0];
+    const selected = id === selectedId;
+    return (
+      <PieceCard
+        key={id}
+        accent={pal.accent}
+        borderColor={pal.grid}
+        cardSize={layout === 'row' ? TRAY_CARD : cardSize}
+        colorFill={pal.player[player.id].fill}
+        disabled={disabled}
+        id={id}
+        onPress={() => {
+          if (disabled) return;
+          onChooseRef.current(id, preview);
+          // Web: a clicked card keeps keyboard focus, which would
+          // swallow Enter (re-choosing the piece instead of placing it)
+          // and leave a focus ring on the card.
+          if (Platform.OS === 'web') {
+            (document.activeElement as HTMLElement | null)?.blur();
+          }
+        }}
+        preview={preview}
+        selected={selected}
+        sizeLabel={PIECES[id].size}
+      />
+    );
+  });
+
+  if (layout === 'row') {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={[styles.tray, disabled && styles.gridDisabled]}
+        contentContainerStyle={styles.trayContent}
+      >
+        {cards}
+      </ScrollView>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {/* Remaining pieces grid */}
@@ -73,34 +122,7 @@ const PiecePaletteBase: React.FC<Props> = ({
         onLayout={(e) => setWrapW(e.nativeEvent.layout.width)}
         style={[styles.grid, disabled && styles.gridDisabled]}
       >
-        {player.remaining.map((id: PieceId) => {
-          const preview = ORIENTATIONS[id][0];
-          const selected = id === selectedId;
-          return (
-            <PieceCard
-              key={id}
-              accent={pal.accent}
-              borderColor={pal.grid}
-              cardSize={cardSize}
-              colorFill={pal.player[player.id].fill}
-              disabled={disabled}
-              id={id}
-              onPress={() => {
-                if (disabled) return;
-                onChooseRef.current(id, preview);
-                // Web: a clicked card keeps keyboard focus, which would
-                // swallow Enter (re-choosing the piece instead of placing it)
-                // and leave a focus ring on the card.
-                if (Platform.OS === 'web') {
-                  (document.activeElement as HTMLElement | null)?.blur();
-                }
-              }}
-              preview={preview}
-              selected={selected}
-              sizeLabel={PIECES[id].size}
-            />
-          );
-        })}
+        {cards}
       </View>
     </View>
   );
@@ -373,5 +395,14 @@ const styles = StyleSheet.create({
   },
   setupText: {
     opacity: 0.8,
+  },
+  tray: {
+    flexGrow: 0,
+    height: TRAY_HEIGHT,
+  },
+  trayContent: {
+    alignItems: 'center',
+    gap: GAP,
+    paddingHorizontal: 2,
   },
 });

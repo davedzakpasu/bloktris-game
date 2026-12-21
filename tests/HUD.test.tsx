@@ -196,10 +196,43 @@ describe('HUD game state at a glance', () => {
     ).toBeOnTheScreen();
     expect(screen.getByLabelText('Green, bot: Out')).toBeOnTheScreen();
 
-    // The palette lists the human's 20 pieces, not the bot's 21.
-    fireEvent.press(screen.getByLabelText('Open the piece palette'));
+    // The tray lists the human's 20 pieces, not the bot's 21.
     expect(screen.queryByLabelText('P1 piece, 1 square')).toBeNull();
     expect(screen.getByLabelText('I5 piece, 5 squares')).toBeOnTheScreen();
-    expect(screen.getByText('Your pieces · 20 left')).toBeOnTheScreen();
+  });
+});
+
+describe('HUD touch placing', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('drags the piece lifted above the finger, then places it with a tap', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+
+    // On phones the pieces sit in a tray under the board.
+    fireEvent.press(screen.getByLabelText('P1 piece, 1 square'));
+    const input = screen.getByTestId('board-input');
+    const style = [input.props.style].flat(Infinity) as { width?: number }[];
+    const C = (style.find((s) => s?.width)?.width ?? 0) / 20;
+    expect(C).toBeGreaterThan(0);
+    const touch = (name: string, x: number, y: number) =>
+      fireEvent(input, name, {
+        nativeEvent: { locationX: x * C, locationY: y * C },
+      });
+
+    // Drag from mid-board up to the top-left corner: the monomino sits 1.5
+    // cells above the finger, so a finger at row 1.5 puts it on row 0.
+    touch('responderGrant', 0.5, 6);
+    touch('responderMove', 0.5, 1.5);
+    touch('responderRelease', 0.5, 1.5);
+    expect(latest.history).toHaveLength(0); // a drag never places
+
+    // A tap on the preview places it.
+    touch('responderGrant', 0.5, 0.5);
+    touch('responderRelease', 0.5, 0.5);
+    expect(latest.history).toEqual([
+      expect.objectContaining({ pieceId: 'P1', at: { x: 0, y: 0 } }),
+    ]);
   });
 });
