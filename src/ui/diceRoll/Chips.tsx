@@ -14,10 +14,10 @@ export const Chips: React.FC<ChipsProps> = ({ partial }) => {
     <View style={styles.chipRow}>
       {(partial.length
         ? partial
-        : [1, 2, 3, 4].map((n) => ({ seat: n, value: null }))
+        : [1, 2, 3, 4].map((n): PartialSeat => ({ seat: n, value: null }))
       ).map((r, i) => (
         <View key={i} style={styles.chip}>
-          <Text style={styles.smallText}>P{r.seat}</Text>
+          <Text style={styles.smallText}>{r.label ?? `P${r.seat}`}</Text>
           <Text style={[styles.regularText, styles.strongText]}>
             {r.value == null ? '—' : r.value}
           </Text>

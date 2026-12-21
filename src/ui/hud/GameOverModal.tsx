@@ -28,6 +28,20 @@ export const GameOverModal: React.FC<{
   const winnerIds = state.winnerIds;
   if (!winnerIds) return null;
 
+  // Against bots, speak to the one human: did they win?
+  const humans = state.players.filter((p) => !p.isBot);
+  const you = humans.length === 1 ? humans[0] : null;
+  const youWon = !!you && winnerIds.includes(you.id);
+  const title = !you
+    ? 'Game Over 🎉'
+    : youWon
+      ? winnerIds.length > 1
+        ? 'You tied for first! 🎉'
+        : 'You win! 🎉'
+      : 'You lose';
+  // No party for losing to a bot.
+  const celebrate = !you || youWon;
+
   // Best score first; seat order breaks ties.
   const ranked = state.players
     .map((p) => ({ p, b: scoreBreakdown(p, state.history) }))
@@ -36,14 +50,14 @@ export const GameOverModal: React.FC<{
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent>
       <View style={[hudStyles.overlay, hudStyles.overlayDim]}>
-        <Confetti count={160} />
+        {celebrate && <Confetti count={160} />}
         <View
           style={[
             styles.container,
             { backgroundColor: pal.card, ...shadow(10) },
           ]}
         >
-          <Text style={[styles.title, { color: pal.text }]}>Game Over 🎉</Text>
+          <Text style={[styles.title, { color: pal.text }]}>{title}</Text>
           <Text style={[styles.text, { color: pal.text }]}>
             Winner{winnerIds.length > 1 ? 's' : ''}:{' '}
             {winnerIds.map((id, i) => (

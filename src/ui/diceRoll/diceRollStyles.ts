@@ -77,12 +77,13 @@ export const diceRollStyles = (pal: Palette) =>
     doneButton: {
       alignSelf: 'center',
       borderRadius: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      marginTop: 4,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
     },
     doneButtonText: {
-      color: pal.text,
-      fontWeight: '700',
+      color: PURE_WHITE,
+      fontWeight: '800',
     },
     infoText: { color: pal.text, opacity: 0.8, textAlign: 'center' },
     item: {
@@ -128,5 +129,11 @@ export const diceRollStyles = (pal: Palette) =>
       fontSize: 18,
       fontWeight: '900',
       textAlign: 'center',
+    },
+    whoText: {
+      color: pal.text,
+      fontSize: 12,
+      fontWeight: '800',
+      opacity: 0.85,
     },
   });

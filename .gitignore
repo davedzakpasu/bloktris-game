@@ -43,3 +43,6 @@ yarn-error.*
 
 # tests
 coverage/
+
+# design/reference images (not app assets)
+/res/

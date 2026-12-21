@@ -80,6 +80,27 @@ describe('HUD game over', () => {
   });
 });
 
+describe('HUD game over vs bots', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('tells the human they lost', () => {
+    renderGame();
+    // Finished: the human (seat 0) holds a piece, the bots hold none.
+    const over: GameState = {
+      ...lastMoveState(),
+      players: buildPlayers(1).map((p) => ({
+        ...p,
+        active: false,
+        remaining: p.id === 0 ? ['I5'] : [],
+      })),
+    };
+    act(() => dispatch({ type: 'HYDRATE', payload: over }));
+    expect(screen.getByText('You lose')).toBeOnTheScreen();
+    expect(screen.queryByText('Game Over 🎉')).toBeNull();
+  });
+});
+
 /** Fresh match past the dice roll; seat 0 is a bot and it is its turn. */
 function botTurnState(): GameState {
   return {
@@ -92,18 +113,44 @@ function botTurnState(): GameState {
   };
 }
 
+/** Fresh 4 hot-seat match past the dice roll; seat 0 (human) to move. */
+function humanTurnState(): GameState {
+  return { ...botTurnState(), players: buildPlayers(4) };
+}
+
+describe('HUD pass', () => {
+  it('only passes after the player confirms', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+
+    fireEvent.press(screen.getByText('Pass'));
+    expect(
+      screen.getByText('Pass for the rest of the game?'),
+    ).toBeOnTheScreen();
+    expect(latest.players[0].active).toBe(true);
+
+    // Changing your mind keeps you in the game.
+    fireEvent.press(screen.getByText('Keep playing'));
+    expect(screen.queryByText('Pass for the rest of the game?')).toBeNull();
+    expect(latest.players[0].active).toBe(true);
+
+    fireEvent.press(screen.getByText('Pass'));
+    // The dialog's confirm button is the last "Pass" on screen.
+    const passes = screen.getAllByText('Pass');
+    fireEvent.press(passes[passes.length - 1]);
+    expect(latest.players[0].active).toBe(false);
+    expect(latest.current).toBe(1);
+  });
+});
+
 describe('HUD bot turns', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('disables Skip while a bot is playing', () => {
+  it('offers no Pass while a bot is playing', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
-
-    const skip = screen.getByText('Skip');
-    expect(skip).toBeDisabled();
-    fireEvent.press(skip);
-    expect(latest.players[0].active).toBe(true);
+    expect(screen.queryByText('Pass')).toBeNull();
   });
 
   it('still plays when state changes while the bot is thinking', () => {
