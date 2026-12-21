@@ -11,7 +11,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { useGame } from '../GameProvider';
 import { shadow } from '../helpers/shadow';
 import { ORIENTATIONS, PIECES } from '../pieces';
-import type { Orientation, PieceId } from '../types';
+import type { Orientation, PieceId, PlayerId } from '../types';
 import { usePalette } from './theme';
 
 // ---------- constants ----------
@@ -30,6 +30,8 @@ const COLORS = {
 
 // ---------- component ----------
 type Props = {
+  /** Whose pieces to show (null before seats are set). */
+  playerId: PlayerId | null;
   onChoose: (pieceId: PieceId, shape: Orientation) => void;
   /** The piece currently held, outlined in the grid. */
   selectedId: PieceId | null;
@@ -37,6 +39,7 @@ type Props = {
 };
 
 const PiecePaletteBase: React.FC<Props> = ({
+  playerId,
   onChoose,
   selectedId,
   disabled = false,
@@ -49,7 +52,7 @@ const PiecePaletteBase: React.FC<Props> = ({
   const onChooseRef = useRef(onChoose);
   onChooseRef.current = onChoose;
 
-  const player = state.players[state.current];
+  const player = playerId === null ? undefined : state.players[playerId];
 
   // Card size (memoized)
   const cardSize = useMemo(() => {

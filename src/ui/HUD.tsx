@@ -10,10 +10,10 @@ import {
 import { useGame } from '../GameProvider';
 import { clearMatch } from '../persist';
 import { BOARD_SIZE } from '../constants';
-import { isLegalMove } from '../rules';
+import { isLegalMove, playableAnchors } from '../rules';
 import { playInvalid, playPlace, playStart } from '../sfx';
 import { flipH, rotate90 } from '../shape';
-import type { PieceId, Shape } from '../types';
+import type { PieceId, PlayerId, Shape } from '../types';
 import { Board } from './Board';
 import { BottomSheet } from './BottomSheet';
 import { PaletteFab } from './buttons/PaletteFab';
@@ -23,6 +23,7 @@ import { hudStyles } from './hud/hudStyles';
 import { ConfirmModal } from './hud/ConfirmModal';
 import { PaletteRail } from './hud/PaletteRail';
 import { PieceControls } from './hud/PieceControls';
+import { PlayerStrip } from './hud/PlayerStrip';
 import { MIN_CELL, useBoardLayout } from './hud/useBoardLayout';
 import { useBotTurns } from './hud/useBotTurns';
 import { useDiceRollFlow } from './hud/useDiceRollFlow';
@@ -77,6 +78,11 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   const cur = state.players[state.current];
   const isVsBots = state.players.some((p) => p.isBot);
+  // Whose pieces the palette shows: against bots always the human's (greyed
+  // out on a bot's turn); in hot-seat whoever's turn it is.
+  const paletteOwner: PlayerId | null = isVsBots
+    ? (state.players.find((p) => !p.isBot)?.id ?? null)
+    : (cur?.id ?? null);
 
   // Humans may only pick, move, place or skip on their own turn of a live match.
   const inputLocked = preGameOverlayUp || !!cur?.isBot || !!state.winnerIds;
@@ -142,6 +148,15 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const canPlaceHere =
     !!ghost && isLegalMove(state, state.current, ghost.shape, ghost.at);
 
+  // Dots on the cells where the player can start a move, on their turn.
+  const hints = useMemo(
+    () =>
+      inputLocked
+        ? undefined
+        : playableAnchors(state.players, state.current, state.board),
+    [inputLocked, state.players, state.current, state.board],
+  );
+
   const placeAtGhost = () => {
     if (!pending || !ghostCell || inputLocked || !canPlaceHere) {
       playInvalid();
@@ -157,6 +172,12 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     playPlace();
     setPending(null);
   };
+
+  // Board clicks on the preview place it; the Board is memoized, so it gets
+  // a stable callback that calls the latest placeAtGhost.
+  const placeRef = React.useRef(placeAtGhost);
+  placeRef.current = placeAtGhost;
+  const onGhostConfirm = useCallback(() => placeRef.current(), []);
 
   useKeyboardShortcuts({
     enabled: !inputLocked,
@@ -226,11 +247,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       }
   };
 
-  const paletteTitle = (long: boolean) => {
-    if (preGameOverlayUp || !cur)
-      return long ? 'Rolling for order…' : 'Rolling…';
-    const base = `${cur.color.toUpperCase()} • ${cur.remaining.length} left`;
-    return long ? `${base} (Choose a piece)` : base;
+  const owner = paletteOwner === null ? undefined : state.players[paletteOwner];
+  const paletteTitle = () => {
+    if (preGameOverlayUp || !owner) return 'Rolling…';
+    const who = isVsBots
+      ? 'Your pieces'
+      : `${owner.color.charAt(0).toUpperCase()}${owner.color.slice(1)}'s pieces`;
+    return `${who} · ${owner.remaining.length} left`;
   };
 
   const introStyle = {
@@ -246,7 +269,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   };
 
   const board = (
-    <Board cellSize={cell} ghost={ghost} onGhostMove={onGhostMove} />
+    <Board
+      cellSize={cell}
+      ghost={ghost}
+      onGhostMove={onGhostMove}
+      onGhostConfirm={onGhostConfirm}
+      hints={hints}
+    />
   );
   const controls = (
     <PieceControls
@@ -310,6 +339,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           </Pressable>
         )}
       </View>
+      {!preGameOverlayUp && <PlayerStrip />}
 
       {isWide ? (
         /* Wide: board and controls, with the palette rail beside them */
@@ -321,10 +351,11 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           <PaletteRail
             open={railOpen}
             onToggle={() => setRailOpen((v) => !v)}
-            title={paletteTitle(false)}
+            title={paletteTitle()}
             height={boardPx}
           >
             <PiecePalette
+              playerId={paletteOwner}
               onChoose={handleChoose}
               selectedId={pending?.pieceId ?? null}
               disabled={inputLocked}
@@ -340,9 +371,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           <BottomSheet
             open={sheetOpen}
             onClose={() => setSheetOpen(false)}
-            title={paletteTitle(true)}
+            title={paletteTitle()}
           >
             <PiecePalette
+              playerId={paletteOwner}
               onChoose={chooseFromSheet}
               selectedId={pending?.pieceId ?? null}
               disabled={inputLocked}

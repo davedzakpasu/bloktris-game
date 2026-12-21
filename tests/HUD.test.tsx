@@ -168,3 +168,38 @@ describe('HUD bot turns', () => {
     expect(latest.current).toBe(1);
   });
 });
+
+describe('HUD game state at a glance', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("shows each player's status and the human's own pieces on a bot's turn", () => {
+    renderGame();
+    // Against bots, yellow (a bot) to move; the human (blue) has used P1.
+    const state: GameState = {
+      ...botTurnState(),
+      players: buildPlayers(1).map((p) =>
+        p.id === 0
+          ? { ...p, hasPlayed: true, remaining: p.remaining.slice(1) }
+          : p.id === 3
+            ? { ...p, active: false }
+            : p,
+      ),
+      current: 1,
+    };
+    state.board[0][0] = 0;
+    act(() => dispatch({ type: 'HYDRATE', payload: state }));
+
+    expect(screen.getByLabelText('Blue, you: 20 pieces')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Yellow, bot: 21 pieces, playing now'),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Green, bot: Out')).toBeOnTheScreen();
+
+    // The palette lists the human's 20 pieces, not the bot's 21.
+    fireEvent.press(screen.getByLabelText('Open the piece palette'));
+    expect(screen.queryByLabelText('P1 piece, 1 square')).toBeNull();
+    expect(screen.getByLabelText('I5 piece, 5 squares')).toBeOnTheScreen();
+    expect(screen.getByText('Your pieces · 20 left')).toBeOnTheScreen();
+  });
+});

@@ -283,6 +283,44 @@ export function hasAnyLegalMove(
   return false;
 }
 
+/**
+ * The cells where `pid` could start a legal move right now: its free corner
+ * contacts (or its starting corner before its first move) that at least one
+ * of its remaining pieces can cover legally. The HUD marks these on the board.
+ */
+export function playableAnchors(
+  players: PlayerState[],
+  pid: PlayerId,
+  board: (PlayerId | null)[][],
+): Coord[] {
+  const p = players[pid];
+  if (!p || !p.active) return [];
+  const dummy: GameState = {
+    board,
+    players,
+    current: pid,
+    history: [],
+    winnerIds: null,
+  };
+  const anchors = !p.hasPlayed
+    ? [PLAYER_CORNERS[pid]]
+    : diagonalAnchors(board, pid);
+
+  return anchors.filter((anchor) =>
+    p.remaining.some((pieceId) =>
+      ORIENTATIONS[pieceId].some((o) => {
+        for (let yy = 0; yy < o.length; yy++)
+          for (let xx = 0; xx < o[0].length; xx++) {
+            if (!o[yy][xx]) continue;
+            const at = { x: anchor.x - xx, y: anchor.y - yy };
+            if (isLegalMove(dummy, pid, o, at)) return true;
+          }
+        return false;
+      }),
+    ),
+  );
+}
+
 export function isGameOver(
   players: PlayerState[],
   board: (PlayerId | null)[][],
