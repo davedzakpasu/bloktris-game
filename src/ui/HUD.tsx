@@ -17,6 +17,7 @@ import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { shadow } from '../helpers/shadow';
 import { clearMatch, saveMatch } from '../persist';
+import { playInvalid, playPlace, playStart } from '../sfx';
 import { isLegalMove } from '../rules';
 import type { PieceId, PlayerId, Shape } from '../types';
 import { Board } from './Board';
@@ -64,34 +65,6 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const [railOpen, setRailOpen] = useState(true); // ← collapsible rail
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // ---- optional SFX without require() ----
-  type SfxModule = {
-    playStart?: () => void;
-    playPlace?: () => void;
-    playInvalid?: () => void;
-  };
-  const sfxRef = React.useRef<SfxModule | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    // Optional dependency (web/CI may not have native sound)
-    import('../sfx')
-      .then((mod) => {
-        if (!mounted) return;
-        sfxRef.current = mod;
-      })
-      .catch((err) => {
-        // best-effort: sounds are optional
-        console.debug('[HUD] sfx module unavailable:', err);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const playStart = () => sfxRef.current?.playStart?.();
-  const playPlace = () => sfxRef.current?.playPlace?.();
-  const playInvalid = () => sfxRef.current?.playInvalid?.();
 
   // === Responsive board sizing (width AND height clamps) ===
   const railW = isWide ? (railOpen ? RAIL_W_OPEN : RAIL_W_CLOSED) : 0;

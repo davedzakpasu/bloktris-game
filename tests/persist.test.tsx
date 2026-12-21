@@ -15,14 +15,6 @@ import type { Action } from '../src/state/reducer';
 import { initial, reducer } from '../src/state/reducer';
 import type { GameState } from '../src/types';
 
-// App imports the sound module, which needs the native expo-av module.
-jest.mock('../src/sfx', () => ({
-  initSfx: jest.fn(async () => {}),
-  playPlace: jest.fn(),
-  playInvalid: jest.fn(),
-  playStart: jest.fn(),
-}));
-
 // Lays out with fixed insets instead of waiting for native measurement.
 jest.mock(
   'react-native-safe-area-context',

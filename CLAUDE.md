@@ -15,7 +15,7 @@ npm run format       # Prettier: single quotes, semicolons, trailing commas
 ```
 
 - **Lint**: `npm run lint` uses POSIX env-prefix syntax (`ESLINT_USE_FLAT_CONFIG=false eslint ...`), which fails in PowerShell/cmd. On Windows run `$env:ESLINT_USE_FLAT_CONFIG='false'; npx eslint . --ext .ts,.tsx`. Config is legacy `.eslintrc.cjs` (TS + react + `react-native/all`).
-- **Tests**: Jest with the `jest-expo` preset (`jest.config.js`; keep Jest config there only, not in `package.json`). Component tests use `@testing-library/react-native` v13, whose matchers (`toBeOnTheScreen`, …) register automatically on import. `jest.setup.js` mocks AsyncStorage (official in-memory mock) and stubs `react-native-svg` (15.16 won't load under jest with RN 0.79). Logic tests sit next to the source (`src/**/*.test.ts`), component tests in `tests/`. Tests that render `App` also mock `src/sfx` (needs native `expo-av`) and `react-native-safe-area-context` (its `jest/mock` default export).
+- **Tests**: Jest with the `jest-expo` preset (`jest.config.js`; keep Jest config there only, not in `package.json`). Component tests use `@testing-library/react-native` v13, whose matchers (`toBeOnTheScreen`, …) register automatically on import. `jest.setup.js` mocks AsyncStorage (official in-memory mock) and `src/sfx` (native audio). Logic tests sit next to the source (`src/**/*.test.ts`), component tests in `tests/`. Tests that render `App` also mock `react-native-safe-area-context` (its `jest/mock` default export). Keep Expo packages on SDK-matched versions (`npx expo install --check`): a too-new `react-native-svg` fails to load under jest.
   ```powershell
   npm test
   npx jest src/rules.test.ts      # one file
@@ -43,6 +43,6 @@ npm run format       # Prettier: single quotes, semicolons, trailing commas
 **UI** (`src/ui/`):
 - `HUD.tsx` is the orchestrator (large file): piece selection, rotate/flip, drag/ghost placement on `Board.tsx`, the dice-roll overlay flow (`diceRoll/`), bot turn scheduling (it calls `botMove` on a timer and dispatches `PLACE`/`SKIP`), game-over confetti, help modal. `hudUtils.ts` holds its pure helpers.
 - `src/ui/hud/*` (BotController, BoardControls, ConfirmExitOverlay, RollPrompt) are extracted pieces of the HUD that are **not currently imported anywhere** — HUD still contains its own inline versions. Check which copy is live before editing.
-- Theming via `usePalette()` in `theme.ts` (light/dark + player colors); `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-av with WebAudio fallback; assets in `assets/sfx/`). Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
+- Theming via `usePalette()` in `theme.ts` (light/dark + player colors); `colors.ts` for shared constants. Sound via `src/sfx.ts` (expo-audio, one preloaded player per cue; failures are swallowed so audio never breaks play; assets in `assets/sfx/`). `app.json` sets `microphonePermission: false` on the expo-audio plugin and blocks Android storage permissions: the app needs neither. Shadows via `src/helpers/shadow.ts` for cross-platform shadow styles.
 
 `res/` contains design/reference images, not app assets (the app uses `assets/`).

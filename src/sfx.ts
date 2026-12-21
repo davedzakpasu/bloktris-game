@@ -1,55 +1,55 @@
-import { Audio } from "expo-av";
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 
-let place: Audio.Sound | null = null;
-let invalid: Audio.Sound | null = null;
-let isWeb = typeof window !== "undefined";
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles assets via require() */
+const SOURCES = {
+  place: require('../assets/sfx/place.mp3'),
+  invalid: require('../assets/sfx/invalid.mp3'),
+  start: require('../assets/sfx/start.wav'),
+} as const;
+/* eslint-enable @typescript-eslint/no-require-imports */
 
-export async function initSfx() {
-  place = (await Audio.Sound.createAsync(require("../assets/sfx/place.mp3")))
-    .sound;
-  invalid = (
-    await Audio.Sound.createAsync(require("../assets/sfx/invalid.mp3"))
-  ).sound;
-}
+type Cue = keyof typeof SOURCES;
 
-export async function playPlace() {
-  try {
-    await place?.replayAsync();
-  } catch {}
-}
-export async function playInvalid() {
-  try {
-    await invalid?.replayAsync();
-  } catch {}
-}
+// One reusable player per cue: created once, rewound on every play.
+const players: Partial<Record<Cue, AudioPlayer | null>> = {};
 
-export async function playStart() {
-  try {
-    if (isWeb) {
-      //   // Web fallback: quick beep using WebAudio
-      //   const ctx = new (window.AudioContext ||
-      //     (window as any).webkitAudioContext)();
-      //   const o = ctx.createOscillator();
-      //   const g = ctx.createGain();
-      //   o.type = "triangle";
-      //   o.frequency.value = 660; // E5
-      //   g.gain.value = 0.0001;
-      //   o.connect(g);
-      //   g.connect(ctx.destination);
-      //   o.start();
-      //   const t0 = ctx.currentTime;
-      //   g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02);
-      //   g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-      //   o.stop(t0 + 0.3);
-      //   return;
-      // } else {
-      // Native: play a bundled start.wav via expo-av
-      const { Audio } = require("expo-av");
-      const sound = new Audio.Sound();
-      await sound.loadAsync(require("../assets/sfx/start.wav"));
-      await sound.playAsync();
-      // unload after ~2s
-      setTimeout(() => sound.unloadAsync().catch(() => {}), 2000);
+function playerFor(cue: Cue): AudioPlayer | null {
+  if (players[cue] === undefined) {
+    try {
+      players[cue] = createAudioPlayer(SOURCES[cue]);
+    } catch (e) {
+      // Sound is optional: never let audio failures break the game.
+      console.debug(`[sfx] could not load "${cue}"`, e);
+      players[cue] = null;
     }
-  } catch {}
+  }
+  return players[cue] ?? null;
+}
+
+async function play(cue: Cue) {
+  const player = playerFor(cue);
+  if (!player) return;
+  try {
+    await player.seekTo(0);
+    player.play();
+  } catch (e) {
+    console.debug(`[sfx] could not play "${cue}"`, e);
+  }
+}
+
+/** Preload every cue so the first play has no delay. Safe to call repeatedly. */
+export function initSfx() {
+  (Object.keys(SOURCES) as Cue[]).forEach(playerFor);
+}
+
+export function playPlace() {
+  void play('place');
+}
+
+export function playInvalid() {
+  void play('invalid');
+}
+
+export function playStart() {
+  void play('start');
 }

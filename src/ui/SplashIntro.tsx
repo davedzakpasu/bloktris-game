@@ -1,12 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { playStart } from '../sfx';
 
-let playStart = () => {};
-try {
-  // optional start sound
-  ({ playStart } = require('../../sfx'));
-} catch {}
 
 export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
   onFinish,
@@ -16,7 +12,7 @@ export const SplashIntro: React.FC<{ onFinish: () => void }> = ({
   const useNativeDriv = Platform.OS !== 'web';
 
   useEffect(() => {
-    playStart?.();
+    playStart();
     Animated.sequence([
       Animated.timing(opacity, {
         toValue: 1,
