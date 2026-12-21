@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
 import { isResumable } from './src/state/reducer';
@@ -82,12 +82,13 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <GameProvider>
-        <SafeAreaView
-          style={[styles.fullFlex, { backgroundColor: pal.boardBg }]}
-        >
+        {/* A plain View, not a SafeAreaView: screens pad themselves with
+            useSafeAreaInsets (TopBar, useBoardLayout), and the app is
+            portrait-only, so side insets don't arise. */}
+        <View style={[styles.fullFlex, { backgroundColor: pal.boardBg }]}>
           <StatusBar style={pal.statusBarStyle} />
           <Root />
-        </SafeAreaView>
+        </View>
       </GameProvider>
     </SafeAreaProvider>
   );
