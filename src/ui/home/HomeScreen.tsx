@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   LayoutChangeEvent,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -19,9 +20,29 @@ type Props = {
   onNewGame: (humans: 1 | 4) => void;
 };
 
+/** Empty margin around the mark inside assets/logo.png, as a share of its size. */
+const LOGO_INSET = 0.15;
+
+type Size = { width: number; height: number };
+
+/** Reports a view's size, but only when it changes. */
+const useSize = () => {
+  const [size, setSize] = useState<Size | null>(null);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setSize((old) =>
+      old && old.width === width && old.height === height
+        ? old
+        : { width, height },
+    );
+  };
+  return [size, onLayout] as const;
+};
+
 /**
  * The home screen: a board filling the window, the four colours' openings in
- * their corners, and the menu in the open middle of the board.
+ * their corners, and the menu on a panel in the open middle of the board.
+ * Short windows get a denser menu; if it still doesn't fit, it scrolls.
  */
 export const HomeScreen: React.FC<Props> = ({
   canResume,
@@ -29,45 +50,71 @@ export const HomeScreen: React.FC<Props> = ({
   onNewGame,
 }) => {
   const pal = usePalette();
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const onLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    if (!size || size.w !== width || size.h !== height)
-      setSize({ w: width, h: height });
-  };
-  const compact = !!size && Math.min(size.w, size.h) < 500;
+  const [size, onLayout] = useSize();
+  const [menu, onMenuLayout] = useSize();
+  const short = !!size && size.height < 560;
+  const compact = !!size && Math.min(size.width, size.height) < 500;
+  const logoSize = short ? 88 : compact ? 128 : 152;
 
   return (
     <View
       style={[styles.root, { backgroundColor: pal.boardBg }]}
       onLayout={onLayout}
     >
-      {size && <HomeBoard width={size.w} height={size.h} />}
-      <View style={styles.menu}>
-        <AppLogo size={compact ? 128 : 152} />
-        <Text style={[styles.tagline, { color: pal.text }]}>
-          Claim the board, one corner at a time.
-        </Text>
-        <View style={styles.actions}>
-          {canResume && (
-            <>
-              <MenuButton primary label="Resume match" onPress={onResume} />
-              <Text style={[styles.note, { color: pal.text }]}>
-                Or start over with a new game:
-              </Text>
-            </>
-          )}
-          <MenuButton
-            primary={!canResume}
-            label="Play vs 3 bots"
-            onPress={() => onNewGame(1)}
-          />
-          <MenuButton
-            label="4 players on one device"
-            onPress={() => onNewGame(4)}
-          />
+      {size && (
+        <HomeBoard width={size.width} height={size.height} menu={menu} />
+      )}
+      <ScrollView
+        style={StyleSheet.absoluteFill}
+        contentContainerStyle={styles.scroll}
+        alwaysBounceVertical={false}
+        showsVerticalScrollIndicator={false}
+      >
+        <View
+          style={[
+            styles.menu,
+            short && styles.menuShort,
+            // The logo's mark sits inside its own tile, which melts into the
+            // panel: match that margin under the buttons so the panel looks
+            // evenly filled.
+            { paddingBottom: Math.round(logoSize * LOGO_INSET) },
+          ]}
+          onLayout={onMenuLayout}
+        >
+          <View role="heading" aria-level={1}>
+            <AppLogo size={logoSize} />
+          </View>
+          <Text style={[styles.tagline, { color: pal.text }]}>
+            Claim the board, one corner at a time.
+          </Text>
+          <View style={[styles.actions, short && styles.actionsShort]}>
+            {canResume && (
+              <>
+                <MenuButton
+                  primary
+                  dense={short}
+                  label="Resume match"
+                  onPress={onResume}
+                />
+                <Text style={[styles.note, { color: pal.text }]}>
+                  Or start over with a new game:
+                </Text>
+              </>
+            )}
+            <MenuButton
+              primary={!canResume}
+              dense={short}
+              label="Play vs 3 bots"
+              onPress={() => onNewGame(1)}
+            />
+            <MenuButton
+              dense={short}
+              label="4 players on one device"
+              onPress={() => onNewGame(4)}
+            />
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 };
@@ -76,7 +123,9 @@ const MenuButton: React.FC<{
   label: string;
   onPress: () => void;
   primary?: boolean;
-}> = ({ label, onPress, primary = false }) => {
+  /** 44 px tall instead of 50, for short windows. */
+  dense?: boolean;
+}> = ({ label, onPress, primary = false, dense = false }) => {
   const pal = usePalette();
   return (
     <Pressable
@@ -90,15 +139,18 @@ const MenuButton: React.FC<{
         };
         return [
           styles.button,
+          dense && styles.buttonDense,
           primary
-            ? { backgroundColor: pal.accent, borderColor: pal.accent }
+            ? {
+                backgroundColor: pal.accent,
+                borderColor: hovered ? pal.accentText : pal.accent,
+              }
             : {
                 backgroundColor: hovered ? pal.btnHover : pal.btnBg,
-                borderColor: pal.grid,
+                borderColor: hovered ? pal.accentText : pal.btnBorder,
               },
-          ((primary && hovered) || focused) && {
-            borderColor: pal.accentText,
-          },
+          // Keyboard focus: a ring outside the button, unlike hover's border.
+          focused && [styles.focusRing, { outlineColor: pal.accentText }],
           pressed && styles.buttonActive,
         ];
       }}
@@ -114,6 +166,10 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 8,
   },
+  actionsShort: {
+    gap: 8,
+    marginTop: 2,
+  },
   button: {
     alignItems: 'center',
     borderRadius: 10,
@@ -125,15 +181,26 @@ const styles = StyleSheet.create({
   buttonActive: {
     opacity: 0.85,
   },
+  buttonDense: {
+    minHeight: 44,
+  },
   buttonText: {
     fontFamily: FONTS.heading,
     fontSize: 16,
+  },
+  focusRing: {
+    outlineOffset: 3,
+    outlineStyle: 'solid',
+    outlineWidth: 2,
   },
   menu: {
     alignItems: 'center',
     gap: 14,
     maxWidth: '86%',
     width: 300,
+  },
+  menuShort: {
+    gap: 10,
   },
   note: {
     fontSize: 14,
@@ -142,10 +209,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   root: {
-    alignItems: 'center',
     flex: 1,
-    justifyContent: 'center',
     overflow: 'hidden',
+  },
+  scroll: {
+    alignItems: 'center',
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 12,
   },
   tagline: {
     fontSize: 16,

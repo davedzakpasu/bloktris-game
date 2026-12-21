@@ -25,7 +25,7 @@ npm run format       # Prettier: single quotes, semicolons, trailing commas
 
 ## Architecture
 
-**Entry**: `index.ts` registers `App.tsx`, which wraps everything in `SafeAreaProvider` + `GameProvider`, shows the home screen (`src/ui/home/HomeScreen.tsx`: Resume match when `isResumable`, Play vs 3 bots, 4 players on one device), then renders `src/ui/HUD.tsx` for gameplay. The home screen's backdrop (`HomeBoard`) is a board filling the window with each colour's opening in its corner; `homeLayout.ts` holds the openings (legal Blokus starts, checked by its test) and the grid maths. The pieces land once in turn order, or instantly under reduced motion.
+**Entry**: `index.ts` registers `App.tsx`, which wraps everything in `SafeAreaProvider` + `GameProvider`, shows the home screen (`src/ui/home/HomeScreen.tsx`: Resume match when `isResumable`, Play vs 3 bots, 4 players on one device), then renders `src/ui/HUD.tsx` for gameplay. The home screen's backdrop (`HomeBoard`) is a board filling the window with each colour's opening in its corner; `homeLayout.ts` holds the openings (legal Blokus starts, checked by its test) and the grid maths. The menu sits on a panel of whole cells (`menuPanel`, in the logo tile's own colour `homePanel`), and each corner keeps only the pieces that stay a cell clear of it, so small windows show shorter openings; short windows get a denser menu, which scrolls if it still doesn't fit. The pieces land once in turn order, or instantly under reduced motion.
 
 **State** — a single `useReducer` exposed through `useGame()` (`src/GameProvider.tsx`):
 - `src/state/reducer.ts` holds all actions: `START`, `HUMAN_ROLL`, `BOT_ROLL`, `PLACE`, `SKIP`, `MARK_ROLL_SHOWN`, `HYDRATE`. `src/state/helpers.ts` builds the board/players and scores.

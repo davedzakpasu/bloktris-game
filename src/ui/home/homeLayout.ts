@@ -159,26 +159,83 @@ export function toCorner(
   }));
 }
 
-export type HomePiece = { id: number; cells: Cell[]; order: number };
+/** A block of whole cells on the grid: its top-left cell and its size. */
+export type CellRect = { col: number; row: number; cols: number; rows: number };
+
+/**
+ * The panel behind the menu: the smallest block of whole cells that holds a
+ * menu of `width`×`height` px plus `pad` px on every side, centred on the
+ * grid. Its span keeps the grid's parity (odd in odd, even in even), so the
+ * panel is centred exactly like the menu. Null when it doesn't fit the grid.
+ */
+export function menuPanel(
+  grid: Pick<HomeGrid, 'cell' | 'cols' | 'rows'>,
+  width: number,
+  height: number,
+  pad: number,
+): CellRect | null {
+  const span = (px: number, total: number) => {
+    const n = Math.ceil(px / grid.cell);
+    return (total - n) % 2 === 0 ? n : n + 1;
+  };
+  const cols = span(width + 2 * pad, grid.cols);
+  const rows = span(height + 2 * pad, grid.rows);
+  if (cols > grid.cols || rows > grid.rows) return null;
+  return {
+    col: (grid.cols - cols) / 2,
+    row: (grid.rows - rows) / 2,
+    cols,
+    rows,
+  };
+}
+
+/** True when the cell is inside `rect` or touches it, corners included. */
+const nextTo = (c: Cell, rect: CellRect) =>
+  c.x >= rect.col - 1 &&
+  c.x <= rect.col + rect.cols &&
+  c.y >= rect.row - 1 &&
+  c.y <= rect.row + rect.rows;
+
+export type HomePiece = {
+  id: number;
+  cells: Cell[];
+  /** Position in its corner's opening (0 is the piece on the corner). */
+  round: number;
+  /** Position in the landing order, over all corners. */
+  order: number;
+};
 
 /**
  * Every piece on the backdrop, in the order they land: round by round, each
  * round in turn order (blue, yellow, red, green). Corners are left empty when
  * the window is too small for all four openings to fit apart.
+ *
+ * `keepOut` (the menu's panel) keeps at least one empty cell around it: a
+ * corner stops at its first piece that would come closer, since every later
+ * piece of an opening may hang off that one.
  */
-export function homePieces(cols: number, rows: number): HomePiece[] {
+export function homePieces(
+  cols: number,
+  rows: number,
+  keepOut: CellRect | null = null,
+): HomePiece[] {
   if (!openingsFit(cols, rows)) return [];
+  const placed = OPENINGS.map((opening, id) => {
+    const kept: Cell[][] = [];
+    for (const piece of opening) {
+      const cells = toCorner(piece, id, cols, rows);
+      if (keepOut && cells.some((c) => nextTo(c, keepOut))) break;
+      kept.push(cells);
+    }
+    return kept;
+  });
   const pieces: HomePiece[] = [];
   const rounds = Math.max(...OPENINGS.map((o) => o.length));
-  for (let r = 0; r < rounds; r++) {
+  for (let round = 0; round < rounds; round++) {
     for (let id = 0; id < 4; id++) {
-      const piece = OPENINGS[id][r];
-      if (!piece) continue;
-      pieces.push({
-        id,
-        cells: toCorner(piece, id, cols, rows),
-        order: pieces.length,
-      });
+      const cells = placed[id][round];
+      if (!cells) continue;
+      pieces.push({ id, cells, round, order: pieces.length });
     }
   }
   return pieces;
