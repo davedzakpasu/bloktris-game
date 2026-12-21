@@ -18,7 +18,9 @@ const DARK = {
   btnText: '#fff',
   btnDisabled: '#2b2f3a',
   btnHover: '#2d2f42',
+  btnBorder: '#3b4358', // secondary buttons on the home panel
   accentText: '#b9a4ff',
+  homePanel: '#071426', // brand navy, the app icon's background (design/logo)
   player: [
     { fill: '#3b82f6' },
     { fill: '#f59e0b' },
