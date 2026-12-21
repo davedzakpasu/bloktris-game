@@ -87,6 +87,24 @@ npm run web        # http://localhost:8081
 To try it on a phone's browser, open `http://<your PC's LAN IP>:8081` on the
 same Wi-Fi.
 
+### Publishing the web build (EAS Hosting)
+
+The web build is a static site (`npx expo export -p web` writes it to
+`dist/`), hosted for free on [EAS Hosting](https://docs.expo.dev/eas/hosting/introduction/).
+
+One-time setup: create a free account at [expo.dev](https://expo.dev), then
+sign in with `npx eas-cli login`. The first deploy asks to create the EAS
+project (it adds `extra.eas.projectId` and `owner` to `app.json`: commit that)
+and to pick the site's name, which gives a URL like `https://<name>.expo.app`.
+
+```powershell
+npm run deploy:web   # export dist/ and publish it to the production URL
+```
+
+Each deploy is also kept at its own preview URL; `npm run build:web` alone
+only exports. To check the export locally before publishing, serve `dist/`
+(for example `python -m http.server 8082 --directory dist`).
+
 ### Android
 
 The app needs a **development build** (`npx expo run:android`) rather than

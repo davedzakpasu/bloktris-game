@@ -13,6 +13,7 @@ npm start            # Expo dev server (also: npm run web)
 npm run android      # development build on an emulator or phone (expo run:android; npm run ios on a Mac)
 npx tsc --noEmit     # type-check (strict, extends expo/tsconfig.base; `types: ["jest"]` since TS 6 no longer loads every @types package)
 npm run format       # Prettier: single quotes, semicolons, trailing commas
+npm run deploy:web   # static web export to dist/, published to EAS Hosting (needs `npx eas-cli login`)
 ```
 
 - **CI** (`.github/workflows/ci.yml`): every PR and push to `master` runs, on Ubuntu with Node 22, `npm ci`, `tsc --noEmit`, `npm run lint`, `npx expo install --check` and `jest --ci`. Keep `package-lock.json` in sync (`npm ci` fails otherwise) and make the same checks pass locally before pushing.
