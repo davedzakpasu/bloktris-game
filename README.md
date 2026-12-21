@@ -1,42 +1,69 @@
-# Bloktris
+<p align="center">
+  <img src="assets/logo.png" width="120" alt="Bloktris logo">
+</p>
 
-A Blokus-style polyomino game for Android, iOS and the web, built with Expo.
-Four colours race to claim a 20×20 board, one corner at a time: play against
-three bots, or pass the device around for a four-player hot-seat game.
+<h1 align="center">Bloktris</h1>
+
+<p align="center">
+  <b>Claim the board, one corner at a time.</b><br>
+  A Blokus-style polyomino game for Android, iOS and the web, built with Expo.
+</p>
+
+Four colours race to claim a 20×20 board. Every piece has to kiss one of
+your own at a corner, never along an edge, so each move opens new lanes for
+you and closes them for everyone else. Play against three bots, or pass the
+device around for a four-player hot-seat game.
+
+![A match in progress on desktop: the held L-piece hovers over the board with its preview, legal spots are ringed](docs/screenshots/desktop-match.png)
+
+- 🎲 **Dice roll for turn order**: the highest roll plays blue and goes first.
+- 🤖 **Three bots** that hunt for open corners, or **four-player hot-seat**.
+- 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands.
+- 💾 **Auto-save**: close the tab or the app and pick the match up again.
+- ♿ **Not colour-only**: every colour also has a shape (blue ●, yellow ▲,
+  red ✕, green ◆).
 
 Built on Expo SDK 58, React Native 0.88, React 19.3 and TypeScript.
 
+## Screenshots
+
+| Dice roll                                                       | How to play                                                         | Game over                                               |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- |
+| ![Turn-order dice roll](docs/screenshots/desktop-dice-roll.png) | ![The How to play dialog](docs/screenshots/desktop-how-to-play.png) | ![Final scores](docs/screenshots/desktop-game-over.png) |
+
+On a phone the palette becomes a tray under the board:
+
+| Home                                                                                 | Your turn                                                                              | How to play                                                                                 | Dice roll                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/phone-home.png" width="200" alt="Home screen on a phone"> | <img src="docs/screenshots/phone-match.png" width="200" alt="A held piece on a phone"> | <img src="docs/screenshots/phone-how-to-play.png" width="200" alt="How to play on a phone"> | <img src="docs/screenshots/phone-dice-roll.png" width="200" alt="Dice roll on a phone"> |
+
 ## How to play
 
-- Each player has the same 21 pieces (1 to 5 squares). A dice roll sets the
-  turn order: the highest roll plays blue and goes first, then yellow, red
-  and green.
-- Your first piece must cover your corner of the board.
-- Every later piece must touch one of your own pieces **corner to corner**,
-  and may never share an edge with your own pieces. Other colours can touch
-  yours anywhere.
-- If no piece fits, you are out. You can also pass for the rest of the game.
-  The game ends when nobody can move.
-- **Scoring:** −1 for every square you still hold, +15 for placing all 21
-  pieces, and +5 more if the single square was your last piece. Highest
-  score wins.
+| Rule             | What it means                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Pieces**       | Everyone has the same 21 pieces, 1 to 5 squares each.                                                                    |
+| **Turn order**   | A dice roll decides it: highest plays blue and goes first, then yellow, red and green.                                   |
+| **First move**   | Your first piece must cover your corner of the board.                                                                    |
+| **Corners only** | Every later piece must touch one of yours **corner to corner**, never along an edge.                                     |
+| **Others**       | Other colours may touch yours anywhere.                                                                                  |
+| **Out**          | If no piece fits, you are out. You can also pass for the rest of the game.                                               |
+| **End**          | The game ends when nobody can move.                                                                                      |
+| **Scoring**      | −1 per square you still hold, +15 for placing all 21 pieces, +5 more if the single square went last. Highest score wins. |
 
 The in-game **How to play** screen (the ⓘ button) shows the rules with
 diagrams; it opens by itself on your first game.
 
 ### Controls
 
-- Pick a piece from the palette, then:
-  - **Mouse:** the preview follows the cursor; click it to place it.
-  - **Touch:** tap a spot to move the preview there, drag it to slide it,
-    tap the preview to place it.
-- **Rotate** and **Flip** turn the held piece; **Cancel** puts it back.
-- Keyboard (web): `R` rotate, `F` flip, `Enter`/`Space` place, `Esc`
-  cancel.
-- Rings on the board mark the spots where a piece can go on your turn.
+| Action        | Mouse (web)                     | Touch                                                     | Keyboard (web)    |
+| ------------- | ------------------------------- | --------------------------------------------------------- | ----------------- |
+| Pick a piece  | Click it in the palette         | Tap it in the palette                                     |                   |
+| Move it       | The preview follows the cursor  | Tap a spot to move the preview there, or drag to slide it |                   |
+| Place it      | Click the preview, or **Place** | Tap the preview, or **Place**                             | `Enter` / `Space` |
+| Rotate / flip | **Rotate** / **Flip**           | **Rotate** / **Flip**                                     | `R` / `F`         |
+| Put it back   | **Cancel**                      | **Cancel**                                                | `Esc`             |
 
-Each colour also has a shape on its squares (blue ●, yellow ▲, red ✕,
-green ◆) so players can be told apart without relying on colour.
+Rings on the board mark the spots where a piece can go on your turn.
 
 A match in progress is saved on the device automatically; **Resume match**
 on the home screen picks it up again.
@@ -142,7 +169,8 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts
 ├── tests/                    # Component tests (HUD, dice prompt, save/resume)
-└── assets/                   # Icons, splash, sounds
+├── assets/                   # Icons, splash, sounds
+└── docs/screenshots/         # README images
 ```
 
 Logic tests sit next to their source (`src/**/*.test.ts`).
