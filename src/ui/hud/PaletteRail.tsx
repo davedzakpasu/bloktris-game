@@ -4,16 +4,20 @@ import { usePalette } from '../theme';
 import { hudStyles } from './hudStyles';
 
 export const RAIL_W_OPEN = 380;
-export const RAIL_W_CLOSED = 48;
+export const RAIL_W_CLOSED = 132;
 
-/** Collapsible piece rail to the right of the board (wide layout). */
+/**
+ * Collapsible piece rail to the right of the board (wide layout). Collapsed,
+ * it narrows to a column holding `collapsedContent` (the piece controls).
+ */
 export const PaletteRail: React.FC<{
   open: boolean;
   onToggle: () => void;
   title: string;
   height: number;
+  collapsedContent: React.ReactNode;
   children: React.ReactNode;
-}> = ({ open, onToggle, title, height, children }) => {
+}> = ({ open, onToggle, title, height, collapsedContent, children }) => {
   const pal = usePalette();
 
   return (
@@ -26,10 +30,13 @@ export const PaletteRail: React.FC<{
     >
       <View style={[styles.header, { borderBottomColor: pal.grid }]}>
         <Text style={[{ color: pal.text }, hudStyles.buttonText]}>
-          {open ? title : ''}
+          {open ? title : 'Pieces'}
         </Text>
         <Pressable
           onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Hide the pieces' : 'Show the pieces'}
+          aria-expanded={open}
           style={[styles.toggle, { backgroundColor: pal.btnBg }]}
         >
           <Text style={[hudStyles.buttonText, { color: pal.btnText }]}>
@@ -46,13 +53,14 @@ export const PaletteRail: React.FC<{
           {children}
         </ScrollView>
       ) : (
-        <View style={styles.flex1} />
+        <View style={styles.collapsed}>{collapsedContent}</View>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  collapsed: { flex: 1, padding: 8 },
   flex1: { flex: 1 },
   header: {
     alignItems: 'center',

@@ -8,6 +8,7 @@ import { initSfx } from './src/sfx';
 import { HUD } from './src/ui/HUD';
 import { useAppFonts } from './src/ui/fonts';
 import { HomeScreen } from './src/ui/home/HomeScreen';
+import { matchSummary } from './src/ui/home/matchSummary';
 import { usePalette } from './src/ui/theme';
 
 const Home: React.FC = () => {
@@ -32,6 +33,7 @@ const Home: React.FC = () => {
     return (
       <HomeScreen
         canResume={isResumable(state)}
+        resumeSummary={matchSummary(state)}
         onResume={() => setScreen('game')} // no START: keeps the loaded match
         onNewGame={(humans) => {
           setMode(humans);

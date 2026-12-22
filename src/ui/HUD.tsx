@@ -23,7 +23,7 @@ import { ConfirmModal } from './hud/ConfirmModal';
 import { PaletteRail } from './hud/PaletteRail';
 import { PieceControls } from './hud/PieceControls';
 import { PlayerStrip } from './hud/PlayerStrip';
-import { MIN_CELL, useBoardLayout } from './hud/useBoardLayout';
+import { MIN_CELL, NARROW_BLEED, useBoardLayout } from './hud/useBoardLayout';
 import { useBotTurns } from './hud/useBotTurns';
 import { useDiceRollFlow } from './hud/useDiceRollFlow';
 import { useExitGuard } from './hud/useExitGuard';
@@ -275,11 +275,15 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       onPlace={placeAtGhost}
       onCancel={cancel}
       pointVerb={isWide ? 'Click' : 'Tap'}
+      vertical={isWide && !railOpen}
     />
   );
   // The board takes whatever space is left; useBoardLayout sizes it to fit.
   const boardArea = (
-    <View style={styles.boardArea} onLayout={onBoardAreaLayout}>
+    <View
+      style={[styles.boardArea, !isWide && styles.boardAreaNarrow]}
+      onLayout={onBoardAreaLayout}
+    >
       <Animated.View style={introStyle}>{board}</Animated.View>
     </View>
   );
@@ -329,13 +333,16 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         <View style={styles.wideLayout}>
           <View style={styles.boardColumn}>
             {boardArea}
-            {controls}
+            {railOpen && controls}
           </View>
           <PaletteRail
             open={railOpen}
             onToggle={() => setRailOpen((v) => !v)}
             title={paletteTitle()}
             height={boardPx}
+            // Collapsed, the rail takes the controls, so the board gets their
+            // height as well as the rail's width.
+            collapsedContent={controls}
           >
             <PiecePalette
               playerId={paletteOwner}
@@ -398,6 +405,8 @@ const styles = StyleSheet.create({
     // Below this the board would be too small to use: let the page scroll.
     minHeight: MIN_CELL * BOARD_SIZE,
   },
+  // Nearly edge to edge: on a phone the width is what limits the board.
+  boardAreaNarrow: { marginHorizontal: -NARROW_BLEED },
   boardColumn: {
     flex: 1,
     gap: 12,
