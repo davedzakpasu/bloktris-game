@@ -247,6 +247,7 @@ function sanitizeSavedState(raw: unknown): GameState | null {
 /** ---------- Actions ---------- */
 export type Action =
   | { type: 'START'; humans: 1 | 4; seed?: string } // seed optional
+  | { type: 'CANCEL_ROLL' } // back out before play starts
   | { type: 'HUMAN_ROLL' } // rolls for next human in queue
   | {
       type: 'PLACE';
@@ -272,19 +273,14 @@ export const initial: GameState = {
 /** ---------- Turn guards ---------- */
 
 /** True while the dice roll or its results screen is still up. */
-function inPreGame(state: GameState): boolean {
+export function inPreGame(state: GameState): boolean {
   const m = state.meta;
   return !!m?.rollPending || (!!m?.lastRoll && !m?.showedRollOnce);
 }
 
-/** A match worth offering "Resume" for: started, past the dice roll, unfinished. */
+/** A match worth offering "Resume" for: past the dice roll, unfinished. */
 export function isResumable(state: GameState): boolean {
-  return (
-    state.players.length === 4 &&
-    !state.winnerIds &&
-    !inPreGame(state) &&
-    state.history.length > 0
-  );
+  return state.players.length === 4 && !state.winnerIds && !inPreGame(state);
 }
 
 /** Is it `pid`'s turn in a running match (past the dice roll, not over)?
@@ -359,9 +355,13 @@ export function reducer(state: GameState, action: Action): GameState {
           rolls: players.map(() => []),
           lastRoll: undefined,
           showedRollOnce: false,
+          previous: isResumable(state) ? state : state.meta?.previous,
         },
       };
     }
+
+    case 'CANCEL_ROLL':
+      return inPreGame(state) ? (state.meta?.previous ?? initial) : state;
 
     case 'HUMAN_ROLL': {
       const { meta } = state;
@@ -474,7 +474,10 @@ export function reducer(state: GameState, action: Action): GameState {
 
       // If we already reordered or no order was computed, just mark and bail.
       if (!meta.order || meta.order.length !== 4) {
-        return { ...state, meta: { ...meta, showedRollOnce: true } };
+        return {
+          ...state,
+          meta: { ...meta, showedRollOnce: true, previous: undefined },
+        };
       }
 
       // Rebuild players in Blue→Yellow→Red→Green order, *moving* seat identities.
@@ -488,7 +491,12 @@ export function reducer(state: GameState, action: Action): GameState {
       });
 
       // Clear the order so we don't reorder again if MARK_ROLL_SHOWN fires twice
-      const newMeta = { ...meta, showedRollOnce: true, order: undefined };
+      const newMeta = {
+        ...meta,
+        showedRollOnce: true,
+        order: undefined,
+        previous: undefined, // the new match replaces it from here on
+      };
 
       return {
         ...state,
@@ -501,9 +509,15 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'HYDRATE': {
       // A save only restores into an empty provider: never over a match the
       // user already started (the async load can resolve after START).
-      if (state.players.length > 0) return state;
+      // Still rolling, though, it is the match that cancelling goes back to.
+      const rolling = inPreGame(state) && !state.meta?.previous;
+      if (state.players.length > 0 && !rolling) return state;
       const s = sanitizeSavedState(action.payload);
-      return s ? s : state;
+      if (!s) return state;
+      if (!rolling) return s;
+      return isResumable(s)
+        ? { ...state, meta: { ...state.meta, previous: s } }
+        : state;
     }
 
     default:

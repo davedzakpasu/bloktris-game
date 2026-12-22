@@ -73,7 +73,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const { preGameOverlayUp, overlay: rollOverlay } = useDiceRollFlow(() => {
     playStart();
     playIntro();
-  });
+  }, onExitHome);
 
   const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
     useExitGuard(state, onExitHome);

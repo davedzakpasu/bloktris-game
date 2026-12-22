@@ -23,9 +23,13 @@ function tiedWith(others: PlayerId[], isBot: (seat: PlayerId) => boolean) {
  * dispatches MARK_ROLL_SHOWN, which starts the match.
  *
  * Returns whether an overlay is up (the match can't be played meanwhile) and
- * the overlay element to render.
+ * the overlay element to render. With `onExitHome`, the overlay also offers a
+ * way back to the menu, which restores any match the new one would replace.
  */
-export function useDiceRollFlow(onResultsDismissed: () => void) {
+export function useDiceRollFlow(
+  onResultsDismissed: () => void,
+  onExitHome?: () => void,
+) {
   const { state, dispatch } = useGame();
   const { meta, players } = state;
   const rolls = meta?.rolls ?? [];
@@ -44,6 +48,13 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
   const seatLabel = (seat: PlayerId) =>
     vsBots ? (isBot(seat) ? 'Bot' : 'You') : `P${seat + 1}`;
 
+  const onCancel =
+    onExitHome &&
+    (() => {
+      dispatch({ type: 'CANCEL_ROLL' });
+      onExitHome();
+    });
+
   let overlay: React.ReactElement | null = null;
   if (roller !== undefined) {
     const round = rolls[roller].length;
@@ -51,6 +62,7 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
     overlay = (
       <DiceRollOverlay
         visible
+        onCancel={onCancel}
         mode="prompt"
         rollKey={`${roller}-${round}`}
         rollerLabel={vsBots ? 'You' : `Player ${roller + 1}`}
@@ -86,6 +98,7 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
     overlay = (
       <DiceRollOverlay
         visible
+        onCancel={onCancel}
         mode="result"
         rolls={meta.lastRoll!.map((row, i) => ({
           ...row,

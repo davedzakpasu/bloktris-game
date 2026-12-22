@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
 import { isResumable } from './src/state/reducer';
@@ -14,17 +14,11 @@ import { usePalette } from './src/ui/theme';
 const Home: React.FC = () => {
   const pal = usePalette();
   const { state, dispatch } = useGame();
-  const [mode, setMode] = useState<1 | 4 | null>(null);
   const [screen, setScreen] = useState<'home' | 'game'>('home');
 
   useEffect(() => {
     initSfx();
   }, []);
-
-  // Start a brand-new match only when user picked a mode
-  useEffect(() => {
-    if (mode) dispatch({ type: 'START', humans: mode });
-  }, [mode, dispatch]);
 
   // Menu
   if (screen === 'home') {
@@ -36,21 +30,10 @@ const Home: React.FC = () => {
         resumeSummary={matchSummary(state)}
         onResume={() => setScreen('game')} // no START: keeps the loaded match
         onNewGame={(humans) => {
-          setMode(humans);
+          dispatch({ type: 'START', humans });
           setScreen('game');
         }}
       />
-    );
-  }
-
-  // Wait one render until START has populated players
-  if (state.players.length < 4) {
-    return (
-      <View style={[styles.waitContainer, { backgroundColor: pal.boardBg }]}>
-        <Text style={[styles.subtitle, { color: pal.text }]}>
-          Setting up game…
-        </Text>
-      </View>
     );
   }
 
@@ -58,12 +41,7 @@ const Home: React.FC = () => {
   return (
     <ScrollView contentContainerStyle={styles.fullGrow}>
       <View style={[styles.gameContainer, { backgroundColor: pal.boardBg }]}>
-        <HUD
-          onExitHome={() => {
-            setScreen('home');
-            setMode(null);
-          }}
-        />
+        <HUD onExitHome={() => setScreen('home')} />
       </View>
     </ScrollView>
   );
@@ -106,13 +84,5 @@ const styles = StyleSheet.create({
   gameContainer: {
     flex: 1,
     padding: 16,
-  },
-  subtitle: {
-    opacity: 0.8,
-  },
-  waitContainer: {
-    alignItems: 'center',
-    flex: 1,
-    justifyContent: 'center',
   },
 });

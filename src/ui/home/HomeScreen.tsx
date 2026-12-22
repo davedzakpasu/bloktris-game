@@ -10,6 +10,7 @@ import {
 import { APP_VERSION } from '../../appInfo';
 import { AppLogo } from '../AppLogo';
 import { FONTS } from '../fonts';
+import { ConfirmModal } from '../hud/ConfirmModal';
 import { LinkButton } from '../LinkButton';
 import { usePalette } from '../theme';
 import { AboutModal } from './AboutModal';
@@ -56,6 +57,10 @@ export const HomeScreen: React.FC<Props> = ({
   const [size, onLayout] = useSize();
   const [menu, onMenuLayout] = useSize();
   const [aboutOpen, setAboutOpen] = useState(false);
+  // The new game waiting for a yes, as it would replace the saved match.
+  const [askNew, setAskNew] = useState<1 | 4 | null>(null);
+  const newGame = (humans: 1 | 4) =>
+    canResume ? setAskNew(humans) : onNewGame(humans);
   const short = !!size && size.height < 560;
   const compact = !!size && Math.min(size.width, size.height) < 500;
   const logoSize = short ? 88 : compact ? 128 : 152;
@@ -107,12 +112,12 @@ export const HomeScreen: React.FC<Props> = ({
               primary={!canResume}
               dense={short}
               label="Play vs 3 bots"
-              onPress={() => onNewGame(1)}
+              onPress={() => newGame(1)}
             />
             <MenuButton
               dense={short}
               label="4 players on one device"
-              onPress={() => onNewGame(4)}
+              onPress={() => newGame(4)}
             />
           </View>
           {/* Its touch target's blank space closes the panel, like the
@@ -125,6 +130,18 @@ export const HomeScreen: React.FC<Props> = ({
           </View>
         </View>
       </ScrollView>
+      <ConfirmModal
+        open={askNew !== null}
+        title="Start a new game?"
+        message="It replaces your saved match once the dice roll is done."
+        cancelLabel="Keep my match"
+        confirmLabel="New game"
+        onCancel={() => setAskNew(null)}
+        onConfirm={() => {
+          setAskNew(null);
+          if (askNew) onNewGame(askNew);
+        }}
+      />
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </View>
   );

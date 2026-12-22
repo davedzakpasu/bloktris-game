@@ -4,10 +4,10 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
-} from "react";
-import { loadMatch, saveMatch } from "./persist";
-import { Action, initial, reducer } from "./state/reducer";
-import { GameState } from "./types";
+} from 'react';
+import { loadMatch, saveMatch } from './persist';
+import { Action, inPreGame, initial, reducer } from './state/reducer';
+import { GameState } from './types';
 
 /** ---------- Context ---------- */
 const Ctx = createContext<{
@@ -26,7 +26,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     let cancelled = false;
     loadMatch().then((saved) => {
-      if (!cancelled && saved) dispatch({ type: "HYDRATE", payload: saved });
+      if (!cancelled && saved) dispatch({ type: 'HYDRATE', payload: saved });
     });
     return () => {
       cancelled = true;
@@ -36,6 +36,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   // Auto-save whenever a "real" game state exists
   useEffect(() => {
     if (state.players.length === 0) return; // skip initial empty
+    // A dice roll can't be resumed: until it is done, keep the save of the
+    // match it would replace.
+    if (inPreGame(state)) return;
     // Save on next tick so heavy renders aren’t blocked
     const id = requestAnimationFrame(() => {
       saveMatch(state);
@@ -56,6 +59,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
 
 export function useGame() {
   const ctx = useContext(Ctx);
-  if (!ctx) throw new Error("useGame outside provider");
+  if (!ctx) throw new Error('useGame outside provider');
   return ctx;
 }

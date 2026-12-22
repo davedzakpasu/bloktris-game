@@ -123,3 +123,41 @@ describe('Resume', () => {
     expect(screen.queryByText('Resume match')).toBeNull();
   });
 });
+
+describe('Starting over', () => {
+  it('asks first, and backing out of the dice roll keeps the saved match', async () => {
+    const saved = midGame();
+    await saveMatch(saved);
+    render(<App />);
+    await screen.findByText('Resume match');
+
+    // Saying no stays on the menu.
+    fireEvent.press(screen.getByText('Play vs 3 bots'));
+    fireEvent.press(screen.getByText('Keep my match'));
+    expect(screen.queryByText('Tap to roll the die')).toBeNull();
+
+    fireEvent.press(screen.getByText('Play vs 3 bots'));
+    fireEvent.press(screen.getByText('New game'));
+    expect(await screen.findByText('Tap to roll the die')).toBeOnTheScreen();
+    // The auto-save waits a frame: give it time to (not) run.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(await loadMatch()).toMatchObject({
+      history: saved.history,
+      meta: { matchId: saved.meta?.matchId },
+    });
+
+    fireEvent.press(screen.getByText('Back to menu'));
+    expect(await screen.findByText('Resume match')).toBeOnTheScreen();
+  });
+
+  it('starts at once when there is no match to lose', async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByText('Play vs 3 bots'));
+    expect(await screen.findByText('Tap to roll the die')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Back to menu'));
+    expect(screen.queryByText('Resume match')).toBeNull();
+    expect(screen.getByText('Play vs 3 bots')).toBeOnTheScreen();
+  });
+});
