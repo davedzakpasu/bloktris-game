@@ -10,13 +10,12 @@
     "build:web": "expo export -p web",
     "deploy:web": "expo export -p web && npx eas-cli deploy --prod",
     "test": "jest",
-    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint . --ext .ts,.tsx",
+    "lint": "eslint .",
     "format": "prettier --write ."
   },
   "dependencies": {
     "@expo-google-fonts/montserrat": "^0.4.2",
     "@expo/metro-runtime": "~58.0.19",
-    "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "^58.0.0",
     "expo-asset": "~58.0.21",
@@ -34,19 +33,20 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@eslint/js": "^9.39.5",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.77.0",
-    "@typescript-eslint/parser": "^8.77.0",
-    "eslint": "^8.57.0",
-    "eslint-plugin-react": "^7.36.0",
-    "eslint-plugin-react-native": "^4.0.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-native": "^5.0.0",
+    "globals": "^17.15.1",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.0",
     "prettier": "^3.3.3",
     "react-test-renderer": "19.3.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
   },
   "private": true
 }

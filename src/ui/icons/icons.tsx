@@ -1,9 +1,9 @@
-import React from "react";
-import Svg, { Path, Rect } from "react-native-svg";
+import React from 'react';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export const RotateIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
-  color = "currentColor",
+  color = 'currentColor',
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     {/* circular refresh arc */}
@@ -27,7 +27,7 @@ export const RotateIcon: React.FC<{ size?: number; color?: string }> = ({
 
 export const PlaceIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
-  color = "currentColor",
+  color = 'currentColor',
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     {/* down arrow */}
@@ -48,6 +48,35 @@ export const PlaceIcon: React.FC<{ size?: number; color?: string }> = ({
       rx={1.6}
       stroke={color}
       strokeWidth={1.8}
+    />
+  </Svg>
+);
+
+export const CloseIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M6 6l12 12M18 6L6 18"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const InfoIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={2} />
+    <Path
+      d="M12 11v5.5M12 7.5v.01"
+      stroke={color}
+      strokeWidth={2.2}
+      strokeLinecap="round"
     />
   </Svg>
 );

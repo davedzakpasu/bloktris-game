@@ -1,4 +1,3 @@
-import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
@@ -11,7 +10,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
 import { shadow } from '../helpers/shadow';
+import { PURE_WHITE } from './colors';
 import { FONTS } from './fonts';
+import { InfoIcon } from './icons/icons';
 import { usePalette } from './theme';
 
 /**
@@ -143,7 +144,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onPress={onHelpPress}
           style={[styles.helpButton, { backgroundColor: pal.accent }]}
         >
-          <MaterialIcons name="info-outline" size={20} color="#fff" />
+          <InfoIcon size={20} color={PURE_WHITE} />
         </Pressable>
       </View>
     </View>
