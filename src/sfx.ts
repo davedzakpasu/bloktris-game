@@ -1,4 +1,5 @@
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { getSettings } from './settings';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles assets via require() */
 const SOURCES = {
@@ -27,6 +28,7 @@ function playerFor(cue: Cue): AudioPlayer | null {
 }
 
 async function play(cue: Cue) {
+  if (!getSettings().sound) return;
   const player = playerFor(cue);
   if (!player) return;
   try {

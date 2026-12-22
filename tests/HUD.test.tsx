@@ -318,3 +318,14 @@ describe('HUD haptics', () => {
     expect(latest.history).toHaveLength(1);
   });
 });
+
+describe('HUD settings', () => {
+  it('opens Settings from the top bar during a match', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+    fireEvent.press(screen.getByLabelText('Settings'));
+    expect(screen.getByLabelText('Sound')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Close'));
+    expect(screen.queryByLabelText('Sound')).toBeNull();
+  });
+});

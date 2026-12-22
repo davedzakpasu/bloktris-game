@@ -71,6 +71,9 @@ house button in the top bar goes back to the home screen, where **Resume
 match** picks it up again. Starting a new game asks before replacing a saved
 match, and **Back to menu** during the dice roll keeps the old one.
 
+**Settings**, on the home menu and in the top bar, turns sound and (on phones)
+vibration on or off.
+
 The version is shown in the top bar and at the foot of the home menu, where it
 opens **About** (what's new, send feedback).
 
@@ -192,6 +195,7 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── state/                # Reducer (all actions) and scoring helpers
 │   ├── appInfo.ts            # Version (from app.json), feedback and release links
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
+│   ├── settings.ts           # Sound and vibration switches, saved per device
 │   ├── sfx.ts, haptics.ts    # Sound (expo-audio) and vibration (expo-haptics)
 │   └── ui/
 │       ├── HUD.tsx           # Game screen
@@ -202,7 +206,7 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── diceRoll/         # Turn-order dice overlay
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts
-├── tests/                    # Component tests (HUD, dice prompt, save/resume, About)
+├── tests/                    # Component tests (HUD, dice prompt, save/resume, About, settings)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images
 ```

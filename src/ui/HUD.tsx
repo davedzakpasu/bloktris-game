@@ -35,6 +35,7 @@ import { PiecePalette } from './PiecePalette';
 import { colorName } from './colors';
 import { FONTS } from './fonts';
 import { usePalette } from './theme';
+import { SettingsModal } from './SettingsModal';
 import { TopBar } from './TopBar';
 
 type Cell = { x: number; y: number };
@@ -53,6 +54,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const [ghostCell, setGhostCell] = useState<Cell | null>(null);
   const [railOpen, setRailOpen] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmPassOpen, setConfirmPassOpen] = useState(false);
 
   const { isWide, cell, boardPx, paddingTop, hudHeight, onBoardAreaLayout } =
@@ -176,8 +178,11 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   placeRef.current = placeAtGhost;
   const onGhostConfirm = useCallback(() => placeRef.current(), []);
 
+  // With a dialog open, keys such as Enter belong to its buttons.
+  const dialogOpen =
+    helpOpen || settingsOpen || confirmExitOpen || confirmPassOpen;
   useKeyboardShortcuts({
-    enabled: !inputLocked,
+    enabled: !inputLocked && !dialogOpen,
     hasPiece: !!pending,
     hasGhost: !!ghostCell,
     onRotate: rotate,
@@ -293,6 +298,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   return (
     <View style={[styles.container, { paddingTop, height: hudHeight }]}>
       <TopBar
+        onSettingsPress={() => setSettingsOpen(true)}
         onHelpPress={() => setHelpOpen(true)}
         onLeavePress={requestExit}
       />
@@ -397,6 +403,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       />
 
       <HelpModal open={helpOpen} onClose={closeHelp} />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       {rollOverlay}
 
