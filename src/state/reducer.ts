@@ -20,28 +20,8 @@ import {
   Shape,
 } from '../types';
 import { buildPlayers, makeEmptyBoard, withScores } from './helpers';
+import { advanceRolls, rollValue, seatOrder } from './turnOrder';
 
-/** ---------- Seeded RNG utilities ---------- */
-function mulberry32(seed: number) {
-  return function () {
-    let t = (seed += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function strToSeed(s: string) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-function seededDie(seed: string) {
-  const rnd = mulberry32(strToSeed(seed));
-  return () => 1 + Math.floor(rnd() * 6);
-}
 function makeMatchId() {
   const t = new Date();
   const pad = (n: number) => n.toString().padStart(2, '0');
@@ -268,7 +248,6 @@ function sanitizeSavedState(raw: unknown): GameState | null {
 export type Action =
   | { type: 'START'; humans: 1 | 4; seed?: string } // seed optional
   | { type: 'HUMAN_ROLL' } // rolls for next human in queue
-  | { type: 'BOT_ROLL'; pid: PlayerId }
   | {
       type: 'PLACE';
       pid: PlayerId;
@@ -377,227 +356,65 @@ export function reducer(state: GameState, action: Action): GameState {
           rngSeed,
           rollPending: true,
           rollQueue,
-          rolls: players.map((p) => ({ id: p.id, value: null })),
+          rolls: players.map(() => []),
           lastRoll: undefined,
           showedRollOnce: false,
-          botQueue: [],
         },
       };
     }
 
     case 'HUMAN_ROLL': {
-      if (!state.meta?.rollPending || !state.meta.rollQueue?.length)
-        return state;
+      const { meta } = state;
+      if (!meta?.rollPending || !meta.rollQueue?.length) return state;
 
-      const baseColors = PLAYER_COLORS as readonly [
-        PlayerColor,
-        PlayerColor,
-        PlayerColor,
-        PlayerColor,
-      ];
-      const { rngSeed, rolls: rawRolls = [] } = state.meta;
-
-      // 1) who rolls now?
-      const rollerId = state.meta.rollQueue[0];
-
-      // 2) deterministic human roll
-      const die = seededDie(`${rngSeed}-H-${rollerId}`);
-      const humanValue = die();
-
-      // 3) write it back into the seat-indexed rolls
-      const seatRolls = rawRolls.map((r) =>
-        r.id === rollerId ? { ...r, value: humanValue } : r,
+      const { rngSeed, rolls = [] } = meta;
+      const [roller, ...waiting] = meta.rollQueue;
+      const rolled = rolls.map((r, seat) =>
+        seat === roller
+          ? [...r, rollValue(rngSeed, roller, false, r.length)]
+          : r,
       );
+      if (waiting.length) {
+        return {
+          ...state,
+          meta: { ...meta, rolls: rolled, rollQueue: waiting },
+        };
+      }
 
-      // 4) still humans left?
-      const remainingQueue = state.meta.rollQueue.slice(1);
-      if (remainingQueue.length > 0) {
+      // Everyone asked has rolled: bots roll, and tied humans go again.
+      const next = advanceRolls(
+        rngSeed,
+        rolled,
+        (seat) => state.players[seat].isBot,
+      );
+      if (next.queue.length) {
         return {
           ...state,
           meta: {
-            ...state.meta,
-            rolls: seatRolls,
-            rollQueue: remainingQueue,
-            rollPending: true,
+            ...meta,
+            rolls: next.rolls,
+            rollQueue: next.queue,
+            ties: next.ties,
           },
         };
       }
 
-      // 5) no humans left → fill bots deterministically but keep seat index
-      const filled = seatRolls.map((r) => {
-        if (r.value != null) return r;
-        const dieBot = seededDie(`${rngSeed}-B-${r.id}`);
-        return { ...r, value: dieBot() };
-      }) as { id: PlayerId; value: number }[];
-
-      // 6) resolve ties deterministically (reroll tied seats by salt)
-      const resolved = filled.slice();
-      const nextValue = (id: PlayerId, iter: number) =>
-        seededDie(`${rngSeed}-TB-${id}-${iter}`)();
-
-      const hasTies = () => {
-        const map: Record<number, PlayerId[]> = {};
-        for (const r of resolved) (map[r.value] ||= []).push(r.id);
-        return Object.values(map).some((ids) => ids.length > 1);
-      };
-
-      for (let iter = 1; iter <= 10 && hasTies(); iter++) {
-        const groups: Record<number, number[]> = {};
-        resolved.forEach((r, idx) => (groups[r.value] ||= []).push(idx));
-        for (const k of Object.keys(groups)) {
-          const g = groups[+k];
-          if (g.length > 1) {
-            for (const idx of g) {
-              const id = resolved[idx].id;
-              resolved[idx] = { id, value: nextValue(id, iter) };
-            }
-          }
-        }
-      }
-
-      // 7) compute final order by value (desc), ties by id (asc)
-      const order = resolved
-        .slice()
-        .sort((a, b) => b.value - a.value || a.id - b.id)
-        .map((r) => r.id); // e.g. [2,0,3,1] (seat ids)
-
-      // 8) Build display rows (Blue..Green with values) without touching players yet
-      const lookup = new Map(resolved.map((r) => [r.id, r.value]));
-      const lastRoll = order.map((oldSeatId, i) => ({
-        color: baseColors[i],
-        value: lookup.get(oldSeatId)!,
-      }));
-
+      // Settled. Players keep their seats until MARK_ROLL_SHOWN.
+      const order = seatOrder(next.rolls);
       return {
         ...state,
-        // keep players & board untouched here
         meta: {
-          ...state.meta,
-          rolls: resolved, // seat-indexed (id = original seat)
-          order, // array of seat ids in Blue..Green order
-          lastRoll, // for the result overlay
+          ...meta,
+          rolls: next.rolls,
+          order,
+          lastRoll: order.map((seat, i) => ({
+            color: PLAYER_COLORS[i] as PlayerColor,
+            rolls: next.rolls[seat],
+          })),
+          ties: undefined,
           rollPending: false,
           rollQueue: [],
           showedRollOnce: false,
-        },
-      };
-    }
-
-    case 'BOT_ROLL': {
-      const meta = state.meta || {};
-      const { rngSeed, botQueue = [], rolls: rawRolls = [] } = meta;
-
-      // If pid isn't in the queue (or there is no queue), ignore
-      if (!botQueue.includes(action.pid)) return state;
-
-      // 1) write bot value (seeded)
-      const dieBot = seededDie(`${rngSeed}-B-${action.pid}`);
-      const value = dieBot();
-      const rolls = rawRolls.map((r) =>
-        r.id === action.pid ? { ...r, value } : r,
-      );
-
-      const remaining = botQueue.filter((id) => id !== action.pid);
-
-      // 2) if there are still bots left, just update queue & rolls
-      if (remaining.length > 0) {
-        return {
-          ...state,
-          meta: { ...meta, rolls, botQueue: remaining },
-        };
-      }
-
-      // 3) last bot done → resolve ties, compute final order, reorder seats
-      //    (Same logic you had in HUMAN_ROLL, but fed by the freshly-completed rolls)
-      const baseColors = PLAYER_COLORS as readonly [
-        PlayerColor,
-        PlayerColor,
-        PlayerColor,
-        PlayerColor,
-      ];
-
-      let resolved = rolls as { id: PlayerId; value: number }[];
-      const tieBreaks: Record<PlayerId, { from: number; to: number }> = {
-        0: {
-          from: 0,
-          to: 0,
-        },
-        1: {
-          from: 0,
-          to: 0,
-        },
-        2: {
-          from: 0,
-          to: 0,
-        },
-        3: {
-          from: 0,
-          to: 0,
-        },
-      };
-      const nextValue = (id: PlayerId, iter: number) =>
-        seededDie(`${rngSeed}-TB-${id}-${iter}`)();
-
-      const hasTies = () => {
-        const map: Record<number, PlayerId[]> = {};
-        for (const r of resolved) (map[r.value] ||= []).push(r.id);
-        return Object.values(map).some((ids) => ids.length > 1);
-      };
-
-      // deterministic re-roll among tied groups until ties break (bounded)
-      for (let iter = 1; iter <= 10 && hasTies(); iter++) {
-        const groups: Record<number, number[]> = {};
-        resolved.forEach((r, idx) => {
-          (groups[r.value] ||= []).push(idx);
-        });
-        for (const k of Object.keys(groups)) {
-          const g = groups[+k];
-          if (g.length > 1) {
-            for (const idx of g) {
-              const id = resolved[idx].id;
-              const from = resolved[idx].value;
-              const to = nextValue(id, iter);
-              if (!(id in tieBreaks)) tieBreaks[id] = { from, to };
-              else tieBreaks[id].to = to;
-              resolved[idx] = { id, value: to };
-            }
-          }
-        }
-      }
-
-      // final sort: higher die first; break persistent ties by lower seat id
-      resolved = resolved
-        .slice()
-        .sort((a, b) => b.value - a.value || a.id - b.id);
-
-      // map old seat ids -> new Blue..Green order
-      const order = resolved.map((r) => r.id); // e.g. [2,0,3,1]
-      const reordered = order.map((oldId, idx) => {
-        const p = state.players[oldId];
-        return {
-          ...p,
-          id: idx as PlayerId,
-          color: baseColors[idx],
-        };
-      });
-
-      return {
-        ...state,
-        board: makeEmptyBoard(),
-        players: reordered,
-        current: 0 as PlayerId, // Blue starts
-        history: [],
-        winnerIds: null,
-        meta: {
-          ...meta,
-          botQueue: [], // drained
-          rolls: resolved, // final seat-id + value pairs (old ids)
-          lastRoll: resolved.map((r, i) => ({
-            color: baseColors[i],
-            value: r.value,
-          })),
-          tieBreaks,
-          showedRollOnce: false, // HUD will show the results overlay once
         },
       };
     }

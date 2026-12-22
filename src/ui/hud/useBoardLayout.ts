@@ -1,15 +1,22 @@
 import { useCallback, useState } from 'react';
-import { LayoutChangeEvent, Platform, useWindowDimensions } from 'react-native';
+import {
+  LayoutChangeEvent,
+  PixelRatio,
+  Platform,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOARD_SIZE } from '../../constants';
 
 export const MIN_CELL = 16;
-const MAX_CELL = 34;
+const MAX_CELL = 44;
 
 // The top bar floats above the content; the HUD pads its top by this much.
 export const TOPBAR_H = 56;
 // App.tsx's game container padding (top + bottom) around the HUD.
 const OUTER_PAD = 32;
+/** How far the narrow layout's board reaches into that padding, each side. */
+export const NARROW_BLEED = 12;
 // Below this the HUD stops shrinking and the page scrolls instead.
 const MIN_HUD_H = 560;
 
@@ -44,13 +51,13 @@ export function useBoardLayout() {
   }, []);
 
   const fit = area ?? { width: vw * 0.6, height: vh * 0.6 };
+  // Round down to whole device pixels, not whole points: on a phone's dense
+  // screen that keeps lines crisp without giving away up to a point per cell.
+  const density = PixelRatio.get();
+  const largest = Math.min(fit.width, fit.height) / BOARD_SIZE;
   const cell = Math.max(
     MIN_CELL,
-    Math.min(
-      MAX_CELL,
-      Math.floor(fit.width / BOARD_SIZE),
-      Math.floor(fit.height / BOARD_SIZE),
-    ),
+    Math.min(MAX_CELL, Math.floor(largest * density) / density),
   );
 
   return {

@@ -64,32 +64,25 @@ export interface MatchMeta {
   /** True while we are in the interactive roll phase (before reordering players). */
   rollPending?: boolean;
 
-  /**
-   * Queue of seats that still need to roll interactively (human players),
-   * in the order they should roll. If empty and rollPending=true, bots will
-   * auto-roll and resolve immediately.
-   */
+  /** Human seats still to roll, in order; bots roll by themselves. */
   rollQueue?: PlayerId[];
 
   /**
-   * Raw rolls per seat collected so far (before mapping to final colors).
-   * `value` can be null until that seat has rolled (useful for animating per-seat dice).
+   * Each original seat's rolls: the first, then one per tie they were in.
+   * Empty until that seat has rolled.
    */
-  rolls?: { id: PlayerId; value: number | null }[];
+  rolls?: number[][];
 
-  /**
-   * Final, mapped roll results in color order (Blue→Yellow→Red→Green),
-   * shown briefly after resolving turn order.
-   */
-  lastRoll?: { color: PlayerColor; value: number }[];
+  /** While tied humans roll again: the groups of seats that tied. */
+  ties?: PlayerId[][];
 
-  tieBreaks?: Record<PlayerId, { from: number; to: number }>;
+  /** The settled result in color order (Blue→Yellow→Red→Green). */
+  lastRoll?: { color: PlayerColor; rolls: number[] }[];
 
   /** Prevents re-showing the results overlay within the same match. */
   showedRollOnce?: boolean;
 
   hydrated?: boolean;
-  botQueue?: PlayerId[];
   order?: PlayerId[];
 }
 

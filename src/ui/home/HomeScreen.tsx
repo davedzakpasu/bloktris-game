@@ -15,6 +15,8 @@ import { HomeBoard } from './HomeBoard';
 type Props = {
   /** Show Resume for a started, unfinished match. */
   canResume: boolean;
+  /** What Resume would open, e.g. "Vs 3 bots · Your turn (Blue)". */
+  resumeSummary?: string;
   onResume: () => void;
   /** Start a new match with this many human players. */
   onNewGame: (humans: 1 | 4) => void;
@@ -43,6 +45,7 @@ const useSize = () => {
  */
 export const HomeScreen: React.FC<Props> = ({
   canResume,
+  resumeSummary,
   onResume,
   onNewGame,
 }) => {
@@ -92,6 +95,11 @@ export const HomeScreen: React.FC<Props> = ({
                   label="Resume match"
                   onPress={onResume}
                 />
+                {!!resumeSummary && (
+                  <Text style={[styles.summary, { color: pal.text }]}>
+                    {resumeSummary}
+                  </Text>
+                )}
                 <Text style={[styles.note, { color: pal.text }]}>
                   Or start over with a new game:
                 </Text>
@@ -213,6 +221,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     paddingVertical: 12,
+  },
+  summary: {
+    fontSize: 14,
+    textAlign: 'center',
   },
   tagline: {
     fontSize: 16,

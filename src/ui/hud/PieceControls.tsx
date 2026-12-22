@@ -24,6 +24,8 @@ export const PieceControls: React.FC<{
   onCancel: () => void;
   /** How the hint says to point at a cell: 'Click' (desktop) or 'Tap'. */
   pointVerb: 'Click' | 'Tap';
+  /** Stack the buttons, for the narrow column beside a collapsed palette. */
+  vertical?: boolean;
   style?: StyleProp<ViewStyle>;
 }> = ({
   hasPiece,
@@ -33,11 +35,14 @@ export const PieceControls: React.FC<{
   onPlace,
   onCancel,
   pointVerb,
+  vertical = false,
   style,
 }) => {
   const pal = usePalette();
   const hint = !hasPiece
-    ? 'Pick a piece from the palette to begin.'
+    ? vertical
+      ? 'Open the pieces to pick one.'
+      : 'Pick a piece from the palette to begin.'
     : canPlace
       ? `${pointVerb} the piece or press Place to put it down.`
       : pointVerb === 'Click'
@@ -46,7 +51,7 @@ export const PieceControls: React.FC<{
 
   return (
     <View style={[hudStyles.center, style]}>
-      <View style={hudStyles.row}>
+      <View style={vertical ? styles.column : hudStyles.row}>
         <ControlButton
           label="Rotate"
           onPress={onRotate}
@@ -105,6 +110,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
+  column: { alignSelf: 'stretch', gap: 8 },
   helperText: {
     opacity: 0.7,
     textAlign: 'center',

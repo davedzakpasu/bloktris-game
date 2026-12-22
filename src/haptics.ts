@@ -13,6 +13,14 @@ export function hapticPlace() {
   );
 }
 
+/** A faint knock each time the rolling die hits the table. */
+export function hapticDie() {
+  if (!enabled) return;
+  Haptics.selectionAsync().catch((e) =>
+    console.debug('[haptics] die failed', e),
+  );
+}
+
 /** An error buzz for a move the rules don't allow. */
 export function hapticInvalid() {
   if (!enabled) return;

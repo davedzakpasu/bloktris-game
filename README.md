@@ -16,7 +16,8 @@ device around for a four-player hot-seat game.
 
 ![A match in progress on desktop: the held L-piece hovers over the board with its preview, legal spots are ringed](docs/screenshots/desktop-match.png)
 
-- 🎲 **Dice roll for turn order**: the highest roll plays blue and goes first.
+- 🎲 **Dice roll for turn order**: tap to throw a die that tumbles and bounces
+  like a real one; the highest roll plays blue and goes first.
 - 🤖 **Three bots** that hunt for open corners, or **four-player hot-seat**.
 - 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands.
 - 💾 **Auto-save**: close the tab or the app and pick the match up again.
@@ -42,7 +43,7 @@ On a phone the palette becomes a tray under the board:
 | Rule             | What it means                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | **Pieces**       | Everyone has the same 21 pieces, 1 to 5 squares each.                                                                    |
-| **Turn order**   | A dice roll decides it: highest plays blue and goes first, then yellow, red and green.                                   |
+| **Turn order**   | A dice roll decides it: highest plays blue and goes first, then yellow, red and green. Tied players roll again.          |
 | **First move**   | Your first piece must cover your corner of the board.                                                                    |
 | **Corners only** | Every later piece must touch one of yours **corner to corner**, never along an edge.                                     |
 | **Others**       | Other colours may touch yours anywhere.                                                                                  |
@@ -154,15 +155,15 @@ Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 ```powershell
 npm test                 # Jest (jest-expo preset)
 npx tsc --noEmit         # type-check
+npm run lint             # ESLint
 npm run format           # Prettier
 ```
 
-Lint uses a POSIX environment prefix in `npm run lint`, which fails in
-PowerShell; run it directly instead:
+### Releases
 
-```powershell
-$env:ESLINT_USE_FLAT_CONFIG='false'; npx eslint . --ext .ts,.tsx
-```
+Bump `version` in `app.json` and `package.json` together, merge, then push a
+matching tag (`v1.2.0`). [`release.yml`](.github/workflows/release.yml) builds
+the web bundle and attaches it to that tag's GitHub release.
 
 Keep Expo packages on the versions matched to the SDK:
 `npx expo install --check` (and `--fix`). See [CLAUDE.md](CLAUDE.md) for the

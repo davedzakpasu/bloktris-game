@@ -1,4 +1,3 @@
-import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
   Modal,
@@ -14,6 +13,7 @@ import { shadow } from '../helpers/shadow';
 import { ALL_PIECES_BONUS, MONOMINO_LAST_BONUS } from '../state/helpers';
 import { PURE_WHITE } from './colors';
 import { FONTS } from './fonts';
+import { CloseIcon } from './icons/icons';
 import { usePalette } from './theme';
 
 type Props = {
@@ -62,7 +62,7 @@ export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
               onPress={onClose}
               style={[styles.closeButton, { backgroundColor: pal.btnBg }]}
             >
-              <MaterialIcons name="close" size={20} color={pal.text} />
+              <CloseIcon size={20} color={pal.text} />
             </Pressable>
           </View>
 
@@ -223,98 +223,97 @@ const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
   const my = d.mark.y * DC;
   const r = 6;
   return (
-    <Svg
-      width={size}
-      height={size}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Rect x={0} y={0} width={size} height={size} fill={pal.boardBg} />
-      {Array.from({ length: D * D }, (_, i) => (
-        <Rect
-          key={`c-${i}`}
-          x={(i % D) * DC + 0.5}
-          y={Math.floor(i / D) * DC + 0.5}
-          width={DC - 1}
-          height={DC - 1}
-          fill={pal.cellBg}
-        />
-      ))}
-      {d.cells.map(([x, y]) => (
-        <Rect
-          key={`p-${x}-${y}`}
-          x={x * DC}
-          y={y * DC}
-          width={DC}
-          height={DC}
-          fill={fill}
-          stroke={pal.grid}
-        />
-      ))}
-      {d.corner && (
-        <Rect
-          x={1.5}
-          y={1.5}
-          width={DC - 3}
-          height={DC - 3}
-          fill="none"
-          stroke={PURE_WHITE}
+    // The rule's text says it all. Hidden on the View: on web, Svg would pass
+    // these props on to the DOM, and React warns.
+    <View aria-hidden>
+      <Svg width={size} height={size}>
+        <Rect x={0} y={0} width={size} height={size} fill={pal.boardBg} />
+        {Array.from({ length: D * D }, (_, i) => (
+          <Rect
+            key={`c-${i}`}
+            x={(i % D) * DC + 0.5}
+            y={Math.floor(i / D) * DC + 0.5}
+            width={DC - 1}
+            height={DC - 1}
+            fill={pal.cellBg}
+          />
+        ))}
+        {d.cells.map(([x, y]) => (
+          <Rect
+            key={`p-${x}-${y}`}
+            x={x * DC}
+            y={y * DC}
+            width={DC}
+            height={DC}
+            fill={fill}
+            stroke={pal.grid}
+          />
+        ))}
+        {d.corner && (
+          <Rect
+            x={1.5}
+            y={1.5}
+            width={DC - 3}
+            height={DC - 3}
+            fill="none"
+            stroke={PURE_WHITE}
+            strokeWidth={1.5}
+            strokeDasharray="3 2"
+          />
+        )}
+        <Circle
+          cx={mx}
+          cy={my}
+          r={r}
+          fill={d.mark.ok ? pal.ghostOk : pal.ghostBad}
+          stroke={pal.boardBg}
           strokeWidth={1.5}
-          strokeDasharray="3 2"
         />
-      )}
-      <Circle
-        cx={mx}
-        cy={my}
-        r={r}
-        fill={d.mark.ok ? pal.ghostOk : pal.ghostBad}
-        stroke={pal.boardBg}
-        strokeWidth={1.5}
-      />
-      {d.mark.ok ? (
-        <>
-          <Line
-            x1={mx - 3}
-            y1={my}
-            x2={mx - 1}
-            y2={my + 2.5}
-            stroke={PURE_WHITE}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-          <Line
-            x1={mx - 1}
-            y1={my + 2.5}
-            x2={mx + 3}
-            y2={my - 2.5}
-            stroke={PURE_WHITE}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-        </>
-      ) : (
-        <>
-          <Line
-            x1={mx - 2.5}
-            y1={my - 2.5}
-            x2={mx + 2.5}
-            y2={my + 2.5}
-            stroke={PURE_WHITE}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-          <Line
-            x1={mx + 2.5}
-            y1={my - 2.5}
-            x2={mx - 2.5}
-            y2={my + 2.5}
-            stroke={PURE_WHITE}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-        </>
-      )}
-    </Svg>
+        {d.mark.ok ? (
+          <>
+            <Line
+              x1={mx - 3}
+              y1={my}
+              x2={mx - 1}
+              y2={my + 2.5}
+              stroke={PURE_WHITE}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+            />
+            <Line
+              x1={mx - 1}
+              y1={my + 2.5}
+              x2={mx + 3}
+              y2={my - 2.5}
+              stroke={PURE_WHITE}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+            />
+          </>
+        ) : (
+          <>
+            <Line
+              x1={mx - 2.5}
+              y1={my - 2.5}
+              x2={mx + 2.5}
+              y2={my + 2.5}
+              stroke={PURE_WHITE}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+            />
+            <Line
+              x1={mx + 2.5}
+              y1={my - 2.5}
+              x2={mx - 2.5}
+              y2={my + 2.5}
+              stroke={PURE_WHITE}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+            />
+          </>
+        )}
+      </Svg>
+    </View>
   );
 };
 

@@ -26,7 +26,7 @@ const KEY = 'bloktris.match.v1';
 /** A hot-seat match past the dice roll with Blue's first piece down. */
 function midGame(): GameState {
   let s = reducer(initial, { type: 'START', humans: 4, seed: 'resume-seed' });
-  for (let i = 0; i < 4; i++) s = reducer(s, { type: 'HUMAN_ROLL' });
+  while (s.meta?.rollPending) s = reducer(s, { type: 'HUMAN_ROLL' });
   s = reducer(s, { type: 'MARK_ROLL_SHOWN' });
   return reducer(s, {
     type: 'PLACE',

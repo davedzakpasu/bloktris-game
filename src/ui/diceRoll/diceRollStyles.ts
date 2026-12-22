@@ -6,8 +6,7 @@ interface Palette {
   text: string;
   card: string;
   grid: string;
-  btnText: string;
-  btnBg: string;
+  accentText: string;
 }
 
 export const diceRollStyles = (pal: Palette) =>
@@ -17,19 +16,11 @@ export const diceRollStyles = (pal: Palette) =>
       bottom: 0,
       justifyContent: 'center',
       left: 0,
+      padding: 12,
       position: 'absolute',
       right: 0,
       top: 0,
       zIndex: 200,
-    },
-    boldText: {
-      color: pal.text,
-      fontWeight: '700',
-    },
-    button: {
-      alignItems: 'center',
-      borderRadius: 8,
-      justifyContent: 'center',
     },
     card: {
       backgroundColor: pal.card,
@@ -38,12 +29,12 @@ export const diceRollStyles = (pal: Palette) =>
       borderWidth: 1,
       gap: 14,
       maxWidth: 560,
-      minWidth: 360,
+      minWidth: 320,
       padding: 20,
     },
     centeredGap: {
       alignItems: 'center',
-      gap: 20,
+      gap: 16,
     },
     chip: {
       alignItems: 'center',
@@ -61,12 +52,9 @@ export const diceRollStyles = (pal: Palette) =>
       justifyContent: 'center',
       marginTop: 2,
     },
+    chipTied: { borderColor: pal.accentText },
     colorText: {
       fontWeight: '900',
-    },
-    diceEmoji: {
-      color: pal.btnText,
-      fontSize: 24,
     },
     die: {
       backgroundColor: PURE_WHITE,
@@ -90,6 +78,12 @@ export const diceRollStyles = (pal: Palette) =>
       color: PURE_WHITE,
       fontFamily: FONTS.heading,
     },
+    heading: {
+      color: pal.text,
+      fontFamily: FONTS.display,
+      fontSize: 18,
+      textAlign: 'center',
+    },
     infoText: { color: pal.text, opacity: 0.8, textAlign: 'center' },
     item: {
       alignItems: 'center',
@@ -105,11 +99,6 @@ export const diceRollStyles = (pal: Palette) =>
     regularText: {
       color: pal.text,
     },
-    rollButton: {
-      backgroundColor: pal.btnBg,
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-    },
     rollStrong: {
       fontWeight: '900',
     },
@@ -118,7 +107,7 @@ export const diceRollStyles = (pal: Palette) =>
     },
     row: {
       flexDirection: 'row',
-      gap: 14,
+      gap: 12,
       justifyContent: 'center',
     },
     smallText: {
@@ -129,12 +118,25 @@ export const diceRollStyles = (pal: Palette) =>
     strongText: {
       fontWeight: '900',
     },
+    tieText: {
+      color: pal.text,
+      fontSize: 12,
+      opacity: 0.8,
+      textAlign: 'center',
+    },
     title: {
       color: pal.text,
       fontFamily: FONTS.display,
       fontSize: 18,
       textAlign: 'center',
     },
+    tray: {
+      borderColor: pal.grid,
+      borderRadius: 14,
+      borderWidth: 1,
+      overflow: 'hidden',
+    },
+    trayPressed: { borderColor: pal.accentText },
     whoText: {
       color: pal.text,
       fontSize: 12,
