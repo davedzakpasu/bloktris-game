@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
+import { APP_VERSION } from '../appInfo';
 import { shadow } from '../helpers/shadow';
 import { FONTS } from './fonts';
 import { HomeIcon, InfoIcon } from './icons/icons';
@@ -95,12 +96,17 @@ export const TopBar: React.FC<TopBarProps> = ({
     >
       <View style={styles.brand}>
         <BrandMark />
-        <Text
-          accessibilityLabel="Bloktris"
-          style={[styles.logoText, { color: pal.text }]}
-        >
-          BLOKTRIS
-        </Text>
+        <View>
+          <Text
+            accessibilityLabel="Bloktris"
+            style={[styles.logoText, { color: pal.text }]}
+          >
+            BLOKTRIS
+          </Text>
+          <Text style={[styles.version, { color: pal.text }]}>
+            v{APP_VERSION}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.buttons}>
@@ -161,7 +167,9 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.display,
     fontSize: 18,
     letterSpacing: 0.5,
+    lineHeight: 20,
   },
   mark: { flexShrink: 0 },
   pressed: { opacity: 0.7 },
+  version: { fontSize: 11, lineHeight: 13, opacity: 0.65 },
 });
