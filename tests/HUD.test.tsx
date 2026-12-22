@@ -159,6 +159,14 @@ describe('HUD bot turns', () => {
     expect(screen.queryByText('Pass')).toBeNull();
   });
 
+  it('says in the turn line that the bot is thinking', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
+    expect(screen.getByText('Blue (bot) is thinking')).toBeOnTheScreen();
+    act(() => jest.advanceTimersByTime(2000));
+    expect(screen.queryByText(/is thinking/)).toBeNull();
+  });
+
   it('still plays when state changes while the bot is thinking', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { botMove } from '../../bots';
 import type { Action } from '../../state/reducer';
 import type { GameState } from '../../types';
@@ -12,7 +12,7 @@ const botDelay = () =>
 /**
  * Plays bot turns: when it is a bot's turn of a live match, waits a short
  * human-like delay, then dispatches the bot's move (or a SKIP when it has
- * none). Returns whether a bot is currently "thinking".
+ * none).
  *
  * There is deliberately no "thinking" lock: if state changes mid-think, the
  * cleanup cancels the pending move and the rerun schedules a fresh one from
@@ -22,9 +22,7 @@ const botDelay = () =>
 export function useBotTurns(
   state: GameState,
   dispatch: React.Dispatch<Action>,
-): boolean {
-  const [botThinking, setBotThinking] = useState(false);
-
+) {
   useEffect(() => {
     const cur = state.current;
     const p = state.players[cur];
@@ -38,7 +36,6 @@ export function useBotTurns(
     }
     if (!p?.isBot || state.winnerIds) return;
 
-    setBotThinking(true);
     const t = setTimeout(() => {
       const best = botMove(state, cur);
       if (!best) {
@@ -52,14 +49,8 @@ export function useBotTurns(
           at: best.at,
         });
       }
-      setBotThinking(false);
     }, botDelay());
 
-    return () => {
-      clearTimeout(t);
-      setBotThinking(false);
-    };
+    return () => clearTimeout(t);
   }, [state, dispatch]);
-
-  return botThinking;
 }
