@@ -8,12 +8,6 @@ import { Image, ImageStyle } from 'react-native';
  */
 const ASPECT = 1174 / 1200;
 
-/**
- * Clear space around the artwork inside the image, as a share of its width:
- * one grid cell (100 units) of a 980-unit-wide lockup.
- */
-export const LOGO_MARGIN = 100 / 980;
-
 export const AppLogo: React.FC<{ size?: number; style?: ImageStyle }> = ({
   size = 120,
   style,

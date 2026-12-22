@@ -258,12 +258,16 @@ describe('HUD shapes pass the orientation guard', () => {
   );
 });
 
-/** START a hot-seat match, roll everyone, re-seat, and play Blue's first move. */
-function midGame(): GameState {
-  let s = reducer(initial, { type: 'START', humans: 4, seed: 'save-seed' });
+/** START a hot-seat match, roll everyone and re-seat: nothing played yet. */
+function afterRoll(from: GameState = initial): GameState {
+  let s = reducer(from, { type: 'START', humans: 4, seed: 'save-seed' });
   while (s.meta?.rollPending) s = reducer(s, { type: 'HUMAN_ROLL' });
-  s = reducer(s, { type: 'MARK_ROLL_SHOWN' });
-  return reducer(s, {
+  return reducer(s, { type: 'MARK_ROLL_SHOWN' });
+}
+
+/** The same with Blue's first move down. */
+function midGame(): GameState {
+  return reducer(afterRoll(), {
     type: 'PLACE',
     pid: 0,
     pieceId: 'P1',
@@ -290,10 +294,20 @@ describe('saved games (HYDRATE)', () => {
   });
 
   it('never replaces a match that has already started', () => {
-    const started = reducer(initial, { type: 'START', humans: 1 });
+    const started = afterRoll();
     expect(reducer(started, { type: 'HYDRATE', payload: midGame() })).toBe(
       started,
     );
+  });
+
+  it('goes back to a save that loads during the dice roll', () => {
+    const rolling = reducer(initial, { type: 'START', humans: 1 });
+    const s = reducer(rolling, { type: 'HYDRATE', payload: midGame() });
+    expect(s.meta?.matchId).toBe(rolling.meta?.matchId);
+    expect(s.meta?.rollPending).toBe(true);
+    const back = reducer(s, { type: 'CANCEL_ROLL' });
+    expect(back.history).toHaveLength(1);
+    expect(isResumable(back)).toBe(true);
   });
 
   it('ignores a save made during the dice roll', () => {
@@ -374,12 +388,38 @@ describe('saved games (HYDRATE)', () => {
 });
 
 describe('isResumable', () => {
-  it('is false before a move, during the roll, and after game over', () => {
+  it('is true from the end of the roll until game over', () => {
     expect(isResumable(initial)).toBe(false);
     expect(isResumable(reducer(initial, { type: 'START', humans: 4 }))).toBe(
       false,
     );
     expect(isResumable({ ...midGame(), winnerIds: [0] })).toBe(false);
+    expect(isResumable(afterRoll())).toBe(true);
     expect(isResumable(midGame())).toBe(true);
+  });
+});
+
+describe('CANCEL_ROLL', () => {
+  it('brings back the match a new game would have replaced', () => {
+    const old = midGame();
+    let s = reducer(old, { type: 'START', humans: 1 });
+    expect(reducer(s, { type: 'CANCEL_ROLL' })).toBe(old);
+    // Also from the results, the last step before play.
+    while (s.meta?.rollPending) s = reducer(s, { type: 'HUMAN_ROLL' });
+    expect(reducer(s, { type: 'CANCEL_ROLL' })).toBe(old);
+  });
+
+  it('goes back to nothing when there was no match to keep', () => {
+    const over = { ...midGame(), winnerIds: [0 as const] };
+    for (const from of [initial, over]) {
+      const s = reducer(from, { type: 'START', humans: 1 });
+      expect(reducer(s, { type: 'CANCEL_ROLL' })).toBe(initial);
+    }
+  });
+
+  it('does nothing once play has started, when the old match is gone', () => {
+    const s = afterRoll(midGame());
+    expect(s.meta?.previous).toBeUndefined();
+    expect(reducer(s, { type: 'CANCEL_ROLL' })).toBe(s);
   });
 });

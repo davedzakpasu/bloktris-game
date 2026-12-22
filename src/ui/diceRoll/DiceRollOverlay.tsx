@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Modal, View } from 'react-native';
+import { LinkButton } from '../LinkButton';
 import { usePalette } from '../theme';
 import { Prompt, type PromptProps } from './Prompt';
 import { Result } from './Result';
@@ -22,7 +23,11 @@ export type PartialSeat = {
   tied?: boolean;
 };
 
-export type DiceRollOverlayProps = { visible: boolean } & (
+export type DiceRollOverlayProps = {
+  visible: boolean;
+  /** Back to the menu: the link, Android's Back and Esc on web. */
+  onCancel?: () => void;
+} & (
   | ({
       mode: 'prompt';
       /** Changes with every roll, to bring in a new die (the dialog stays). */
@@ -51,6 +56,7 @@ export const DiceRollOverlay: React.FC<DiceRollOverlayProps> = (props) => {
     <Modal
       transparent
       visible={props.visible}
+      onRequestClose={props.onCancel}
       animationType="fade"
       statusBarTranslucent
     >
@@ -69,6 +75,9 @@ export const DiceRollOverlay: React.FC<DiceRollOverlayProps> = (props) => {
             <Prompt key={props.rollKey} {...props} />
           ) : (
             <Result rolls={props.rolls} onDone={props.onDone} />
+          )}
+          {props.onCancel && (
+            <LinkButton label="Back to menu" onPress={props.onCancel} />
           )}
         </Animated.View>
       </View>

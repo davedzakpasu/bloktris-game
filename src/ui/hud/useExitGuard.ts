@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { saveMatch } from '../../persist';
+import { isResumable } from '../../state/reducer';
 import type { GameState } from '../../types';
 
 /**
@@ -9,9 +10,8 @@ import type { GameState } from '../../types';
  * reload or close. Leaving saves the match so it can be resumed.
  */
 export function useExitGuard(state: GameState, onExitHome?: () => void) {
-  const isMidGame =
-    !state.winnerIds &&
-    (state.history.length > 0 || state.players.some((p) => p.hasPlayed));
+  // From the end of the dice roll on; the roll has its own way out.
+  const isMidGame = isResumable(state);
 
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
 

@@ -66,6 +66,29 @@ export const CloseIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
+export const HomeIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* roof, then walls with a door */}
+    <Path
+      d="M3.5 11.5L12 4l8.5 7.5"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M6 10v9.5h4V14h4v5.5h4V10"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const InfoIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',

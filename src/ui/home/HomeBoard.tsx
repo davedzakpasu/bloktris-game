@@ -119,7 +119,7 @@ export const HomeBoard: React.FC<Props> = ({ width, height, menu }) => {
           style={[
             styles.panel,
             {
-              backgroundColor: pal.homePanel,
+              backgroundColor: pal.boardBg,
               borderColor: pal.grid,
               left: panel.col * grid.cell,
               top: panel.row * grid.cell,

@@ -113,7 +113,9 @@ export const Prompt: React.FC<PromptProps> = ({
       </Text>
       <Pressable
         onPress={startRoll}
-        disabled={phase !== 'ready'}
+        // Not `disabled`: on web that drops keyboard focus onto "Back to
+        // menu", where a second press would leave. startRoll ignores repeats.
+        aria-disabled={phase !== 'ready'}
         accessibilityRole="button"
         accessibilityLabel="Roll the die"
         style={({ pressed }) => [styles.tray, pressed && styles.trayPressed]}

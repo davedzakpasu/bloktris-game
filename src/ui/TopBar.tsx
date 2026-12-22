@@ -1,18 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  Animated,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
+import { APP_VERSION } from '../appInfo';
 import { shadow } from '../helpers/shadow';
-import { PURE_WHITE } from './colors';
 import { FONTS } from './fonts';
-import { InfoIcon } from './icons/icons';
+import { HomeIcon, InfoIcon } from './icons/icons';
 import { usePalette } from './theme';
 
 /**
@@ -49,43 +42,44 @@ const BrandMark: React.FC = () => {
 
 export const TOPBAR_H = 48;
 
+/** A round icon button: a 36 px disc in a 44 px touch target. */
+const BarButton: React.FC<{
+  label: string;
+  onPress?: () => void;
+  children: React.ReactNode;
+}> = ({ label, onPress, children }) => {
+  const pal = usePalette();
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+    >
+      <View
+        style={[
+          styles.disc,
+          { backgroundColor: pal.btnBg, borderColor: pal.btnBorder },
+        ]}
+      >
+        {children}
+      </View>
+    </Pressable>
+  );
+};
+
 interface TopBarProps {
-  botThinking?: boolean;
   onHelpPress?: () => void;
-  onHomePress?: () => void;
+  /** Leave the match for the home screen. */
+  onLeavePress?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
-  botThinking,
   onHelpPress,
-  onHomePress,
+  onLeavePress,
 }) => {
   const pal = usePalette();
   const insets = useSafeAreaInsets();
-
-  const fade = useRef(new Animated.Value(0)).current;
-  const lift = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fade, {
-        duration: 180,
-        toValue: botThinking ? 1 : 0,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.spring(lift, {
-        bounciness: 6,
-        speed: 16,
-        toValue: botThinking ? 1 : 0,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    ]).start();
-  }, [botThinking, fade, lift]);
-
-  const transY = lift.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-4, 0],
-  });
 
   return (
     <View
@@ -100,76 +94,49 @@ export const TopBar: React.FC<TopBarProps> = ({
       ]}
       accessibilityRole="header"
     >
-      {/* Left: Home / Logo */}
-      <Pressable
-        accessibilityLabel="Home"
-        accessibilityRole="button"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        onPress={onHomePress}
-        style={styles.leftSection}
-      >
+      <View style={styles.brand}>
         <BrandMark />
-        <Text
-          accessibilityLabel="Bloktris"
-          style={[styles.logoText, { color: pal.text }]}
-        >
-          BLOKTRIS
-        </Text>
-      </Pressable>
-
-      {/* Right: bot thinking pill + help */}
-      <View style={styles.rightSection}>
-        <Animated.View
-          style={{ opacity: fade, transform: [{ translateY: transY }] }}
-        >
-          <View
-            style={[
-              styles.botThinkingContainer,
-              { backgroundColor: pal.card, borderColor: pal.grid },
-            ]}
+        <View>
+          <Text
+            accessibilityLabel="Bloktris"
+            style={[styles.logoText, { color: pal.text }]}
           >
-            <View
-              style={[styles.botThinkingDot, { backgroundColor: pal.accent }]}
-            />
-            <Text style={[styles.botThinkingText, { color: pal.text }]}>
-              Bot is thinking…
-            </Text>
-          </View>
-        </Animated.View>
+            BLOKTRIS
+          </Text>
+          <Text style={[styles.version, { color: pal.text }]}>
+            v{APP_VERSION}
+          </Text>
+        </View>
+      </View>
 
-        <Pressable
-          accessibilityLabel="Help"
-          accessibilityRole="button"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          onPress={onHelpPress}
-          style={[styles.helpButton, { backgroundColor: pal.accent }]}
-        >
-          <InfoIcon size={20} color={PURE_WHITE} />
-        </Pressable>
+      <View style={styles.buttons}>
+        <BarButton label="Help" onPress={onHelpPress}>
+          <InfoIcon size={20} color={pal.btnText} />
+        </BarButton>
+        <BarButton label="Leave game" onPress={onLeavePress}>
+          <HomeIcon size={20} color={pal.btnText} />
+        </BarButton>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  botThinkingContainer: {
+  brand: {
     alignItems: 'center',
-    borderRadius: 999,
-    borderWidth: 1,
+    flex: 1,
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 10,
   },
-  botThinkingDot: {
-    borderRadius: 3,
-    height: 6,
-    width: 6,
+  button: {
+    alignItems: 'center',
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
   },
-  botThinkingText: {
-    fontSize: 13,
-    fontWeight: '600',
-    opacity: 0.9,
+  buttons: {
+    alignItems: 'center',
+    flexDirection: 'row',
   },
   container: {
     alignItems: 'center',
@@ -180,36 +147,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     left: 0,
     margin: 8,
-    paddingHorizontal: 16,
+    paddingLeft: 16,
+    paddingRight: 6,
     pointerEvents: 'box-none',
     position: 'absolute',
     right: 0,
     top: 0,
     zIndex: 50,
   },
-  helpButton: {
+  disc: {
     alignItems: 'center',
     borderRadius: 18,
+    borderWidth: 1,
     height: 36,
     justifyContent: 'center',
     width: 36,
-  },
-  leftSection: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: 10,
   },
   logoText: {
     fontFamily: FONTS.display,
     fontSize: 18,
     letterSpacing: 0.5,
+    lineHeight: 20,
   },
-  // Never squeezed by the right-hand pill on narrow screens.
   mark: { flexShrink: 0 },
-  rightSection: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-  },
+  pressed: { opacity: 0.7 },
+  version: { fontSize: 11, lineHeight: 13, opacity: 0.65 },
 });

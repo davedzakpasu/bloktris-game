@@ -23,6 +23,7 @@ import { ConfirmModal } from './hud/ConfirmModal';
 import { PaletteRail } from './hud/PaletteRail';
 import { PieceControls } from './hud/PieceControls';
 import { PlayerStrip } from './hud/PlayerStrip';
+import { ThinkingDots } from './hud/ThinkingDots';
 import { MIN_CELL, NARROW_BLEED, useBoardLayout } from './hud/useBoardLayout';
 import { useBotTurns } from './hud/useBotTurns';
 import { useDiceRollFlow } from './hud/useDiceRollFlow';
@@ -56,7 +57,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   const { isWide, cell, boardPx, paddingTop, hudHeight, onBoardAreaLayout } =
     useBoardLayout();
-  const botThinking = useBotTurns(state, dispatch);
+  useBotTurns(state, dispatch);
 
   // Board/controls fade-and-scale in.
   const introA = React.useRef(new Animated.Value(0)).current;
@@ -72,7 +73,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const { preGameOverlayUp, overlay: rollOverlay } = useDiceRollFlow(() => {
     playStart();
     playIntro();
-  });
+  }, onExitHome);
 
   const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
     useExitGuard(state, onExitHome);
@@ -292,28 +293,35 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   return (
     <View style={[styles.container, { paddingTop, height: hudHeight }]}>
       <TopBar
-        botThinking={botThinking}
         onHelpPress={() => setHelpOpen(true)}
-        onHomePress={requestExit}
+        onLeavePress={requestExit}
       />
       <View style={styles.turnRow}>
         {preGameOverlayUp || !cur ? (
           <Text style={[styles.turnText, { color: pal.text }]}>
             Rolling for order…
           </Text>
+        ) : state.winnerIds ? (
+          <Text style={[styles.turnText, { color: pal.text }]}>Game over</Text>
         ) : (
-          <Text style={[styles.turnText, { color: pal.text }]}>
-            <Text
-              style={[{ color: pal.player[cur.id].fill }, hudStyles.display]}
-            >
-              {turnName}
+          <View style={styles.turnLine}>
+            <Text style={[styles.turnText, { color: pal.text }]}>
+              <Text
+                style={[{ color: pal.player[cur.id].fill }, hudStyles.display]}
+              >
+                {turnName}
+              </Text>
+              {cur.isBot
+                ? ' (bot) is thinking'
+                : isVsBots
+                  ? ' (you): your turn'
+                  : "'s turn"}
             </Text>
-            {isVsBots
-              ? cur.isBot
-                ? ' (bot) is playing'
-                : ' (you): your turn'
-              : "'s turn"}
-          </Text>
+            {/* Its own view: phones can't animate part of a text. */}
+            {cur.isBot && (
+              <ThinkingDots style={[styles.turnText, { color: pal.text }]} />
+            )}
+          </View>
         )}
         {!inputLocked && (
           <Pressable
@@ -425,6 +433,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   passText: { fontWeight: '700' },
+  turnLine: { flexDirection: 'row' },
   turnRow: {
     alignItems: 'center',
     flexDirection: 'row',

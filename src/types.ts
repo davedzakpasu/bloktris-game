@@ -82,6 +82,12 @@ export interface MatchMeta {
   /** Prevents re-showing the results overlay within the same match. */
   showedRollOnce?: boolean;
 
+  /**
+   * During the dice roll: the unfinished match this one would replace. It
+   * comes back if the roll is cancelled and is dropped once play starts.
+   */
+  previous?: GameState;
+
   hydrated?: boolean;
   order?: PlayerId[];
 }
