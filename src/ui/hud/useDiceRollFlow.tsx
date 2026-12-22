@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../GameProvider';
+import { humanRollValue } from '../../state/reducer';
 import type { PlayerId } from '../../types';
 import { DiceRollOverlay } from '../diceRoll/DiceRollOverlay';
 
@@ -172,6 +173,12 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
     return seat == null || !player ? undefined : seatLabel(seat, player.isBot);
   };
 
+  // The first roll of whoever got the i-th colour, if they tied and re-rolled.
+  const tiedOn = (i: number) => {
+    const seat = state.meta?.order?.[i];
+    return seat == null ? undefined : state.meta?.tieBreaks?.[seat]?.from;
+  };
+
   // Exactly one overlay at a time, to prevent double mounts.
   let overlay: React.ReactElement | null = null;
   if (rollPending && nextRollerLabel) {
@@ -195,6 +202,13 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
             setTimeout(() => setRollFreezeSeat(null), 1500);
           }, 900);
         }}
+        // The seat on screen, not the queue's head: they differ for a moment
+        // after a roll is recorded.
+        rollValue={
+          overlaySeatId == null
+            ? undefined
+            : humanRollValue(state.meta?.rngSeed, overlaySeatId as PlayerId)
+        }
         revealedValue={currentRollValue}
         partial={partialHuman}
         rollerKey={rollerKey}
@@ -226,8 +240,8 @@ export function useDiceRollFlow(onResultsDismissed: () => void) {
         rolls={state.meta.lastRoll.map((row, i) => ({
           ...row,
           who: whoGotColor(i),
+          tiedOn: tiedOn(i),
         }))}
-        tieBreaks={state.meta.tieBreaks || {}}
         onDone={dismissRollResults}
       />
     );

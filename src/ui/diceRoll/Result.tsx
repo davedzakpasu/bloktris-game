@@ -37,6 +37,9 @@ export const Result: React.FC<ResultProps> = ({ rolls, onDone }) => {
             <Text style={styles.rollText}>
               rolled <Text style={styles.rollStrong}>{r.value}</Text>
             </Text>
+            {r.tiedOn != null && (
+              <Text style={styles.tieText}>tied on {r.tiedOn}</Text>
+            )}
             {r.who && (
               <Text
                 style={[
@@ -50,6 +53,10 @@ export const Result: React.FC<ResultProps> = ({ rolls, onDone }) => {
           </View>
         ))}
       </View>
+
+      {rolls.some((r) => r.tiedOn != null) && (
+        <Text style={styles.tieText}>Players who tied rolled again.</Text>
+      )}
 
       <Pressable
         onPress={onDone}

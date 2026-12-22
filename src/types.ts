@@ -83,7 +83,8 @@ export interface MatchMeta {
    */
   lastRoll?: { color: PlayerColor; value: number }[];
 
-  tieBreaks?: Record<PlayerId, { from: number; to: number }>;
+  /** Seats (original ids) that tied: their first roll and their final one. */
+  tieBreaks?: Partial<Record<PlayerId, { from: number; to: number }>>;
 
   /** Prevents re-showing the results overlay within the same match. */
   showedRollOnce?: boolean;

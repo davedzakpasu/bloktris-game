@@ -17,6 +17,7 @@ jest.mock('./src/sfx', () => ({
 
 // Haptics call native modules; record the calls instead.
 jest.mock('./src/haptics', () => ({
+  hapticDie: jest.fn(),
   hapticPlace: jest.fn(),
   hapticInvalid: jest.fn(),
 }));

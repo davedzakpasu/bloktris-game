@@ -8,7 +8,7 @@ import {
   scoreBreakdown,
   scoreForRemaining,
 } from './helpers';
-import { initial, isResumable, reducer } from './reducer';
+import { humanRollValue, initial, isResumable, reducer } from './reducer';
 
 /** 4 hot-seat players; seat 0 holds `p0`, the rest hold `others`. */
 function stateWith(
@@ -138,6 +138,24 @@ describe('1 player vs bots dice flow', () => {
     expect(reducer(start(), { type: 'HUMAN_ROLL' }).meta?.order).toEqual(
       s.meta?.order,
     );
+  });
+
+  it('records who tied, and their first roll', () => {
+    let ties = 0;
+    for (let i = 0; i < 40; i++) {
+      const s0 = reducer(initial, { type: 'START', humans: 1, seed: `t${i}` });
+      const first = humanRollValue(`t${i}`, 0);
+      const { rolls, tieBreaks = {} } = reducer(s0, {
+        type: 'HUMAN_ROLL',
+      }).meta!;
+      const final = rolls!.find((r) => r.id === 0)!.value;
+      // The die on screen shows `first`; the results may only differ by a tie.
+      if (tieBreaks[0]) {
+        ties++;
+        expect(tieBreaks[0]).toEqual({ from: first, to: final });
+      } else expect(final).toBe(first);
+    }
+    expect(ties).toBeGreaterThan(0);
   });
 
   it('re-seats players in roll order once results are acknowledged', () => {

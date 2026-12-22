@@ -6,7 +6,13 @@ import { Result } from './Result';
 import { diceRollStyles } from './diceRollStyles';
 
 /** One colour's roll; `who` names the player who got it ("You", "P2"…). */
-export type RollRow = { color: string; value: number; who?: string };
+export type RollRow = {
+  color: string;
+  value: number;
+  who?: string;
+  /** Their first roll, when a tie made them roll again. */
+  tiedOn?: number;
+};
 export type Mode = 'prompt' | 'result';
 export type PartialSeat = {
   seat: number;
@@ -22,6 +28,8 @@ export type DiceRollOverlayProps =
       mode: 'prompt';
       rollerLabel?: string;
       onRoll?: () => void;
+      /** What the roller's die will land on. */
+      rollValue?: number;
       revealedValue?: number | null;
       lockRollButton?: boolean;
       partial: PartialSeat[];
@@ -36,7 +44,6 @@ export type DiceRollOverlayProps =
       mode: 'result';
       rolls: RollRow[];
       onDone?: () => void;
-      tieBreaks?: Record<number, { from: number; to: number }>;
     });
 
 export const DiceRollOverlay: React.FC<DiceRollOverlayProps> = (props) => {

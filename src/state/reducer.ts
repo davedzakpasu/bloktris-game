@@ -42,6 +42,11 @@ function seededDie(seed: string) {
   const rnd = mulberry32(strToSeed(seed));
   return () => 1 + Math.floor(rnd() * 6);
 }
+/** What a human seat rolls for turn order: fixed by the match's seed, so the
+ *  dice animation can know where to land before HUMAN_ROLL records it. */
+export const humanRollValue = (rngSeed: string | undefined, seat: PlayerId) =>
+  seededDie(`${rngSeed}-H-${seat}`)();
+
 function makeMatchId() {
   const t = new Date();
   const pad = (n: number) => n.toString().padStart(2, '0');
@@ -401,8 +406,7 @@ export function reducer(state: GameState, action: Action): GameState {
       const rollerId = state.meta.rollQueue[0];
 
       // 2) deterministic human roll
-      const die = seededDie(`${rngSeed}-H-${rollerId}`);
-      const humanValue = die();
+      const humanValue = humanRollValue(rngSeed, rollerId);
 
       // 3) write it back into the seat-indexed rolls
       const seatRolls = rawRolls.map((r) =>
@@ -432,6 +436,7 @@ export function reducer(state: GameState, action: Action): GameState {
 
       // 6) resolve ties deterministically (reroll tied seats by salt)
       const resolved = filled.slice();
+      const tieBreaks: MatchMeta['tieBreaks'] = {};
       const nextValue = (id: PlayerId, iter: number) =>
         seededDie(`${rngSeed}-TB-${id}-${iter}`)();
 
@@ -449,7 +454,10 @@ export function reducer(state: GameState, action: Action): GameState {
           if (g.length > 1) {
             for (const idx of g) {
               const id = resolved[idx].id;
-              resolved[idx] = { id, value: nextValue(id, iter) };
+              const to = nextValue(id, iter);
+              const from = tieBreaks[id]?.from ?? resolved[idx].value;
+              tieBreaks[id] = { from, to };
+              resolved[idx] = { id, value: to };
             }
           }
         }
@@ -476,6 +484,7 @@ export function reducer(state: GameState, action: Action): GameState {
           rolls: resolved, // seat-indexed (id = original seat)
           order, // array of seat ids in Blue..Green order
           lastRoll, // for the result overlay
+          tieBreaks,
           rollPending: false,
           rollQueue: [],
           showedRollOnce: false,

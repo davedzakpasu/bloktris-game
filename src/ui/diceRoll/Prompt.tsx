@@ -1,14 +1,25 @@
-import React, { useRef, useState } from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
+import { hapticDie } from '../../haptics';
 import { usePalette } from '../theme';
 import { Chips } from './Chips';
 import { PartialSeat } from './DiceRollOverlay';
+import { FRAME_RATE, throwDie } from './dicePhysics';
 import { diceRollStyles } from './diceRollStyles';
-
-const MAX_SPIN_MS = 900;
+import { RollingDie } from './RollingDie';
 
 type PromptProps = {
+  /** Called once, when the die has come to rest. */
   onRoll?: () => void;
+  /** What the die will show (1–6). Read once, when the prompt mounts. */
+  rollValue?: number;
   partial: PartialSeat[];
   /** Who rolls now: "You", or "Player 2" etc. in hot-seat. */
   rollerLabel?: string;
@@ -16,47 +27,93 @@ type PromptProps = {
 
 export const Prompt: React.FC<PromptProps> = ({
   onRoll,
+  rollValue,
   partial,
-  rollerLabel,
+  rollerLabel = 'You',
 }) => {
   const pal = usePalette();
   const styles = diceRollStyles(pal);
 
-  const [spinning, setSpinning] = useState(false);
-  const spinAnim = useRef(new Animated.Value(0)).current;
+  const [value] = useState(
+    () => rollValue ?? 1 + Math.floor(Math.random() * 6),
+  );
+  // Worked out before the tap, so the waiting die is the throw's first frame.
+  const [roll] = useState(() => throwDie(value));
+  const [frame, setFrame] = useState(0);
+  const [phase, setPhase] = useState<'ready' | 'rolling' | 'landed'>('ready');
+  const playhead = useRef(new Animated.Value(0)).current;
+
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => {
+        reduceMotion.current = reduce;
+      })
+      .catch(() => {});
+  }, []);
+
+  // Every pose is redrawn from the simulation, so this one can't run on the
+  // native driver.
+  useEffect(() => {
+    let shown = 0;
+    const id = playhead.addListener(({ value: at }) => {
+      const next = Math.round(at);
+      if (next === shown) return;
+      if (roll.hits.some((h) => h > shown && h <= next)) hapticDie();
+      shown = next;
+      setFrame(next);
+    });
+    return () => {
+      playhead.removeListener(id);
+      playhead.stopAnimation();
+    };
+  }, [playhead, roll]);
 
   const startRoll = () => {
-    if (spinning) return;
-    setSpinning(true);
-
-    spinAnim.setValue(0);
-    Animated.timing(spinAnim, {
-      toValue: 1,
-      duration: MAX_SPIN_MS,
+    if (phase !== 'ready') return;
+    const last = roll.frames.length - 1;
+    const land = () => {
+      setFrame(last);
+      setPhase('landed');
+      onRoll?.();
+    };
+    if (reduceMotion.current) {
+      land();
+      return;
+    }
+    setPhase('rolling');
+    Animated.timing(playhead, {
+      toValue: last,
+      duration: (last / FRAME_RATE) * 1000,
       easing: Easing.linear,
-      useNativeDriver: true,
-    }).start(() => {
-      setSpinning(false);
-      if (onRoll) onRoll();
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished) land();
     });
   };
 
-  const spin = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
+  const isYou = rollerLabel === 'You';
+  const heading = {
+    ready: isYou
+      ? 'Tap to roll the die'
+      : `${rollerLabel}: tap to roll the die`,
+    rolling: 'Rolling…',
+    landed: `${rollerLabel} rolled a ${value}`,
+  }[phase];
 
   return (
     <View style={styles.centeredGap}>
-      <Text style={styles.boldText}>
-        {rollerLabel && rollerLabel !== 'You'
-          ? `${rollerLabel}: tap to roll the die`
-          : 'Tap to roll the die'}
+      <Text style={styles.heading} accessibilityLiveRegion="polite">
+        {heading}
       </Text>
-      <Pressable onPress={startRoll} style={[styles.button, styles.rollButton]}>
-        <Animated.View style={{ transform: [{ rotate: spin }] }}>
-          <Text style={styles.diceEmoji}>🎲</Text>
-        </Animated.View>
+      <Pressable
+        onPress={startRoll}
+        disabled={phase !== 'ready'}
+        accessibilityRole="button"
+        accessibilityLabel="Roll the die"
+        style={({ pressed }) => [styles.tray, pressed && styles.trayPressed]}
+      >
+        <RollingDie frame={roll.frames[frame]} />
       </Pressable>
       <Text style={styles.infoText}>
         Highest roll plays <Text style={styles.strongText}>Blue</Text> and goes

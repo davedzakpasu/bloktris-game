@@ -26,15 +26,28 @@ describe('Prompt', () => {
     expect(screen.getByText('Bot')).toBeOnTheScreen();
   });
 
-  it('calls onRoll once after the spin finishes, ignoring repeat taps', () => {
+  it('lands on the rolled value and calls onRoll once, ignoring repeat taps', () => {
     const onRoll = jest.fn();
-    render(<Prompt partial={[{ seat: 0, value: null }]} onRoll={onRoll} />);
+    render(
+      <Prompt
+        partial={[{ seat: 0, value: null }]}
+        onRoll={onRoll}
+        rollValue={5}
+      />,
+    );
 
-    const die = screen.getByText('🎲');
+    const die = screen.getByLabelText('Roll the die');
     fireEvent.press(die);
-    fireEvent.press(die); // ignored while spinning
+    fireEvent.press(die); // ignored while rolling
+    expect(screen.getByText('Rolling…')).toBeOnTheScreen();
     expect(onRoll).not.toHaveBeenCalled();
 
+    act(() => jest.runAllTimers());
+    expect(onRoll).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('You rolled a 5')).toBeOnTheScreen();
+
+    // Tapping the landed die doesn't roll again.
+    fireEvent.press(die);
     act(() => jest.runAllTimers());
     expect(onRoll).toHaveBeenCalledTimes(1);
   });
