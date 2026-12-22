@@ -362,6 +362,32 @@ function wordmarkOnly({ fill, outlined }) {
   );
 }
 
+/**
+ * Link-preview card (Open Graph, 1200 × 630): the stacked lockup, clear space
+ * included, centred on navy at the card's full height.
+ */
+function socialCard({ w = 1200, h = 630 } = {}) {
+  const lockup = stacked({
+    scheme: SCHEMES.dark,
+    text: COLORS.warmWhite,
+    outlined: true,
+  });
+  const [, lw, lh] = lockup
+    .match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
+    .map(Number);
+  const scale = h / lh;
+  const inner = lockup
+    .replace(/^<svg[^>]*>\n\s*<title>[^<]*<\/title>\n/, '')
+    .replace(/<\/svg>\n$/, '');
+  return svg(
+    w,
+    h,
+    bgRect(w, h, COLORS.navy) +
+      `  <g id="lockup" transform="translate(${f2((w - lw * scale) / 2)} 0) scale(${f2(scale * 10000) / 10000})">\n${inner}  </g>`,
+    'BLOKTRIS',
+  );
+}
+
 /** Square canvas with the emblem optically centred at `fill` of the side. */
 function square({ size = 1024, fill, bg, scheme }) {
   const scale = (size * fill) / Math.max(EMBLEM_W, EMBLEM_H);
@@ -463,6 +489,7 @@ const files = {
     'BLOKTRIS background',
   ),
   'svg/android-monochrome.svg': square({ fill: 0.42, scheme: SCHEMES.white }),
+  'svg/bloktris-social-card.svg': socialCard(),
   // Editable sources: live text (needs Montserrat ExtraBold installed).
   'svg/source/bloktris-stacked-dark-live-text.svg': stacked({
     scheme: SCHEMES.dark,
@@ -734,6 +761,9 @@ if (process.argv.includes('--png')) {
   png('svg/android-adaptive-foreground.svg', 'png/app/adaptive-logo.png', 1024);
   png('svg/android-monochrome.svg', 'png/app/adaptive-monochrome.png', 1024);
   png('svg/bloktris-icon.svg', 'png/app/favicon.png', 48);
+  // Web page extras (public/): link-preview card and iOS home-screen icon.
+  png('svg/bloktris-social-card.svg', 'png/app/og-image.png', 1200, 630);
+  png('svg/bloktris-icon.svg', 'png/app/apple-touch-icon.png', 180);
   png('svg/bloktris-emblem-dark.svg', 'png/app/splash.png', 1024);
   // Home-screen lockup (src/ui/AppLogo.tsx): stacked, transparent, for the dark app.
   png(

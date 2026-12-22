@@ -17,7 +17,11 @@
       },
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "package": "com.daved7.bloktris"
     },
@@ -30,7 +34,9 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
         }
       ],
       "expo-font",
@@ -46,6 +52,11 @@
         }
       ]
     ],
-    "backgroundColor": "#0E0F14"
+    "backgroundColor": "#0E0F14",
+    "extra": {
+      "eas": {
+        "projectId": "a0f0a383-0ddc-452c-b08d-cca95d9ea855"
+      }
+    }
   }
 }

@@ -90,10 +90,11 @@ this folder by the script and stay local: they are git-ignored, so rebuild them 
 | `svg/android-adaptive-foreground.svg` | Android adaptive icon foreground (emblem inside the 66/108 safe circle) |
 | `svg/android-adaptive-background.svg` | Android adaptive icon background (navy) |
 | `svg/android-monochrome.svg` | Android 13+ themed icon layer |
+| `svg/bloktris-social-card.svg` | Link-preview card (1200 × 630): the stacked lockup on navy |
 | `svg/source/*-live-text.svg` | Editable sources with live text |
 | `png/bloktris-icon-{1024…16}.png` (local) | Icon master and size checks (sRGB, no alpha) |
 | `png/*.png` (local) | PNG copies of the lockups, emblems and wordmarks |
-| `png/app/` (local) | Ready-to-use app assets with the names `assets/` uses: `logo.png`, `adaptive-logo.png`, `adaptive-monochrome.png`, `favicon.png`, `splash.png` |
+| `png/app/` (local) | Ready-to-use app assets with the names `assets/` uses: `logo.png`, `adaptive-logo.png`, `adaptive-monochrome.png`, `favicon.png`, `splash.png`, plus `og-image.png` and `apple-touch-icon.png` for `public/` |
 
 ## In the app
 
@@ -105,5 +106,9 @@ this folder by the script and stay local: they are git-ignored, so rebuild them 
 - `favicon.png` is the web favicon. `expo export` adds it; the dev server doesn't show it.
 - `splash.png` is the emblem on the `#0E0F14` splash background.
 - `logo-stacked.png` is the home-screen lockup (`src/ui/AppLogo.tsx`).
+
+`og-image.png` (the link preview in chat apps) and `apple-touch-icon.png` (180 px,
+the icon iOS uses for "Add to Home Screen") go to `public/` instead, next to the web
+page template.
 
 After changing the script, rebuild with `--png` and copy the files again.
