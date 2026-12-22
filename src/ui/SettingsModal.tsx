@@ -73,7 +73,7 @@ export const SettingsModal: React.FC<{
             style={[
               hudStyles.button,
               styles.close,
-              { backgroundColor: pal.accent },
+              { backgroundColor: pal.accentFill },
             ]}
           >
             <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>

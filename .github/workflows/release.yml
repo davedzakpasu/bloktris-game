@@ -1,10 +1,18 @@
 name: Release builds
 
-# Tag a version (`v1.2.0`) to attach its web build to the GitHub release of the
-# same name; the release is created if it doesn't exist yet.
+# Attaches a version's web build to the GitHub release of the same name
+# (`v1.2.0`); the tag and the release are created if they don't exist yet.
+# CI runs it when a merge to master brings a new version; pushing the tag by
+# hand works too.
 on:
   push:
     tags: ['v*']
+  workflow_call:
+    inputs:
+      tag:
+        description: The version to release, e.g. v1.2.0
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -14,6 +22,8 @@ jobs:
     name: Web bundle
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,8 +36,8 @@ jobs:
         run: |
           for file in package.json app.json; do
             version=$(jq -r '.expo.version // .version' "$file")
-            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-              echo "::error file=$file::version is $version, but the tag is $GITHUB_REF_NAME"
+            if [ "v$version" != "$TAG" ]; then
+              echo "::error file=$file::version is $version, but the tag is $TAG"
               exit 1
             fi
           done
@@ -38,12 +48,12 @@ jobs:
         run: npm run build:web
 
       - name: Zip it
-        run: cd dist && zip -qr "../bloktris-web-$GITHUB_REF_NAME.zip" .
+        run: cd dist && zip -qr "../bloktris-web-$TAG.zip" .
 
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
-          gh release upload "$GITHUB_REF_NAME" "bloktris-web-$GITHUB_REF_NAME.zip" --clobber
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes
+          gh release upload "$TAG" "bloktris-web-$TAG.zip" --clobber

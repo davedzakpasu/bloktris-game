@@ -14,7 +14,7 @@ your own at a corner, never along an edge, so each move opens new lanes for
 you and closes them for everyone else. Play against three bots, or pass the
 device around for a four-player hot-seat game.
 
-![A match in progress on desktop: the held L-piece hovers over the board with its preview, legal spots are ringed](docs/screenshots/desktop-match.png)
+![A match in progress on desktop: the held piece hovers over the board with its preview, legal spots are ringed](docs/screenshots/desktop-match.png)
 
 - 🎲 **Dice roll for turn order**: tap to throw a die that tumbles and bounces
   like a real one; the highest roll plays blue and goes first.
@@ -74,8 +74,8 @@ match, and **Back to menu** during the dice roll keeps the old one.
 **Settings**, on the home menu and in the top bar, turns sound and (on phones)
 vibration on or off.
 
-The version is shown in the top bar and at the foot of the home menu, where it
-opens **About** (what's new, send feedback).
+The version is shown in the top bar and in **About** (what's new, send feedback),
+which opens from the foot of the home menu.
 
 ## Getting started
 
@@ -169,9 +169,12 @@ npm run format           # Prettier
 
 ### Releases
 
-Bump `version` in `app.json` and `package.json` together, merge, then push a
-matching tag (`v1.2.0`). [`release.yml`](.github/workflows/release.yml) builds
-the web bundle and attaches it to that tag's GitHub release.
+Set the new version in `app.json` and `package.json` (run `npm install` to
+update `package-lock.json`). When that reaches `master` and the website is
+deployed, CI sees that the version has no tag yet and runs
+[`release.yml`](.github/workflows/release.yml), which creates the tag
+(`v1.2.0`) and its GitHub release with the web bundle attached. Merges that
+keep the version don't release anything.
 
 Keep Expo packages on the versions matched to the SDK:
 `npx expo install --check` (and `--fix`). See [CLAUDE.md](CLAUDE.md) for the
@@ -202,11 +205,11 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── Board.tsx         # Board, ghost preview, legal-spot hints
 │       ├── PiecePalette.tsx  # Piece picker
 │       ├── HelpModal.tsx     # "How to play"
-│       ├── home/             # Home screen and its board backdrop
+│       ├── home/             # Home screen and its 3D board
 │       ├── diceRoll/         # Turn-order dice overlay
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts
-├── tests/                    # Component tests (HUD, dice prompt, save/resume, About, settings)
+├── tests/                    # Component tests (HUD, dice prompt, save/resume, home menu, About, settings)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images
 ```

@@ -63,7 +63,7 @@ export const Result: React.FC<ResultProps> = ({ rolls, onDone }) => {
       <Pressable
         onPress={onDone}
         accessibilityRole="button"
-        style={[styles.doneButton, { backgroundColor: pal.accent }]}
+        style={[styles.doneButton, { backgroundColor: pal.accentFill }]}
       >
         <Text style={styles.doneButtonText}>Start game</Text>
       </Pressable>

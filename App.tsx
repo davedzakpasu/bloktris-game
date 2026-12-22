@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
 import { isResumable } from './src/state/reducer';
@@ -17,6 +17,9 @@ const Home: React.FC = () => {
   const { state, dispatch } = useGame();
   const [screen, setScreen] = useState<'home' | 'game'>('home');
 
+  // Coming back from a match, the camera swings back from the board.
+  const played = useRef(false);
+
   useEffect(() => {
     void loadSettings();
     initSfx();
@@ -30,6 +33,8 @@ const Home: React.FC = () => {
       <HomeScreen
         canResume={isResumable(state)}
         resumeSummary={matchSummary(state)}
+        match={state.history}
+        returning={played.current}
         onResume={() => setScreen('game')} // no START: keeps the loaded match
         onNewGame={(humans) => {
           dispatch({ type: 'START', humans });
@@ -41,11 +46,35 @@ const Home: React.FC = () => {
 
   // Game
   return (
-    <ScrollView contentContainerStyle={styles.fullGrow}>
-      <View style={[styles.gameContainer, { backgroundColor: pal.boardBg }]}>
-        <HUD onExitHome={() => setScreen('home')} />
-      </View>
-    </ScrollView>
+    <FadeIn>
+      <ScrollView contentContainerStyle={styles.fullGrow}>
+        <View style={[styles.gameContainer, { backgroundColor: pal.boardBg }]}>
+          <HUD
+            onExitHome={() => {
+              played.current = true;
+              setScreen('home');
+            }}
+          />
+        </View>
+      </ScrollView>
+    </FadeIn>
+  );
+};
+
+/** Eases the match in where the home screen's camera left off. */
+const FadeIn: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: 260,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [opacity]);
+  return (
+    <Animated.View style={[styles.fullFlex, { opacity }]}>
+      {children}
+    </Animated.View>
   );
 };
 

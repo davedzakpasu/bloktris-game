@@ -80,3 +80,36 @@ jobs:
 
       - name: Deploy to production
         run: npx --yes eas-cli deploy --prod --non-interactive
+
+  # Once the site is live, a version without a tag yet becomes a release.
+  new-version:
+    name: Look for a new version
+    needs: deploy-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: |
+          tag="v$(jq -r .expo.version app.json)"
+          found=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [ -n "$found" ]; then
+            echo "$tag is already released"
+          else
+            echo "$tag is new"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Called directly: a tag pushed by a workflow doesn't start another one.
+  release:
+    name: Release
+    needs: new-version
+    if: needs.new-version.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.new-version.outputs.tag }}

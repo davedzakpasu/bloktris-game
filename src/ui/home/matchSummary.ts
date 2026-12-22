@@ -1,13 +1,16 @@
 import type { GameState } from '../../types';
 import { colorName } from '../colors';
 
-/** One line on the match Resume would open: who is playing, whose turn. */
+/** One line on the match Resume would open: whose turn, how far along. */
 export function matchSummary({ players, current }: GameState): string {
   const cur = players[current];
   if (!cur) return '';
   const color = colorName(cur.color);
-  const bots = players.filter((p) => p.isBot).length;
-  if (bots === 0) return `${players.length} players · ${color}’s turn`;
-  const turn = cur.isBot ? `${color}’s turn (bot)` : `Your turn (${color})`;
-  return `Vs ${bots} bots · ${turn}`;
+  const human = players.filter((p) => !p.isBot);
+  if (human.length > 1) return `${players.length} players, ${color}’s turn`;
+  const left = human[0]?.remaining.length ?? 0;
+  const pieces = `${left} ${left === 1 ? 'piece' : 'pieces'} left`;
+  return cur.isBot
+    ? `${color}’s turn, you have ${pieces}`
+    : `Your turn (${color}), ${pieces}`;
 }

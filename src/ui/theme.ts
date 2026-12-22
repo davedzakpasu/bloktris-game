@@ -13,15 +13,27 @@ const DARK = {
   ghostOk: '#3ddc91',
   ghostBad: '#f05a69',
   accent: '#7b5cff',
+  // Behind white text: `accent` itself is just short of AA contrast there.
+  accentFill: '#6a4af0',
+  accentFillSide: '#3f2a9c', // the edge of a thick violet button
+  accentFillLit: '#a08bff',
   card: '#1d2030',
   btnBg: '#21273a',
   btnText: '#fff',
   btnDisabled: '#2b2f3a',
   btnHover: '#2d2f42',
-  btnBorder: '#3b4358', // secondary buttons on the home panel
+  btnBorder: '#3b4358',
+  tile: '#2b3350', // thick secondary buttons on the home screen
+  tileSide: '#171c2e',
+  tileLit: '#46507a',
   accentText: '#b9a4ff',
   felt: '#3a4265', // dice tray: lit middle and shaded rim
   feltEdge: '#1b2032',
+  tableLit: '#2d3452', // the home screen's table, under the light
+  boardRim: '#2a2f3f', // the home screen's board, seen from an angle
+  boardLine: '#10121a',
+  boardCell: '#1b1e2b',
+  quiet: '#b9bfd0', // small links on the table
   player: [
     { fill: '#3b82f6' },
     { fill: '#f59e0b' },

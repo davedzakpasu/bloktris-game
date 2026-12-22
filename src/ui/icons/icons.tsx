@@ -106,6 +106,65 @@ export const SettingsIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
+export const PlayIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M8 5.5v13L18.5 12z"
+      fill={color}
+      stroke={color}
+      strokeWidth={2}
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const PauseIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M8 6v12M16 6v12"
+      stroke={color}
+      strokeWidth={3}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const BotIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* head, antenna and ears, then the eyes */}
+    <Rect
+      x={5}
+      y={8}
+      width={14}
+      height={11}
+      rx={3}
+      stroke={color}
+      strokeWidth={2}
+    />
+    <Path
+      d="M12 8V4.5M2 12.5v2.5M22 12.5v2.5"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+    <Path
+      d="M9.5 13v1M14.5 13v1"
+      stroke={color}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
 export const InfoIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',

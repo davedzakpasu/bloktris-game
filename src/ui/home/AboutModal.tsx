@@ -64,7 +64,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({
             style={[
               hudStyles.button,
               styles.close,
-              { backgroundColor: pal.accent },
+              { backgroundColor: pal.accentFill },
             ]}
           >
             <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
