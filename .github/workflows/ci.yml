@@ -6,10 +6,11 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# A newer push to the same PR or branch cancels the run still going.
+# A newer push to the same PR cancels the run still going. On master, runs
+# queue instead, so a merge never stops the previous one's deploy halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -40,3 +41,42 @@ jobs:
 
       - name: Test
         run: npx jest --ci
+
+  # Publishes the web build to EAS Hosting (https://bloktris.expo.app) after
+  # the checks pass on master: on every merge, or by running the workflow by
+  # hand. Needs the EXPO_TOKEN repository secret (an Expo access token).
+  deploy-web:
+    name: Deploy web to EAS Hosting
+    needs: check
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://bloktris.expo.app
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check the Expo token is set
+        if: env.EXPO_TOKEN == ''
+        run: |
+          echo "::error::Add an Expo access token as the EXPO_TOKEN repository secret (Settings > Secrets and variables > Actions)."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Export the web build
+        run: npx expo export -p web
+
+      - name: Deploy to production
+        run: npx --yes eas-cli deploy --prod --non-interactive
