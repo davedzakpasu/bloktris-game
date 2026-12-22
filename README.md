@@ -169,9 +169,12 @@ npm run format           # Prettier
 
 ### Releases
 
-Bump `version` in `app.json` and `package.json` together, merge, then push a
-matching tag (`v1.2.0`). [`release.yml`](.github/workflows/release.yml) builds
-the web bundle and attaches it to that tag's GitHub release.
+Set the new version in `app.json` and `package.json` (run `npm install` to
+update `package-lock.json`). When that reaches `master` and the website is
+deployed, CI sees that the version has no tag yet and runs
+[`release.yml`](.github/workflows/release.yml), which creates the tag
+(`v1.2.0`) and its GitHub release with the web bundle attached. Merges that
+keep the version don't release anything.
 
 Keep Expo packages on the versions matched to the SDK:
 `npx expo install --check` (and `--fix`). See [CLAUDE.md](CLAUDE.md) for the
