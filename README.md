@@ -66,8 +66,13 @@ diagrams; it opens by itself on your first game.
 
 Rings on the board mark the spots where a piece can go on your turn.
 
-A match in progress is saved on the device automatically; **Resume match**
-on the home screen picks it up again.
+A match is saved on the device automatically once the dice roll is done. The
+house button in the top bar goes back to the home screen, where **Resume
+match** picks it up again. Starting a new game asks before replacing a saved
+match, and **Back to menu** during the dice roll keeps the old one.
+
+The version is shown in the top bar and at the foot of the home menu, where it
+opens **About** (what's new, send feedback).
 
 ## Getting started
 
@@ -185,6 +190,7 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── bots.ts               # Bot move search and scoring heuristics
 │   ├── GameProvider.tsx      # useReducer store, auto-save and load
 │   ├── state/                # Reducer (all actions) and scoring helpers
+│   ├── appInfo.ts            # Version (from app.json), feedback and release links
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
 │   ├── sfx.ts, haptics.ts    # Sound (expo-audio) and vibration (expo-haptics)
 │   └── ui/
@@ -196,7 +202,7 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── diceRoll/         # Turn-order dice overlay
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts
-├── tests/                    # Component tests (HUD, dice prompt, save/resume)
+├── tests/                    # Component tests (HUD, dice prompt, save/resume, About)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images
 ```
