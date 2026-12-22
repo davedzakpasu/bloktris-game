@@ -15,12 +15,14 @@ import { FRAME_RATE, throwDie } from './dicePhysics';
 import { diceRollStyles } from './diceRollStyles';
 import { RollingDie } from './RollingDie';
 
-type PromptProps = {
+export type PromptProps = {
   /** Called once, when the die has come to rest. */
   onRoll?: () => void;
   /** What the die will show (1–6). Read once, when the prompt mounts. */
   rollValue?: number;
   partial: PartialSeat[];
+  /** Set when the roller tied: on what, and with whom ("a bot", "Player 3"). */
+  tie?: { value: number; withWhom: string };
   /** Who rolls now: "You", or "Player 2" etc. in hot-seat. */
   rollerLabel?: string;
 };
@@ -29,6 +31,7 @@ export const Prompt: React.FC<PromptProps> = ({
   onRoll,
   rollValue,
   partial,
+  tie,
   rollerLabel = 'You',
 }) => {
   const pal = usePalette();
@@ -94,9 +97,11 @@ export const Prompt: React.FC<PromptProps> = ({
 
   const isYou = rollerLabel === 'You';
   const heading = {
-    ready: isYou
-      ? 'Tap to roll the die'
-      : `${rollerLabel}: tap to roll the die`,
+    ready: tie
+      ? `${rollerLabel} tied! Tap to roll again`
+      : isYou
+        ? 'Tap to roll the die'
+        : `${rollerLabel}: tap to roll the die`,
     rolling: 'Rolling…',
     landed: `${rollerLabel} rolled a ${value}`,
   }[phase];
@@ -116,8 +121,14 @@ export const Prompt: React.FC<PromptProps> = ({
         <RollingDie frame={roll.frames[frame]} />
       </Pressable>
       <Text style={styles.infoText}>
-        Highest roll plays <Text style={styles.strongText}>Blue</Text> and goes
-        first, then Yellow, Red and Green.
+        {tie ? (
+          `Tied on ${tie.value} with ${tie.withWhom}. Whoever rolls higher goes ahead.`
+        ) : (
+          <>
+            Highest roll plays <Text style={styles.strongText}>Blue</Text> and
+            goes first, then Yellow, Red and Green.
+          </>
+        )}
       </Text>
 
       {/* Progress chips */}

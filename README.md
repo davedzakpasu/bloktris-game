@@ -43,7 +43,7 @@ On a phone the palette becomes a tray under the board:
 | Rule             | What it means                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | **Pieces**       | Everyone has the same 21 pieces, 1 to 5 squares each.                                                                    |
-| **Turn order**   | A dice roll decides it: highest plays blue and goes first, then yellow, red and green. Ties roll again.                  |
+| **Turn order**   | A dice roll decides it: highest plays blue and goes first, then yellow, red and green. Tied players roll again.          |
 | **First move**   | Your first piece must cover your corner of the board.                                                                    |
 | **Corners only** | Every later piece must touch one of yours **corner to corner**, never along an edge.                                     |
 | **Others**       | Other colours may touch yours anywhere.                                                                                  |

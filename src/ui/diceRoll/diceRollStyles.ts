@@ -52,6 +52,7 @@ export const diceRollStyles = (pal: Palette) =>
       justifyContent: 'center',
       marginTop: 2,
     },
+    chipTied: { borderColor: pal.accentText },
     colorText: {
       fontWeight: '900',
     },
@@ -106,7 +107,7 @@ export const diceRollStyles = (pal: Palette) =>
     },
     row: {
       flexDirection: 'row',
-      gap: 14,
+      gap: 12,
       justifyContent: 'center',
     },
     smallText: {

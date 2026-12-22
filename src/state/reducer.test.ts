@@ -8,7 +8,7 @@ import {
   scoreBreakdown,
   scoreForRemaining,
 } from './helpers';
-import { humanRollValue, initial, isResumable, reducer } from './reducer';
+import { initial, isResumable, reducer } from './reducer';
 
 /** 4 hot-seat players; seat 0 holds `p0`, the rest hold `others`. */
 function stateWith(
@@ -122,44 +122,31 @@ describe('1 player vs bots dice flow', () => {
   const start = () =>
     reducer(initial, { type: 'START', humans: 1, seed: 'fixed-seed' });
 
+  /** Rolls, and again after every tie, until the order is settled. */
+  const settled = () => {
+    let s = start();
+    while (s.meta?.rollPending) s = reducer(s, { type: 'HUMAN_ROLL' });
+    return s;
+  };
+
   it('queues only the human seat to roll', () => {
     const s = start();
     expect(s.meta?.rollPending).toBe(true);
     expect(s.meta?.rollQueue).toEqual([0]);
   });
 
-  it('resolves every roll (bots included) after the human rolls', () => {
-    const s = reducer(start(), { type: 'HUMAN_ROLL' });
+  it('resolves every roll (bots included) once the human has rolled', () => {
+    const s = settled();
     expect(s.meta?.rollPending).toBe(false);
     expect(s.meta?.showedRollOnce).toBe(false);
     expect(s.meta?.lastRoll).toHaveLength(4);
     expect([...(s.meta?.order ?? [])].sort()).toEqual([0, 1, 2, 3]);
     // Rolls are deterministic for a given seed.
-    expect(reducer(start(), { type: 'HUMAN_ROLL' }).meta?.order).toEqual(
-      s.meta?.order,
-    );
-  });
-
-  it('records who tied, and their first roll', () => {
-    let ties = 0;
-    for (let i = 0; i < 40; i++) {
-      const s0 = reducer(initial, { type: 'START', humans: 1, seed: `t${i}` });
-      const first = humanRollValue(`t${i}`, 0);
-      const { rolls, tieBreaks = {} } = reducer(s0, {
-        type: 'HUMAN_ROLL',
-      }).meta!;
-      const final = rolls!.find((r) => r.id === 0)!.value;
-      // The die on screen shows `first`; the results may only differ by a tie.
-      if (tieBreaks[0]) {
-        ties++;
-        expect(tieBreaks[0]).toEqual({ from: first, to: final });
-      } else expect(final).toBe(first);
-    }
-    expect(ties).toBeGreaterThan(0);
+    expect(settled().meta?.order).toEqual(s.meta?.order);
   });
 
   it('re-seats players in roll order once results are acknowledged', () => {
-    const rolled = reducer(start(), { type: 'HUMAN_ROLL' });
+    const rolled = settled();
     const order = rolled.meta!.order!;
     const s = reducer(rolled, { type: 'MARK_ROLL_SHOWN' });
 
@@ -274,7 +261,7 @@ describe('HUD shapes pass the orientation guard', () => {
 /** START a hot-seat match, roll everyone, re-seat, and play Blue's first move. */
 function midGame(): GameState {
   let s = reducer(initial, { type: 'START', humans: 4, seed: 'save-seed' });
-  for (let i = 0; i < 4; i++) s = reducer(s, { type: 'HUMAN_ROLL' });
+  while (s.meta?.rollPending) s = reducer(s, { type: 'HUMAN_ROLL' });
   s = reducer(s, { type: 'MARK_ROLL_SHOWN' });
   return reducer(s, {
     type: 'PLACE',

@@ -1,50 +1,35 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Modal, View } from 'react-native';
 import { usePalette } from '../theme';
-import { Prompt } from './Prompt';
+import { Prompt, type PromptProps } from './Prompt';
 import { Result } from './Result';
 import { diceRollStyles } from './diceRollStyles';
 
-/** One colour's roll; `who` names the player who got it ("You", "P2"…). */
+/** One colour's result; `who` names the player who got it ("You", "P2"…). */
 export type RollRow = {
   color: string;
-  value: number;
+  /** Their first roll, then one per tie. */
+  rolls: number[];
   who?: string;
-  /** Their first roll, when a tie made them roll again. */
-  tiedOn?: number;
 };
-export type Mode = 'prompt' | 'result';
 export type PartialSeat = {
   seat: number;
   /** Chip label, e.g. "You", "Bot" or "P2"; defaults to P<seat>. */
   label?: string;
-  value: number | null;
+  /** Rolls to show so far: the first, then one per tie. */
+  rolls: number[];
+  /** Outlined: this player is in the tie being settled. */
+  tied?: boolean;
 };
 
-export type DiceRollOverlayProps =
+export type DiceRollOverlayProps = { visible: boolean } & (
   | ({
-      visible: boolean;
-    } & {
       mode: 'prompt';
-      rollerLabel?: string;
-      onRoll?: () => void;
-      /** What the roller's die will land on. */
-      rollValue?: number;
-      revealedValue?: number | null;
-      lockRollButton?: boolean;
-      partial: PartialSeat[];
-      rollerKey?: number | string;
-      autoPlay?: boolean;
-      onAutoDone?: () => void;
-      visible: boolean;
-    })
-  | ({
-      visible: boolean;
-    } & {
-      mode: 'result';
-      rolls: RollRow[];
-      onDone?: () => void;
-    });
+      /** Changes with every roll, to bring in a new die (the dialog stays). */
+      rollKey: string;
+    } & PromptProps)
+  | { mode: 'result'; rolls: RollRow[]; onDone?: () => void }
+);
 
 export const DiceRollOverlay: React.FC<DiceRollOverlayProps> = (props) => {
   const pal = usePalette();
@@ -81,7 +66,7 @@ export const DiceRollOverlay: React.FC<DiceRollOverlayProps> = (props) => {
           ]}
         >
           {props.mode === 'prompt' ? (
-            <Prompt {...props} />
+            <Prompt key={props.rollKey} {...props} />
           ) : (
             <Result rolls={props.rolls} onDone={props.onDone} />
           )}

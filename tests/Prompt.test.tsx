@@ -7,7 +7,7 @@ describe('Prompt', () => {
   afterEach(() => jest.useRealTimers());
 
   it('renders the roll instruction', () => {
-    render(<Prompt partial={[{ seat: 0, value: null }]} />);
+    render(<Prompt partial={[{ seat: 0, rolls: [] }]} />);
     expect(screen.getByText('Tap to roll the die')).toBeOnTheScreen();
   });
 
@@ -16,8 +16,8 @@ describe('Prompt', () => {
       <Prompt
         rollerLabel="Player 2"
         partial={[
-          { seat: 1, label: 'You', value: 4 },
-          { seat: 2, label: 'Bot', value: null },
+          { seat: 1, label: 'You', rolls: [4] },
+          { seat: 2, label: 'Bot', rolls: [] },
         ]}
       />,
     );
@@ -30,7 +30,7 @@ describe('Prompt', () => {
     const onRoll = jest.fn();
     render(
       <Prompt
-        partial={[{ seat: 0, value: null }]}
+        partial={[{ seat: 0, rolls: [] }]}
         onRoll={onRoll}
         rollValue={5}
       />,
@@ -50,5 +50,20 @@ describe('Prompt', () => {
     fireEvent.press(die);
     act(() => jest.runAllTimers());
     expect(onRoll).toHaveBeenCalledTimes(1);
+  });
+
+  it('says who you tied with and asks for another roll', () => {
+    render(
+      <Prompt
+        partial={[
+          { seat: 1, label: 'You', rolls: [5], tied: true },
+          { seat: 2, label: 'Bot', rolls: [5, 3] },
+        ]}
+        tie={{ value: 5, withWhom: 'a bot' }}
+      />,
+    );
+    expect(screen.getByText('You tied! Tap to roll again')).toBeOnTheScreen();
+    expect(screen.getByText(/^Tied on 5 with a bot\./)).toBeOnTheScreen();
+    expect(screen.getByText('5 › 3')).toBeOnTheScreen();
   });
 });
