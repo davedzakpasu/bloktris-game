@@ -90,12 +90,17 @@ same Wi-Fi.
 ### Publishing the web build (EAS Hosting)
 
 The web build is a static site (`npx expo export -p web` writes it to
-`dist/`), hosted for free on [EAS Hosting](https://docs.expo.dev/eas/hosting/introduction/).
+`dist/`), hosted for free on [EAS Hosting](https://docs.expo.dev/eas/hosting/introduction/)
+at <https://bloktris.expo.app>.
 
-One-time setup: create a free account at [expo.dev](https://expo.dev), then
-sign in with `npx eas-cli login`. The first deploy asks to create the EAS
-project (it adds `extra.eas.projectId` and `owner` to `app.json`: commit that)
-and to pick the site's name, which gives a URL like `https://<name>.expo.app`.
+**Automatic:** every merge into `master` publishes it. CI's `deploy-web` job
+runs once the checks pass; running the CI workflow by hand on `master`
+(Actions → CI → Run workflow) redeploys. It signs in with an Expo access
+token: create one on expo.dev (Account settings → Access tokens) and add it to
+the GitHub repository as the `EXPO_TOKEN` secret (Settings → Secrets and
+variables → Actions).
+
+**By hand:** sign in once with `npx eas-cli login`, then:
 
 ```powershell
 npm run deploy:web   # export dist/ and publish it to the production URL
