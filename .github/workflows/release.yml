@@ -1,0 +1,49 @@
+name: Release builds
+
+# Tag a version (`v1.2.0`) to attach its web build to the GitHub release of the
+# same name; the release is created if it doesn't exist yet.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  web:
+    name: Web bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tag matches the app's version
+        run: |
+          for file in package.json app.json; do
+            version=$(jq -r '.expo.version // .version' "$file")
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error file=$file::version is $version, but the tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
+      - run: npm ci
+
+      - name: Export the web build
+        run: npm run build:web
+
+      - name: Zip it
+        run: cd dist && zip -qr "../bloktris-web-$GITHUB_REF_NAME.zip" .
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "bloktris-web-$GITHUB_REF_NAME.zip" --clobber
