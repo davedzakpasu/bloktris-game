@@ -87,7 +87,7 @@ export const GameOverModal: React.FC<{
                         ? HUD_COLORS.winnerBg
                         : HUD_COLORS.transparent,
                       borderColor: isWinner
-                        ? pal.accent
+                        ? pal.accentFill
                         : HUD_COLORS.transparent,
                     },
                   ]}
@@ -120,8 +120,9 @@ export const GameOverModal: React.FC<{
           </View>
           <View style={hudStyles.row}>
             <Pressable
+              accessibilityRole="button"
               onPress={onPlayAgain}
-              style={[hudStyles.button, { backgroundColor: pal.accent }]}
+              style={[hudStyles.button, { backgroundColor: pal.accentFill }]}
             >
               <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
                 Play again
@@ -129,6 +130,7 @@ export const GameOverModal: React.FC<{
             </Pressable>
             {onMainMenu && (
               <Pressable
+                accessibilityRole="button"
                 onPress={onMainMenu}
                 style={[
                   hudStyles.button,

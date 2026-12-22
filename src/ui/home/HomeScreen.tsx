@@ -1,140 +1,289 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   LayoutChangeEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
-import { APP_VERSION } from '../../appInfo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '../../helpers/useReducedMotion';
+import type { PlacedPiece } from '../../types';
 import { AppLogo } from '../AppLogo';
-import { FONTS } from '../fonts';
+import { HelpModal } from '../HelpModal';
 import { ConfirmModal } from '../hud/ConfirmModal';
+import { markHelpSeen } from '../hud/useFirstRunHelp';
+import { BotIcon, PauseIcon, PlayIcon } from '../icons/icons';
 import { LinkButton } from '../LinkButton';
 import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
 import { AboutModal } from './AboutModal';
-import { HomeBoard } from './HomeBoard';
+import { LOGO_INTRO_MS, LogoIntro } from './LogoIntro';
+import { MenuTile } from './MenuTile';
+import { PlayersIcon } from './PlayersIcon';
+import { Tagline } from './Tagline';
+import { BoardScene, CAMERA_MS } from './scene/BoardScene';
+import { besideMenu, betweenMenu } from './scene/camera';
 
 type Props = {
   /** Show Resume for a started, unfinished match. */
   canResume: boolean;
-  /** What Resume would open, e.g. "Vs 3 bots · Your turn (Blue)". */
+  /** What Resume would open, e.g. "Your turn (Blue), 14 pieces left". */
   resumeSummary?: string;
+  /** The pieces of the match Resume would open, for the board. */
+  match?: PlacedPiece[];
+  /** Back from a match: the camera swings back from over the board. */
+  returning?: boolean;
   onResume: () => void;
   /** Start a new match with this many human players. */
   onNewGame: (humans: 1 | 4) => void;
 };
 
-type Size = { width: number; height: number };
+type Box = { y: number; width: number; height: number };
 
-/** Reports a view's size, but only when it changes. */
-const useSize = () => {
-  const [size, setSize] = useState<Size | null>(null);
+/** Reports a view's place and size, but only when they change. */
+const useBox = () => {
+  const [box, setBox] = useState<Box | null>(null);
   const onLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    setSize((old) =>
-      old && old.width === width && old.height === height
+    const { y, width, height } = e.nativeEvent.layout;
+    setBox((old) =>
+      old && old.y === y && old.width === width && old.height === height
         ? old
-        : { width, height },
+        : { y, width, height },
     );
   };
-  return [size, onLayout] as const;
+  return [box, onLayout] as const;
 };
 
+const NO_PIECES: PlacedPiece[] = [];
+/** The menu is gone well before the camera arrives. */
+const MENU_OUT_MS = 420;
+
+// The logo comes together once per launch, not on every visit.
+let introPlayed = false;
+
 /**
- * The home screen: a board filling the window, the four colours' openings in
- * their corners, and the menu on a panel in the open middle of the board.
- * Short windows get a denser menu; if it still doesn't fit, it scrolls.
+ * The home screen: the board on its table with the menu beside it (wide
+ * windows) or above and below it (phones). The board shows the match Resume
+ * would open, or plays one by itself. Starting a match slides the menu away
+ * while the camera moves over the board.
  */
 export const HomeScreen: React.FC<Props> = ({
   canResume,
   resumeSummary,
+  match,
+  returning = false,
   onResume,
   onNewGame,
 }) => {
   const pal = usePalette();
-  const [size, onLayout] = useSize();
-  const [menu, onMenuLayout] = useSize();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const [area, onLayout] = useBox();
+  const [gap, onGapLayout] = useBox();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
   // The new game waiting for a yes, as it would replace the saved match.
   const [askNew, setAskNew] = useState<1 | 4 | null>(null);
+
+  const [intro] = useState(() => !introPlayed);
+  useEffect(() => {
+    introPlayed = true;
+  }, []);
+
+  // Leaving: the menu slides out and the camera moves, then the match opens.
+  const [leaving, setLeaving] = useState<'clear' | 'dive' | null>(null);
+  const out = useRef(new Animated.Value(0)).current;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const leave = (how: 'clear' | 'dive', open: () => void) => {
+    if (leaving) return;
+    if (reduceMotion) {
+      open();
+      return;
+    }
+    setLeaving(how);
+    Animated.timing(out, {
+      toValue: 1,
+      duration: MENU_OUT_MS,
+      delay: 90, // the tile is seen going down first
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+    timer.current = setTimeout(open, CAMERA_MS);
+  };
+  const start = (humans: 1 | 4) => leave('clear', () => onNewGame(humans));
   const newGame = (humans: 1 | 4) =>
-    canResume ? setAskNew(humans) : onNewGame(humans);
-  const short = !!size && size.height < 560;
-  const compact = !!size && Math.min(size.width, size.height) < 500;
-  const logoSize = short ? 88 : compact ? 128 : 152;
+    canResume ? setAskNew(humans) : start(humans);
+
+  const width = area?.width ?? 0;
+  const height = area?.height ?? 0;
+  const wide = width >= 900 || (width >= 600 && width > height);
+  const short = !!area && height < (wide ? 560 : 640);
+  const tiny = wide && height < 420;
+  const logoSize = wide ? (tiny ? 76 : short ? 110 : 184) : short ? 84 : 124;
+
+  const menuLeft = Math.max(24, width * 0.044, (width - 1240) / 2);
+  const menuWidth = Math.min(360, width * 0.42);
+
+  const camera = useMemo(() => {
+    if (!width || !height) return null;
+    if (wide) return besideMenu({ width, height }, menuLeft + menuWidth);
+    return gap ? betweenMenu({ width, height }, gap) : null;
+  }, [width, height, wide, gap, menuLeft, menuWidth]);
+
+  // On phones the logo leaves upwards and the buttons downwards.
+  const slide = (distance: number) => {
+    const by = out.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, wide ? -width / 2 : distance],
+    });
+    return {
+      opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      transform: [wide ? { translateX: by } : { translateY: by }],
+    };
+  };
+
+  const selfPlaying = !canResume && reduceMotion === false;
 
   return (
     <View
       style={[styles.root, { backgroundColor: pal.boardBg }]}
       onLayout={onLayout}
     >
-      {size && (
-        <HomeBoard width={size.width} height={size.height} menu={menu} />
+      {camera && reduceMotion !== null && (
+        <BoardScene
+          // A saved match can load after the first frame: start afresh.
+          key={canResume ? 'saved' : 'demo'}
+          width={width}
+          height={height}
+          menuCamera={camera}
+          match={canResume ? (match ?? NO_PIECES) : null}
+          leaving={leaving}
+          returning={returning}
+          paused={paused}
+          reduceMotion={reduceMotion}
+          delay={intro ? LOGO_INTRO_MS / 2 : 300}
+        />
       )}
       <ScrollView
-        style={StyleSheet.absoluteFill}
-        contentContainerStyle={styles.scroll}
+        style={[StyleSheet.absoluteFill, leaving && styles.untouchable]}
+        contentContainerStyle={[
+          styles.menu,
+          wide
+            ? [styles.menuWide, { marginLeft: menuLeft, width: menuWidth }]
+            : {
+                paddingTop: insets.top + (short ? 12 : 28),
+                paddingBottom: insets.bottom + 4,
+              },
+        ]}
         alwaysBounceVertical={false}
         showsVerticalScrollIndicator={false}
       >
-        <View
-          style={[styles.menu, short && styles.menuShort]}
-          onLayout={onMenuLayout}
+        <Animated.View
+          style={[wide ? styles.brandWide : styles.brand, slide(-260)]}
         >
-          <View role="heading" aria-level={1}>
-            <AppLogo size={logoSize} />
-          </View>
-          <Text style={[styles.tagline, { color: pal.text }]}>
-            Claim the board, one corner at a time.
-          </Text>
-          <View style={[styles.actions, short && styles.actionsShort]}>
-            {canResume && (
-              <>
-                <MenuButton
-                  primary
-                  dense={short}
-                  label="Resume match"
-                  onPress={onResume}
-                />
-                {!!resumeSummary && (
-                  <Text style={[styles.summary, { color: pal.text }]}>
-                    {resumeSummary}
-                  </Text>
-                )}
-                <Text style={[styles.note, { color: pal.text }]}>
-                  Or start over with a new game:
-                </Text>
-              </>
+          <View
+            role="heading"
+            aria-level={1}
+            // The logo image has clear space at its sides: line up its letters.
+            style={wide && { marginLeft: -logoSize * 0.1 }}
+          >
+            {intro && reduceMotion === false ? (
+              <LogoIntro size={logoSize} />
+            ) : (
+              <AppLogo
+                size={logoSize}
+                style={
+                  intro && reduceMotion === null ? styles.waiting : undefined
+                }
+              />
             )}
-            <MenuButton
-              primary={!canResume}
-              dense={short}
-              label="Play vs 3 bots"
-              onPress={() => newGame(1)}
-            />
-            <MenuButton
-              dense={short}
-              label="4 players on one device"
-              onPress={() => newGame(4)}
-            />
           </View>
-          {/* Its touch target's blank space closes the panel, like the
-              clear space round the logo at the top. */}
+          {!tiny && (
+            <Tagline
+              small={short}
+              intro={
+                !intro || reduceMotion
+                  ? 'none'
+                  : reduceMotion === null
+                    ? 'wait'
+                    : 'play'
+              }
+            />
+          )}
+        </Animated.View>
+        {!wide && <View style={styles.gap} onLayout={onGapLayout} />}
+        <Animated.View
+          style={[
+            styles.actions,
+            short && styles.actionsShort,
+            slide(height * 0.6),
+          ]}
+        >
+          {canResume && (
+            <MenuTile
+              primary
+              dense={short}
+              label="Resume match"
+              detail={resumeSummary}
+              icon={<PlayIcon size={34} color={pal.btnText} />}
+              onPress={() => leave('dive', onResume)}
+            />
+          )}
+          <MenuTile
+            primary={!canResume}
+            dense={short}
+            label="Play vs 3 bots"
+            icon={<BotIcon size={36} color={pal.btnText} />}
+            onPress={() => newGame(1)}
+          />
+          <MenuTile
+            dense={short}
+            label="4 players on one device"
+            icon={<PlayersIcon size={short ? 34 : 38} />}
+            onPress={() => newGame(4)}
+          />
           <View style={styles.links}>
             <LinkButton
+              menu
               label="Settings"
               onPress={() => setSettingsOpen(true)}
             />
             <LinkButton
-              label={`About · v${APP_VERSION}`}
-              onPress={() => setAboutOpen(true)}
+              menu
+              label="How to play"
+              onPress={() => setHelpOpen(true)}
             />
+            <LinkButton menu label="About" onPress={() => setAboutOpen(true)} />
+            {selfPlaying && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  paused ? 'Play the board' : 'Pause the board'
+                }
+                onPress={() => setPaused((p) => !p)}
+                style={styles.pause}
+              >
+                {paused ? (
+                  <PlayIcon size={20} color={pal.quiet} />
+                ) : (
+                  <PauseIcon size={20} color={pal.quiet} />
+                )}
+              </Pressable>
+            )}
           </View>
-        </View>
+        </Animated.View>
       </ScrollView>
       <ConfirmModal
         open={askNew !== null}
@@ -145,125 +294,75 @@ export const HomeScreen: React.FC<Props> = ({
         onCancel={() => setAskNew(null)}
         onConfirm={() => {
           setAskNew(null);
-          if (askNew) onNewGame(askNew);
+          if (askNew) start(askNew);
         }}
       />
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
       />
+      <HelpModal
+        open={helpOpen}
+        onClose={() => {
+          setHelpOpen(false);
+          markHelpSeen(); // no need to open it again in the first match
+        }}
+      />
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </View>
   );
 };
 
-const MenuButton: React.FC<{
-  label: string;
-  onPress: () => void;
-  primary?: boolean;
-  /** 44 px tall instead of 50, for short windows. */
-  dense?: boolean;
-}> = ({ label, onPress, primary = false, dense = false }) => {
-  const pal = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={(state) => {
-        // react-native-web adds hovered/focused to the press state.
-        const { pressed, hovered, focused } = state as typeof state & {
-          hovered?: boolean;
-          focused?: boolean;
-        };
-        return [
-          styles.button,
-          dense && styles.buttonDense,
-          primary
-            ? {
-                backgroundColor: pal.accent,
-                borderColor: hovered ? pal.accentText : pal.accent,
-              }
-            : {
-                backgroundColor: hovered ? pal.btnHover : pal.btnBg,
-                borderColor: hovered ? pal.accentText : pal.btnBorder,
-              },
-          // Keyboard focus: a ring outside the button, unlike hover's border.
-          focused && [styles.focusRing, { outlineColor: pal.accentText }],
-          pressed && styles.buttonActive,
-        ];
-      }}
-    >
-      <Text style={[styles.buttonText, { color: pal.btnText }]}>{label}</Text>
-    </Pressable>
-  );
-};
-
 const styles = StyleSheet.create({
   actions: {
-    alignSelf: 'stretch',
-    gap: 10,
-    marginTop: 8,
+    alignSelf: 'center',
+    gap: 12,
+    maxWidth: 440,
+    width: '100%',
   },
   actionsShort: {
-    gap: 8,
-    marginTop: 2,
+    gap: 7,
   },
-  button: {
+  brand: {
     alignItems: 'center',
-    borderRadius: 10,
-    borderWidth: 2,
-    justifyContent: 'center',
-    minHeight: 50,
+  },
+  brandWide: {
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  gap: {
+    flex: 1,
+    minHeight: 110,
+  },
+  links: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginLeft: -12,
+  },
+  menu: {
+    flexGrow: 1,
     paddingHorizontal: 20,
   },
-  buttonActive: {
-    opacity: 0.85,
+  menuWide: {
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    paddingVertical: 12,
   },
-  buttonDense: {
-    minHeight: 44,
-  },
-  buttonText: {
-    fontFamily: FONTS.heading,
-    fontSize: 16,
-  },
-  focusRing: {
-    outlineOffset: 3,
-    outlineStyle: 'solid',
-    outlineWidth: 2,
-  },
-  links: { flexDirection: 'row', marginTop: -10 },
-  menu: {
+  pause: {
     alignItems: 'center',
-    gap: 14,
-    maxWidth: '86%',
-    width: 300,
-  },
-  menuShort: {
-    gap: 10,
-  },
-  note: {
-    fontSize: 14,
-    marginTop: 6,
-    opacity: 0.7,
-    textAlign: 'center',
+    height: 44,
+    justifyContent: 'center',
+    marginLeft: 'auto',
+    width: 44,
   },
   root: {
     flex: 1,
     overflow: 'hidden',
   },
-  scroll: {
-    alignItems: 'center',
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: 12,
+  untouchable: {
+    pointerEvents: 'none',
   },
-  summary: {
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  tagline: {
-    fontSize: 16,
-    opacity: 0.85,
-    textAlign: 'center',
+  waiting: {
+    opacity: 0,
   },
 });

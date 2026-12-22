@@ -3,18 +3,31 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { usePalette } from './theme';
 
 /** A quiet, text-only button with a full-height touch target. */
-export const LinkButton: React.FC<{ label: string; onPress: () => void }> = ({
-  label,
-  onPress,
-}) => {
+export const LinkButton: React.FC<{
+  label: string;
+  onPress: () => void;
+  /** For a row of links: no underline, closer together. */
+  menu?: boolean;
+}> = ({ label, onPress, menu = false }) => {
   const pal = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        menu && styles.menuButton,
+        pressed && styles.pressed,
+      ]}
     >
-      <Text style={[styles.text, { color: pal.text }]}>{label}</Text>
+      <Text
+        style={[
+          menu ? styles.menuText : styles.text,
+          { color: menu ? pal.quiet : pal.text },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 };
@@ -27,6 +40,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 16,
   },
+  menuButton: { paddingHorizontal: 12 },
+  menuText: { fontSize: 15 },
   pressed: { opacity: 0.6 },
   text: {
     fontSize: 13,

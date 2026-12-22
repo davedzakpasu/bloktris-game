@@ -5,6 +5,11 @@ import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { HomeScreen } from '../src/ui/home/HomeScreen';
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
 // The real sound and vibration code, on fake native modules.
 jest.unmock('../src/sfx');
 jest.unmock('../src/haptics');

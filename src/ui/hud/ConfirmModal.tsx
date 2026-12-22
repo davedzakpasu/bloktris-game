@@ -50,6 +50,7 @@ export const ConfirmModal: React.FC<{
           </Text>
           <View style={hudStyles.row}>
             <Pressable
+              accessibilityRole="button"
               onPress={onCancel}
               style={[
                 hudStyles.button,
@@ -62,10 +63,11 @@ export const ConfirmModal: React.FC<{
               </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               onPress={onConfirm}
               style={[
                 hudStyles.button,
-                { backgroundColor: confirmColor ?? pal.accent },
+                { backgroundColor: confirmColor ?? pal.accentFill },
               ]}
             >
               <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>

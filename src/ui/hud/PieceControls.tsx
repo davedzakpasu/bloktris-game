@@ -56,7 +56,7 @@ export const PieceControls: React.FC<{
           label="Rotate"
           onPress={onRotate}
           bg={pal.btnBg}
-          activeBg={pal.accent}
+          activeBg={pal.accentFill}
           textColor={pal.btnText}
           textColorActive={HUD_COLORS.white}
           Icon={RotateIcon}
@@ -67,7 +67,7 @@ export const PieceControls: React.FC<{
           label="Flip"
           onPress={onFlip}
           bg={pal.btnBg}
-          activeBg={pal.accent}
+          activeBg={pal.accentFill}
           textColor={pal.btnText}
           textColorActive={HUD_COLORS.white}
           Icon={FlipIcon}
@@ -77,8 +77,8 @@ export const PieceControls: React.FC<{
         <ControlButton
           label="Place"
           onPress={onPlace}
-          bg={pal.accent}
-          activeBg={pal.accent}
+          bg={pal.accentFill}
+          activeBg={pal.accentFill}
           textColor={HUD_COLORS.white}
           textColorActive={HUD_COLORS.white}
           Icon={PlaceIcon}

@@ -9,12 +9,13 @@ import {
   View,
   type KeyDownEvent,
 } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
+import Svg from 'react-native-svg';
 import { useGame } from '../GameProvider';
 import { shadow } from '../helpers/shadow';
 import { ORIENTATIONS, PIECES } from '../pieces';
 import type { Orientation, PieceId, PlayerId } from '../types';
 import { usePalette } from './theme';
+import { TileFace } from './TileFace';
 
 // ---------- constants ----------
 const COLS = 4;
@@ -319,12 +320,11 @@ const PieceCardBase: React.FC<CardProps> = ({
           {preview.map((row, y) =>
             row.map((v, x) =>
               v ? (
-                <Rect
+                <TileFace
                   key={`${id}-${x}-${y}`}
                   x={offsetX + x * cell}
                   y={offsetY + y * cell}
-                  width={cell}
-                  height={cell}
+                  cell={cell}
                   fill={colorFill}
                   stroke={borderColor}
                 />

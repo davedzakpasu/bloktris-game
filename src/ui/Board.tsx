@@ -15,9 +15,19 @@ import { PURE_BLACK, PURE_WHITE, TRANSPARENT } from './colors';
 import { PlayerSymbol } from './PlayerSymbol';
 import { dragLift, ghostCovers, ghostTopLeft } from './hudUtils';
 import { usePalette } from './theme';
+import { TileFace } from './TileFace';
 
-// Animated tile that "pops" when it appears
-const AnimatedCell: React.FC<{
+// Animated tile that "pops" when it appears. Memoized: a full board has
+// hundreds, and they never change while a preview moves.
+const AnimatedCell = React.memo(function AnimatedCell({
+  x,
+  y,
+  fill,
+  stroke,
+  keyStr,
+  cell,
+  owner,
+}: {
   x: number;
   y: number;
   fill: string;
@@ -26,7 +36,7 @@ const AnimatedCell: React.FC<{
   cell: number;
   /** Whose cell: picks the colour-blind mark. */
   owner: number;
-}> = ({ x, y, fill, stroke, keyStr, cell, owner }) => {
+}) {
   const s = useRef(new Animated.Value(0.6)).current;
   useEffect(() => {
     s.setValue(0.6);
@@ -50,14 +60,7 @@ const AnimatedCell: React.FC<{
       ]}
     >
       <Svg width={cell} height={cell}>
-        <Rect
-          x={0}
-          y={0}
-          width={cell}
-          height={cell}
-          fill={fill}
-          stroke={stroke}
-        />
+        <TileFace x={0} y={0} cell={cell} fill={fill} stroke={stroke} />
         <PlayerSymbol
           id={owner}
           cx={cell / 2}
@@ -68,7 +71,7 @@ const AnimatedCell: React.FC<{
       </Svg>
     </Animated.View>
   );
-};
+});
 
 // Soft pulsing ring to indicate the required starting corner (first move)
 const CornerPulse: React.FC<{
