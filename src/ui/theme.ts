@@ -20,7 +20,6 @@ const DARK = {
   btnHover: '#2d2f42',
   btnBorder: '#3b4358', // secondary buttons on the home panel
   accentText: '#b9a4ff',
-  homePanel: '#071426', // brand navy, the app icon's background (design/logo)
   felt: '#3a4265', // dice tray: lit middle and shaded rim
   feltEdge: '#1b2032',
   player: [
