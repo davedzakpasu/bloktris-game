@@ -36,7 +36,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Pull requests only: Expo's newest patches change by the day, and one
+      # published after a merge must not stop the deploy.
       - name: Expo packages match the SDK
+        if: github.event_name == 'pull_request'
         run: npx expo install --check
 
       - name: Test
