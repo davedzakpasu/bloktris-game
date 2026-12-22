@@ -5,7 +5,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { APP_VERSION } from '../appInfo';
 import { shadow } from '../helpers/shadow';
 import { FONTS } from './fonts';
-import { HomeIcon, InfoIcon } from './icons/icons';
+import { HomeIcon, InfoIcon, SettingsIcon } from './icons/icons';
 import { usePalette } from './theme';
 
 /**
@@ -69,12 +69,14 @@ const BarButton: React.FC<{
 };
 
 interface TopBarProps {
+  onSettingsPress?: () => void;
   onHelpPress?: () => void;
   /** Leave the match for the home screen. */
   onLeavePress?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
+  onSettingsPress,
   onHelpPress,
   onLeavePress,
 }) => {
@@ -110,6 +112,9 @@ export const TopBar: React.FC<TopBarProps> = ({
       </View>
 
       <View style={styles.buttons}>
+        <BarButton label="Settings" onPress={onSettingsPress}>
+          <SettingsIcon size={20} color={pal.btnText} />
+        </BarButton>
         <BarButton label="Help" onPress={onHelpPress}>
           <InfoIcon size={20} color={pal.btnText} />
         </BarButton>

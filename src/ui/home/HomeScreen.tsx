@@ -12,6 +12,7 @@ import { AppLogo } from '../AppLogo';
 import { FONTS } from '../fonts';
 import { ConfirmModal } from '../hud/ConfirmModal';
 import { LinkButton } from '../LinkButton';
+import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
 import { AboutModal } from './AboutModal';
 import { HomeBoard } from './HomeBoard';
@@ -57,6 +58,7 @@ export const HomeScreen: React.FC<Props> = ({
   const [size, onLayout] = useSize();
   const [menu, onMenuLayout] = useSize();
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // The new game waiting for a yes, as it would replace the saved match.
   const [askNew, setAskNew] = useState<1 | 4 | null>(null);
   const newGame = (humans: 1 | 4) =>
@@ -122,7 +124,11 @@ export const HomeScreen: React.FC<Props> = ({
           </View>
           {/* Its touch target's blank space closes the panel, like the
               clear space round the logo at the top. */}
-          <View style={styles.about}>
+          <View style={styles.links}>
+            <LinkButton
+              label="Settings"
+              onPress={() => setSettingsOpen(true)}
+            />
             <LinkButton
               label={`About · v${APP_VERSION}`}
               onPress={() => setAboutOpen(true)}
@@ -141,6 +147,10 @@ export const HomeScreen: React.FC<Props> = ({
           setAskNew(null);
           if (askNew) onNewGame(askNew);
         }}
+      />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
       />
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </View>
@@ -189,7 +199,6 @@ const MenuButton: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  about: { marginTop: -10 },
   actions: {
     alignSelf: 'stretch',
     gap: 10,
@@ -222,6 +231,7 @@ const styles = StyleSheet.create({
     outlineStyle: 'solid',
     outlineWidth: 2,
   },
+  links: { flexDirection: 'row', marginTop: -10 },
   menu: {
     alignItems: 'center',
     gap: 14,

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
 import { isResumable } from './src/state/reducer';
+import { loadSettings } from './src/settings';
 import { initSfx } from './src/sfx';
 import { HUD } from './src/ui/HUD';
 import { useAppFonts } from './src/ui/fonts';
@@ -17,6 +18,7 @@ const Home: React.FC = () => {
   const [screen, setScreen] = useState<'home' | 'game'>('home');
 
   useEffect(() => {
+    void loadSettings();
     initSfx();
   }, []);
 

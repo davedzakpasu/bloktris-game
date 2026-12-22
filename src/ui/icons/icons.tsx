@@ -89,6 +89,23 @@ export const HomeIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
+export const SettingsIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* two sliders, their knobs apart */}
+    <Path
+      d="M4 8h8M18 8h2M4 16h2M12 16h8"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+    <Circle cx={15} cy={8} r={3} stroke={color} strokeWidth={2} />
+    <Circle cx={9} cy={16} r={3} stroke={color} strokeWidth={2} />
+  </Svg>
+);
+
 export const InfoIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',
