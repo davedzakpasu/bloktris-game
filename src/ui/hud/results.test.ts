@@ -18,6 +18,12 @@ describe('describeResult', () => {
     expect(lost.line).toBe('3 points behind Yellow.');
     expect(lost.won).toBe(false);
     expect(lost.ranked.map((r) => r.id)).toEqual([1, 3, 0, 2]);
+    expect(lost.ranked.map((r) => r.winner)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
 
     const won = describeResult(over([], ['P1'], ['I5'], ['I5']), 0);
     expect([won.title, won.line]).toEqual([
@@ -26,6 +32,12 @@ describe('describeResult', () => {
     ]);
     const tied = describeResult(over(['P1'], ['P1'], ['I5'], ['I5']), 0);
     expect([tied.title, tied.won]).toEqual(['You tied for first', true]);
+    expect(tied.ranked.map((r) => r.winner)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
     const level = describeResult(over(['I5'], ['P1'], ['I5'], ['L3']), 0);
     expect(level.title).toBe('You tied for 3rd');
   });

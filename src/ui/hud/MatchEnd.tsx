@@ -4,6 +4,7 @@ import { recordScore } from '../../bestScore';
 import { useGame } from '../../GameProvider';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
+import { CrownIcon } from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { PlayerSwatch } from '../PlayerSwatch';
 import { usePalette } from '../theme';
@@ -30,7 +31,8 @@ function useCount(run: boolean) {
 
 /**
  * The end of a match, where the pieces were: the board stays in view. Against
- * bots it also tells the player's best score and offers another level.
+ * bots it also tells the player's best score and offers another level. The
+ * crown marks who won, the outline which row is the player's.
  */
 export const MatchEnd: React.FC<{
   you: PlayerId | null;
@@ -80,18 +82,26 @@ export const MatchEnd: React.FC<{
           <View
             key={r.id}
             accessible
-            accessibilityLabel={`${r.id === you ? 'You' : r.color}: ${signed(r.score)}, ${r.detail}`}
+            accessibilityLabel={`${r.id === you ? 'You' : r.color}: ${r.winner ? 'winner, ' : ''}${signed(r.score)}, ${r.detail}`}
             style={[
               styles.row,
               wide ? styles.rowWide : styles.rowHalf,
-              { backgroundColor: r.id === you ? pal.tile : pal.plate },
+              r.id === you
+                ? {
+                    backgroundColor: pal.tile,
+                    borderColor: pal.player[r.id].fill,
+                  }
+                : { backgroundColor: pal.plate, borderColor: pal.plate },
             ]}
           >
             <PlayerSwatch player={r.id} size={wide ? 22 : 18} />
             <View style={styles.words}>
-              <Text style={[styles.name, { color: pal.text }]}>
-                {r.id === you ? 'You' : r.color}
-              </Text>
+              <View style={styles.nameLine}>
+                <Text style={[styles.name, { color: pal.text }]}>
+                  {r.id === you ? 'You' : r.color}
+                </Text>
+                {r.winner && wide && <CrownIcon size={18} color={pal.crown} />}
+              </View>
               <Text
                 numberOfLines={1}
                 style={[styles.detail, { color: pal.quiet }]}
@@ -108,6 +118,11 @@ export const MatchEnd: React.FC<{
             >
               {signed(Math.round(r.score * t))}
             </Text>
+            {r.winner && !wide && (
+              <View aria-hidden style={styles.crown}>
+                <CrownIcon size={18} color={pal.crown} />
+              </View>
+            )}
           </View>
         ))}
       </View>
@@ -122,21 +137,25 @@ export const MatchEnd: React.FC<{
 
 const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: 10 },
+  // Phones: on the row's corner, as on the plates.
+  crown: { position: 'absolute', right: 6, top: -12 },
   detail: { fontSize: 13, lineHeight: 17 },
   end: { gap: 10 },
   endWide: { flex: 1, gap: 16, justifyContent: 'center' },
   line: { fontSize: 15, lineHeight: 21, marginTop: 2 },
   name: { fontFamily: FONTS.heading, fontSize: 15, lineHeight: 20 },
+  nameLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   row: {
     alignItems: 'center',
     borderRadius: 8,
+    borderWidth: 2,
     flexDirection: 'row',
     gap: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
   rowHalf: { flexBasis: '45%', flexGrow: 1 },
-  rowWide: { paddingHorizontal: 12 },
+  rowWide: { paddingHorizontal: 10 },
   rows: { gap: 6 },
   rowsTwo: { flexDirection: 'row', flexWrap: 'wrap' },
   score: {
