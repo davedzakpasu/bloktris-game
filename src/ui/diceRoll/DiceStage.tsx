@@ -9,10 +9,11 @@ import {
   View,
 } from 'react-native';
 import { hapticDie } from '../../haptics';
+import { playDie } from '../../sfx';
 import { FONTS } from '../fonts';
 import { usePalette } from '../theme';
 import { Die, DieShadow, project } from './Die';
-import { FRAME_RATE, type DieFrame, type Place } from './dicePhysics';
+import { FRAME_RATE, type DieFrame, type Hit, type Place } from './dicePhysics';
 
 /** The dice's edge, in cells of the board. */
 const EDGE = 2.5;
@@ -46,7 +47,7 @@ export type Clip = {
   parts: {
     seat: number;
     frames: DieFrame[];
-    hits: number[];
+    hits: Hit[];
     /** Frames it starts after the first one. */
     delay: number;
   }[];
@@ -102,12 +103,16 @@ export const DiceStage: React.FC<{
     const id = playhead.addListener(({ value }) => {
       const next = Math.round(value);
       if (next === last) return;
-      if (
-        clip.parts.some((p) =>
-          p.hits.some((h) => h + p.delay > last && h + p.delay <= next),
-        )
-      )
+      // One knock per step, the hardest: dice landing together sound as one.
+      const forces = clip.parts.flatMap((p) =>
+        p.hits
+          .filter((h) => h.at + p.delay > last && h.at + p.delay <= next)
+          .map((h) => h.force),
+      );
+      if (forces.length) {
         hapticDie();
+        playDie(Math.max(...forces));
+      }
       last = next;
       setShown({ clip, at: next });
     });

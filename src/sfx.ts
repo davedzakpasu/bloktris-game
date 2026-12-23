@@ -9,6 +9,12 @@ const SOURCES = {
   turn: require('../assets/sfx/turn.wav'),
   out: require('../assets/sfx/out.wav'),
   win: require('../assets/sfx/win.wav'),
+  die1: require('../assets/sfx/die1.wav'),
+  die2: require('../assets/sfx/die2.wav'),
+  die3: require('../assets/sfx/die3.wav'),
+  die4: require('../assets/sfx/die4.wav'),
+  die5: require('../assets/sfx/die5.wav'),
+  die6: require('../assets/sfx/die6.wav'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -30,11 +36,12 @@ function playerFor(cue: Cue): AudioPlayer | null {
   return players[cue] ?? null;
 }
 
-async function play(cue: Cue) {
+async function play(cue: Cue, volume = 1) {
   if (!getSettings().sound) return;
   const player = playerFor(cue);
   if (!player) return;
   try {
+    if (player.volume !== volume) player.volume = volume;
     await player.seekTo(0);
     player.play();
   } catch (e) {
@@ -71,4 +78,14 @@ export function playOut() {
 
 export function playWin() {
   void play('win');
+}
+
+// Knocks come faster than one of them lasts, so they take turns.
+const KNOCKS = ['die1', 'die2', 'die3', 'die4', 'die5', 'die6'] as const;
+let knock = 0;
+
+/** A die hits the board, as hard as `force` (0 to 1). */
+export function playDie(force: number) {
+  knock = (knock + 1) % KNOCKS.length;
+  void play(KNOCKS[knock], 0.15 + 0.85 * force);
 }

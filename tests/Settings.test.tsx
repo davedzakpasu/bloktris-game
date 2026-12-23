@@ -60,6 +60,7 @@ describe('settings', () => {
 
     app.setSetting('sound', false);
     app.playPlace();
+    app.playDie(1);
     app.hapticPlace();
     await flush();
     expect(play).toHaveBeenCalledTimes(1);
