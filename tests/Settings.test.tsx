@@ -84,6 +84,7 @@ describe('settings', () => {
       sound: false,
       vibration: true,
       botLevel: 'normal',
+      playerNames: ['', '', '', ''],
     });
   });
 
@@ -105,6 +106,7 @@ describe('settings', () => {
         sound: true,
         vibration: true,
         botLevel: 'normal',
+        playerNames: ['', '', '', ''],
       });
     }
   });
@@ -140,6 +142,7 @@ describe('Settings dialog', () => {
       sound: false,
       vibration: true,
       botLevel: 'normal',
+      playerNames: ['', '', '', ''],
     });
 
     fireEvent.press(screen.getByLabelText('Close'));

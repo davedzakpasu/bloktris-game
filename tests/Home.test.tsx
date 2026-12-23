@@ -89,9 +89,30 @@ describe('Home menu', () => {
     renderHome();
     await act(async () => {});
     fireEvent.press(screen.getByText('4 players on one device'));
-    expect(onNewGame).toHaveBeenCalledWith(4);
+    fireEvent.press(screen.getByText('Go to the dice'));
+    expect(onNewGame).toHaveBeenCalledWith(4, ['', '', '', '']);
     // Nothing moves, so there is nothing to pause.
     expect(screen.queryByLabelText('Pause the board')).toBeNull();
+  });
+
+  it('asks who plays, and remembers them', async () => {
+    reduceMotion(true);
+    renderHome({ canResume: true });
+    await act(async () => {});
+    fireEvent.press(screen.getByText('4 players on one device'));
+    expect(screen.getByText(/replaces your saved match/)).toBeOnTheScreen();
+    fireEvent.changeText(screen.getByLabelText('Name of player 2'), ' Ama ');
+    // Closing starts nothing and forgets nothing.
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(onNewGame).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByText('4 players on one device'));
+    fireEvent.press(screen.getByText('Go to the dice'));
+    expect(onNewGame).toHaveBeenCalledWith(4, ['', 'Ama', '', '']);
+    expect(getSettings().playerNames).toEqual(['', 'Ama', '', '']);
+    fireEvent.press(screen.getByText('4 players on one device'));
+    expect(screen.getByDisplayValue('Ama')).toBeOnTheScreen();
+    setSetting('playerNames', ['', '', '', '']);
   });
 
   it('can pause the board that plays by itself', async () => {

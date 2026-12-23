@@ -36,11 +36,12 @@ const Home: React.FC = () => {
         match={state.history}
         returning={played.current}
         onResume={() => setScreen('game')} // no START: keeps the loaded match
-        onNewGame={(humans) => {
+        onNewGame={(humans, names) => {
           dispatch({
             type: 'START',
             humans,
             botLevel: getSettings().botLevel,
+            names,
           });
           setScreen('game');
         }}

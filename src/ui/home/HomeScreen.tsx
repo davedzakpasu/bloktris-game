@@ -26,6 +26,7 @@ import { LevelMark } from './LevelMark';
 import { LOGO_INTRO_MS, LogoIntro } from './LogoIntro';
 import { MenuTile } from './MenuTile';
 import { PlayersIcon } from './PlayersIcon';
+import { PlayersModal } from './PlayersModal';
 import { Tagline } from './Tagline';
 import { BoardScene, CAMERA_MS } from './scene/BoardScene';
 import { besideMenu, betweenMenu } from './scene/camera';
@@ -42,8 +43,8 @@ type Props = {
   /** Back from a match: the camera swings back from over the board. */
   returning?: boolean;
   onResume: () => void;
-  /** Start a new match with this many human players. */
-  onNewGame: (humans: 1 | 4) => void;
+  /** Start a new match with this many human players, and their names. */
+  onNewGame: (humans: 1 | 4, names?: string[]) => void;
 };
 
 type Box = { y: number; width: number; height: number };
@@ -93,8 +94,9 @@ export const HomeScreen: React.FC<Props> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [paused, setPaused] = useState(false);
-  // The new game waiting for a yes, as it would replace the saved match.
-  const [askNew, setAskNew] = useState<1 | 4 | null>(null);
+  // A new game waits for a yes when it would replace the saved match.
+  const [askNew, setAskNew] = useState(false);
+  const [playersOpen, setPlayersOpen] = useState(false);
 
   const [intro] = useState(() => !introPlayed);
   useEffect(() => {
@@ -127,9 +129,7 @@ export const HomeScreen: React.FC<Props> = ({
     }).start();
     timer.current = setTimeout(open, CAMERA_MS);
   };
-  const start = (humans: 1 | 4) => leave('clear', () => onNewGame(humans));
-  const newGame = (humans: 1 | 4) =>
-    canResume ? setAskNew(humans) : start(humans);
+  const startVsBots = () => leave('clear', () => onNewGame(1));
 
   const width = area?.width ?? 0;
   const height = area?.height ?? 0;
@@ -260,7 +260,7 @@ export const HomeScreen: React.FC<Props> = ({
               dense={short}
               label="Play vs 3 bots"
               icon={<BotIcon size={36} color={pal.btnText} />}
-              onPress={() => newGame(1)}
+              onPress={() => (canResume ? setAskNew(true) : startVsBots())}
             />
             <LevelPicker />
           </View>
@@ -268,7 +268,7 @@ export const HomeScreen: React.FC<Props> = ({
             dense={short}
             label="4 players on one device"
             icon={<PlayersIcon size={short ? 34 : 38} />}
-            onPress={() => newGame(4)}
+            onPress={() => setPlayersOpen(true)}
           />
           <View style={styles.links}>
             <LinkButton
@@ -302,15 +302,24 @@ export const HomeScreen: React.FC<Props> = ({
         </Animated.View>
       </ScrollView>
       <ConfirmModal
-        open={askNew !== null}
+        open={askNew}
         title="Start a new game?"
         message="It replaces your saved match once the dice roll is done."
         cancelLabel="Keep my match"
         confirmLabel="New game"
-        onCancel={() => setAskNew(null)}
+        onCancel={() => setAskNew(false)}
         onConfirm={() => {
-          setAskNew(null);
-          if (askNew) start(askNew);
+          setAskNew(false);
+          startVsBots();
+        }}
+      />
+      <PlayersModal
+        open={playersOpen}
+        replaces={canResume}
+        onClose={() => setPlayersOpen(false)}
+        onStart={(names) => {
+          setPlayersOpen(false);
+          leave('clear', () => onNewGame(4, names));
         }}
       />
       <SettingsModal

@@ -6,6 +6,9 @@ import { HelpIcon, HomeIcon, SettingsIcon } from '../icons/icons';
 import { PlayerSwatch } from '../PlayerSwatch';
 import { usePalette } from '../theme';
 
+/** Letters that fit at full size; a long name makes for more. */
+const LONG_TITLE = 15;
+
 /** Whose turn it is, with help, settings and the way home. */
 export const MatchHeader: React.FC<{
   title: string;
@@ -37,7 +40,8 @@ export const MatchHeader: React.FC<{
           style={[
             styles.title,
             wide && styles.titleWide,
-            tight && (wide ? styles.titleWideTight : styles.titleTight),
+            (tight || title.length > LONG_TITLE) &&
+              (wide ? styles.titleWideTight : styles.titleTight),
             { color: pal.text },
           ]}
         >

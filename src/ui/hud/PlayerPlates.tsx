@@ -3,9 +3,9 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ALL_PIECE_IDS } from '../../pieces';
 import { scoreForRemaining } from '../../state/helpers';
 import type { GameState, PlayerId } from '../../types';
-import { colorName } from '../colors';
+import { playerLabel, playerName } from '../colors';
 import { FONTS } from '../fonts';
-import { CrownIcon } from '../icons/icons';
+import { BotIcon, CrownIcon } from '../icons/icons';
 import { PlayerSwatch } from '../PlayerSwatch';
 import { usePalette } from '../theme';
 import { plateArrives } from './deal';
@@ -48,12 +48,19 @@ export const PlayerPlates: React.FC<{
         const left = scoreForRemaining(p.remaining);
         const turn = p.id === playing;
         const leads = crowned && p.score === best;
-        const color = colorName(p.color);
         const who = vsBots ? (p.isBot ? ', bot' : ', you') : '';
         const count = (
           <Text numberOfLines={1} style={[styles.count, { color: pal.quiet }]}>
-            {!p.active && 'Out, '}
-            <Text style={[styles.left, { color: pal.text }]}>{left}</Text> left
+            <Text
+              style={[
+                styles.left,
+                tight && styles.leftTight,
+                { color: pal.text },
+              ]}
+            >
+              {left}
+            </Text>
+            {p.active ? ' left' : ' out'}
           </Text>
         );
         return (
@@ -61,7 +68,7 @@ export const PlayerPlates: React.FC<{
             key={p.id}
             accessible
             accessibilityLabel={
-              `${color}${who}: ${p.active ? '' : 'out, '}` +
+              `${playerLabel(p)}${who}: ${p.active ? '' : 'out, '}` +
               `${left} ${left === 1 ? 'square' : 'squares'} left` +
               `${leads ? ', leading' : ''}${turn ? ', playing now' : ''}`
             }
@@ -77,7 +84,7 @@ export const PlayerPlates: React.FC<{
             ]}
           >
             <View style={[styles.line, tight && styles.lineTight]}>
-              <PlayerSwatch player={p.id} size={wide ? 17 : 14} />
+              {wide && <PlayerSwatch player={p.id} size={17} />}
               <Text
                 numberOfLines={1}
                 style={[
@@ -87,8 +94,13 @@ export const PlayerPlates: React.FC<{
                   { color: p.active ? pal.text : pal.quiet },
                 ]}
               >
-                {vsBots && !p.isBot ? 'You' : color}
+                {vsBots && !p.isBot ? 'You' : playerName(p)}
               </Text>
+              {p.isBot && (
+                <View aria-hidden>
+                  <BotIcon size={wide ? 17 : 14} color={pal.quiet} />
+                </View>
+              )}
               {leads && (
                 <View aria-hidden style={!wide && styles.crown}>
                   <CrownIcon size={wide ? 17 : 14} color={pal.crown} />
@@ -96,7 +108,13 @@ export const PlayerPlates: React.FC<{
               )}
               {wide && <View style={styles.push}>{count}</View>}
             </View>
-            {!wide && count}
+            {/* Phones: beside the count, as the name needs the room. */}
+            {!wide && (
+              <View style={[styles.line, tight && styles.lineTight]}>
+                <PlayerSwatch player={p.id} size={tight ? 12 : 14} />
+                {count}
+              </View>
+            )}
             <View style={[styles.bar, { backgroundColor: pal.groove }]}>
               <View
                 style={[
@@ -125,6 +143,7 @@ const styles = StyleSheet.create({
   fillOut: { opacity: 0.45 },
   hidden: { opacity: 0 },
   left: { fontFamily: FONTS.display, fontSize: 17 },
+  leftTight: { fontSize: 15 },
   line: { alignItems: 'center', flexDirection: 'row', gap: 5 },
   lineTight: { gap: 3 },
   name: { flexShrink: 1, fontFamily: FONTS.heading, fontSize: 13 },

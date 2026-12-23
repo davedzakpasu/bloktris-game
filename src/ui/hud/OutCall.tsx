@@ -3,8 +3,9 @@ import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { useGame } from '../../GameProvider';
 import { scoreForRemaining } from '../../state/helpers';
 import type { PlayerId } from '../../types';
-import { colorName } from '../colors';
+import { playerName } from '../colors';
 import { FONTS } from '../fonts';
+import { PlayerSwatch } from '../PlayerSwatch';
 import { usePalette } from '../theme';
 import { CALL_MS } from './useOuts';
 
@@ -52,11 +53,14 @@ export const OutCall: React.FC<{
         ]}
       >
         {outs.map((id) => (
-          <Text key={id} style={[styles.name, { color: pal.boardBg }]}>
-            {id === you
-              ? 'You’re out'
-              : `${colorName(state.players[id].color)} is out`}
-          </Text>
+          <View key={id} style={styles.who}>
+            <PlayerSwatch player={id} size={20} />
+            <Text style={[styles.name, { color: pal.boardBg }]}>
+              {id === you
+                ? 'You’re out'
+                : `${playerName(state.players[id])} is out`}
+            </Text>
+          </View>
         ))}
         {outs.length === 1 && (
           <Text style={[styles.left, { color: pal.boardBg }]}>
@@ -89,4 +93,5 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
+  who: { alignItems: 'center', flexDirection: 'row', gap: 8 },
 });

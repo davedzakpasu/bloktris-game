@@ -82,7 +82,7 @@ export const MatchEnd: React.FC<{
           <View
             key={r.id}
             accessible
-            accessibilityLabel={`${r.id === you ? 'You' : r.color}: ${r.winner ? 'winner, ' : ''}${signed(r.score)}, ${r.detail}`}
+            accessibilityLabel={`${r.id === you ? 'You' : r.label}: ${r.winner ? 'winner, ' : ''}${signed(r.score)}, ${r.detail}`}
             style={[
               styles.row,
               wide ? styles.rowWide : styles.rowHalf,
@@ -97,8 +97,11 @@ export const MatchEnd: React.FC<{
             <PlayerSwatch player={r.id} size={wide ? 22 : 18} />
             <View style={styles.words}>
               <View style={styles.nameLine}>
-                <Text style={[styles.name, { color: pal.text }]}>
-                  {r.id === you ? 'You' : r.color}
+                <Text
+                  numberOfLines={1}
+                  style={[styles.name, { color: pal.text }]}
+                >
+                  {r.id === you ? 'You' : r.name}
                 </Text>
                 {r.winner && wide && <CrownIcon size={18} color={pal.crown} />}
               </View>
@@ -143,7 +146,12 @@ const styles = StyleSheet.create({
   end: { gap: 10 },
   endWide: { flex: 1, gap: 16, justifyContent: 'center' },
   line: { fontSize: 15, lineHeight: 21, marginTop: 2 },
-  name: { fontFamily: FONTS.heading, fontSize: 15, lineHeight: 20 },
+  name: {
+    flexShrink: 1,
+    fontFamily: FONTS.heading,
+    fontSize: 15,
+    lineHeight: 20,
+  },
   nameLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   row: {
     alignItems: 'center',

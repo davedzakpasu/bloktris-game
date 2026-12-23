@@ -19,7 +19,7 @@ device around for a four-player hot-seat game.
 - 🎲 **Dice roll for turn order**: the dice tumble across the board and
   bounce like real ones; the highest roll plays blue and goes first.
 - 🤖 **Three bots** at three levels (Easy, Normal, Hard), or **four-player
-  hot-seat**.
+  hot-seat**, each player with their own name.
 - 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands,
   and you can line up your next one while the bots play.
 - 💾 **Auto-save**: close the tab or the app and pick the match up again.

@@ -97,7 +97,9 @@ describe('Resume', () => {
     const c = saved.players[saved.current].color;
     const turnColor = c.charAt(0).toUpperCase() + c.slice(1);
     expect(
-      await screen.findByLabelText(new RegExp(`^${turnColor}.*playing now$`)),
+      await screen.findByLabelText(
+        new RegExp(`, ${turnColor}: .*playing now$`),
+      ),
     ).toBeOnTheScreen();
     expect(screen.getByText('Lift a piece from the tray.')).toBeOnTheScreen();
     expect(screen.queryByText('Roll the dice')).toBeNull();

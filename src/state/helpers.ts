@@ -1,4 +1,5 @@
 import { BOARD_SIZE } from '../constants';
+import { cleanName, defaultName } from '../names';
 import { ALL_PIECE_IDS, PIECE_SIZES } from '../pieces';
 import { PLAYER_COLORS } from '../rules';
 import { PieceId, PlacedPiece, PlayerId, PlayerState } from '../types';
@@ -7,7 +8,11 @@ export function makeEmptyBoard() {
   return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
 }
 
-export function buildPlayers(humans: 1 | 4): PlayerState[] {
+/** With `names` (seat by seat, '' for none given), people are called so. */
+export function buildPlayers(
+  humans: 1 | 4,
+  names?: readonly string[],
+): PlayerState[] {
   const ids: PlayerId[] = [0, 1, 2, 3];
   return ids.map((id) => ({
     id,
@@ -15,6 +20,9 @@ export function buildPlayers(humans: 1 | 4): PlayerState[] {
     remaining: [...ALL_PIECE_IDS],
     hasPlayed: false,
     isBot: humans === 1 ? id !== 0 : false, // seat 0 is human in 1vBots
+    ...(humans === 4 && names
+      ? { name: cleanName(names[id]) || defaultName(id) }
+      : {}),
     score: 0,
     active: true,
   }));

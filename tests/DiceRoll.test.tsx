@@ -70,6 +70,7 @@ describe('dice roll on the board', () => {
     const seed = seedWhere(1, noTies);
     await renderRoll(1, seed);
     expect(screen.getByLabelText('You')).toBeOnTheScreen();
+    expect(screen.getByText('You vs 3 Normal bots')).toBeOnTheScreen();
 
     fireEvent.press(screen.getByText('Roll the dice'));
     fireEvent.press(screen.getByTestId('dice-stage', HIDDEN)); // already rolling

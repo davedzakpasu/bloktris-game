@@ -11,6 +11,7 @@ import {
 import { hapticDie } from '../../haptics';
 import { playDie } from '../../sfx';
 import { FONTS } from '../fonts';
+import { BotIcon } from '../icons/icons';
 import { usePalette } from '../theme';
 import { Die, DieShadow, project } from './Die';
 import { FRAME_RATE, type DieFrame, type Hit, type Place } from './dicePhysics';
@@ -29,6 +30,7 @@ export const LEAVE_MS = 200;
 
 export type StageDie = {
   name: string;
+  bot: boolean;
   /** Under the name: what they rolled, while it still matters. */
   rolled?: string;
   /** Then who they play, in that player's colour. */
@@ -187,16 +189,21 @@ export const DiceStage: React.FC<{
               },
             ]}
           >
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.name,
-                cell > 24 && styles.nameBig,
-                { color: pal.text },
-              ]}
-            >
-              {d.name}
-            </Text>
+            <View style={styles.nameLine}>
+              {d.bot && (
+                <BotIcon size={cell > 24 ? 20 : 16} color={pal.quiet} />
+              )}
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.name,
+                  cell > 24 && styles.nameBig,
+                  { color: pal.text },
+                ]}
+              >
+                {d.name}
+              </Text>
+            </View>
             {[
               [d.plays, d.color],
               [d.rolled, pal.quiet],
@@ -237,8 +244,20 @@ const styles = StyleSheet.create({
   detail: { fontSize: 13, lineHeight: 17 },
   detailBig: { fontSize: 16, lineHeight: 21 },
   layer: { pointerEvents: 'none', position: 'absolute' },
-  name: { fontFamily: FONTS.heading, fontSize: 14, lineHeight: 18 },
+  name: {
+    flexShrink: 1,
+    fontFamily: FONTS.heading,
+    fontSize: 14,
+    lineHeight: 18,
+  },
   nameBig: { fontSize: 18, lineHeight: 24 },
+  nameLine: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    maxWidth: '100%',
+    paddingHorizontal: 4,
+  },
   stage: { position: 'absolute' },
   who: {
     alignItems: 'center',
