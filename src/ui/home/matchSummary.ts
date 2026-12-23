@@ -9,7 +9,8 @@ export function matchSummary({ players, current }: GameState): string {
   const human = players.filter((p) => !p.isBot);
   if (human.length > 1) return `${players.length} players, ${color}’s turn`;
   const left = human[0]?.remaining.length ?? 0;
-  const pieces = `${left} ${left === 1 ? 'piece' : 'pieces'} left`;
+  // Kept together (no-break spaces) where the line wraps on phones.
+  const pieces = `${left}\u00a0${left === 1 ? 'piece' : 'pieces'}\u00a0left`;
   return cur.isBot
     ? `${color}’s turn, you have ${pieces}`
     : `Your turn (${color}), ${pieces}`;

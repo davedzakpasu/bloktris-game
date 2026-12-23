@@ -1,6 +1,6 @@
 {
   "name": "bloktris",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -11,7 +11,9 @@
     "deploy:web": "expo export -p web && npx eas-cli deploy --prod",
     "test": "jest",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "version:bump": "node scripts/version.mjs bump",
+    "version:check": "node scripts/version.mjs check"
   },
   "dependencies": {
     "@expo-google-fonts/montserrat": "^0.4.2",

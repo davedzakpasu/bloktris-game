@@ -1,12 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import type { BotLevel } from './types';
 
-/** What the player can turn off, per device. */
-export type Settings = { sound: boolean; vibration: boolean };
+/** What the player has chosen, per device. */
+export type Settings = {
+  sound: boolean;
+  vibration: boolean;
+  /** For the next match against bots; a match keeps the level it began with. */
+  botLevel: BotLevel;
+};
 
 export const SETTINGS_KEY = 'bloktris.settings.v1';
 
-let settings: Settings = { sound: true, vibration: true };
+let settings: Settings = {
+  sound: true,
+  vibration: true,
+  botLevel: 'normal',
+};
 let changed = false;
 const listeners = new Set<() => void>();
 
@@ -28,23 +38,31 @@ export const getSettings = () => settings;
 export const useSettings = () =>
   useSyncExternalStore(subscribe, getSettings, getSettings);
 
-export function setSetting(key: keyof Settings, on: boolean) {
+export function setSetting<K extends keyof Settings>(
+  key: K,
+  value: Settings[K],
+) {
   changed = true;
-  update({ ...settings, [key]: on });
+  update({ ...settings, [key]: value });
   AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)).catch((e) =>
     console.debug('[settings] save failed:', e),
   );
 }
 
-/** Reads the saved settings; anything missing or unreadable stays on. */
+/** Reads the saved settings; anything missing or unreadable stays as it was. */
 export async function loadSettings() {
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_KEY);
     const saved: unknown = raw ? JSON.parse(raw) : null;
     // A switch flipped while this was loading wins.
     if (changed || !saved || typeof saved !== 'object') return;
-    const { sound, vibration } = saved as Record<string, unknown>;
-    update({ sound: sound !== false, vibration: vibration !== false });
+    const { sound, vibration, botLevel } = saved as Record<string, unknown>;
+    update({
+      sound: sound !== false,
+      vibration: vibration !== false,
+      botLevel:
+        botLevel === 'easy' || botLevel === 'hard' ? botLevel : 'normal',
+    });
   } catch (e) {
     console.debug('[settings] load failed:', e);
   }

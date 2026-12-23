@@ -6,6 +6,9 @@ const SOURCES = {
   place: require('../assets/sfx/place.mp3'),
   invalid: require('../assets/sfx/invalid.mp3'),
   start: require('../assets/sfx/start.wav'),
+  turn: require('../assets/sfx/turn.wav'),
+  out: require('../assets/sfx/out.wav'),
+  win: require('../assets/sfx/win.wav'),
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -54,4 +57,18 @@ export function playInvalid() {
 
 export function playStart() {
   void play('start');
+}
+
+/** The bots are done: it is the player's turn. */
+export function playTurn() {
+  void play('turn');
+}
+
+/** A player can't move any more. */
+export function playOut() {
+  void play('out');
+}
+
+export function playWin() {
+  void play('win');
 }

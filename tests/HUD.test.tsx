@@ -4,6 +4,7 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from '../src/GameProvider';
 import { hapticInvalid, hapticPlace } from '../src/haptics';
+import { setSetting } from '../src/settings';
 import type { Action } from '../src/state/reducer';
 import { buildPlayers, makeEmptyBoard } from '../src/state/helpers';
 import type { GameState } from '../src/types';
@@ -65,7 +66,7 @@ describe('HUD game over', () => {
     renderGame();
 
     act(() => dispatch({ type: 'HYDRATE', payload: lastMoveState() }));
-    expect(screen.queryByText('Game Over 🎉')).toBeNull();
+    expect(screen.queryByText('Final scores')).toBeNull();
 
     // winnerIds flips from null to set while the HUD stays mounted.
     act(() =>
@@ -77,12 +78,15 @@ describe('HUD game over', () => {
         at: { x: 0, y: 0 },
       }),
     );
-    expect(screen.getByText('Game Over 🎉')).toBeOnTheScreen();
+    expect(screen.getByText('Blue wins')).toBeOnTheScreen();
     // Seat 0 placed every piece, the single square last: +15 +5.
     expect(screen.getByText('+20')).toBeOnTheScreen();
     expect(
-      screen.getByText('All pieces placed +15, single square last +5'),
+      screen.getByLabelText('Blue: +20, All placed, single square last'),
     ).toBeOnTheScreen();
+    // The board stays; on a shared device there are no bots to choose.
+    expect(screen.getByTestId('board-input')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Hard bots')).toBeNull();
   });
 });
 
@@ -102,8 +106,25 @@ describe('HUD game over vs bots', () => {
       })),
     };
     act(() => dispatch({ type: 'HYDRATE', payload: over }));
-    expect(screen.getByText('You lose')).toBeOnTheScreen();
-    expect(screen.queryByText('Game Over 🎉')).toBeNull();
+    expect(screen.getByText('You came 4th')).toBeOnTheScreen();
+    expect(
+      screen.getByText('20 points behind Yellow and Red and Green.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('starts the rematch at the level chosen there', async () => {
+    renderGame();
+    const over: GameState = {
+      ...lastMoveState(),
+      players: buildPlayers(1).map((p) => ({ ...p, active: false })),
+    };
+    act(() => dispatch({ type: 'HYDRATE', payload: over }));
+    fireEvent.press(screen.getByLabelText('Hard bots'));
+    fireEvent.press(screen.getByText('Rematch'));
+    await act(async () => {});
+    expect(latest.meta?.rollPending).toBe(true);
+    expect(latest.meta?.botLevel).toBe('hard');
+    setSetting('botLevel', 'normal');
   });
 });
 
@@ -159,12 +180,12 @@ describe('HUD bot turns', () => {
     expect(screen.queryByText('Pass')).toBeNull();
   });
 
-  it('says in the turn line that the bot is thinking', () => {
+  it('says whose turn it is', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
-    expect(screen.getByText('Blue (bot) is thinking')).toBeOnTheScreen();
+    expect(screen.getByText('Blue’s turn')).toBeOnTheScreen();
     act(() => jest.advanceTimersByTime(2000));
-    expect(screen.queryByText(/is thinking/)).toBeNull();
+    expect(screen.queryByText('Blue’s turn')).toBeNull();
   });
 
   it('still plays when state changes while the bot is thinking', () => {
@@ -180,6 +201,18 @@ describe('HUD bot turns', () => {
     expect(latest.history).toHaveLength(1);
     expect(latest.history[0].player).toBe(0);
     expect(latest.current).toBe(1);
+  });
+
+  it('waits while the player reads the help', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
+    fireEvent.press(screen.getByLabelText('How to play'));
+    act(() => jest.advanceTimersByTime(5000));
+    expect(latest.history).toHaveLength(0);
+
+    fireEvent.press(screen.getByLabelText('Close'));
+    act(() => jest.advanceTimersByTime(2000));
+    expect(latest.history).toHaveLength(1);
   });
 });
 
@@ -204,11 +237,15 @@ describe('HUD game state at a glance', () => {
     state.board[0][0] = 0;
     act(() => dispatch({ type: 'HYDRATE', payload: state }));
 
-    expect(screen.getByLabelText('Blue, you: 20 pieces')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText('Yellow, bot: 21 pieces, playing now'),
+      screen.getByLabelText('Blue, you: 88 squares left'),
     ).toBeOnTheScreen();
-    expect(screen.getByLabelText('Green, bot: Out')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Yellow, bot: 89 squares left, playing now'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Green, bot: out, 89 squares left'),
+    ).toBeOnTheScreen();
 
     // The tray lists the human's 20 pieces, not the bot's 21.
     expect(screen.queryByLabelText('P1 piece, 1 square')).toBeNull();
@@ -251,6 +288,51 @@ describe('HUD touch placing', () => {
   });
 });
 
+describe('HUD lining up a piece', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('can be done while a bot plays, but not placed', () => {
+    renderGame();
+    const players = buildPlayers(1).map((p) => ({ ...p, isBot: p.id !== 1 }));
+    act(() =>
+      dispatch({ type: 'HYDRATE', payload: { ...botTurnState(), players } }),
+    );
+    fireEvent.press(screen.getByLabelText('I5 piece, 5 squares'));
+    expect(screen.getByText('Ready for your next turn.')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Place'));
+    expect(latest.history).toHaveLength(0);
+
+    // The bot moves; the piece is still in hand, and now it can go down.
+    act(() => jest.advanceTimersByTime(2000));
+    expect(latest.current).toBe(1);
+    fireEvent.press(screen.getByText('Place'));
+    expect(latest.history[1]).toMatchObject({ player: 1, pieceId: 'I5' });
+  });
+
+  it('says so when a piece fits nowhere any more', () => {
+    renderGame();
+    const state = humanTurnState();
+    // Blue is down in its corner, walled in but for one square.
+    state.board[0][0] = 0;
+    state.board[2][1] = state.board[1][2] = 1;
+    state.board[2][2] = 1;
+    state.players[0] = {
+      ...state.players[0],
+      hasPlayed: true,
+      remaining: ['P1', 'I5'],
+    };
+    act(() => dispatch({ type: 'HYDRATE', payload: state }));
+    fireEvent.press(screen.getByLabelText('I5 piece, 5 squares, fits nowhere'));
+    expect(
+      screen.getByText('That piece fits nowhere any more.'),
+    ).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('P1 piece, 1 square'));
+    fireEvent.press(screen.getByText('Place'));
+    expect(latest.history[0]).toMatchObject({ at: { x: 1, y: 1 } });
+  });
+});
+
 describe('HUD how to play', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -269,7 +351,7 @@ describe('HUD how to play', () => {
     expect(await AsyncStorage.getItem('bloktris.help.seen.v1')).toBe('1');
 
     // The Help button brings it back.
-    fireEvent.press(screen.getByLabelText('Help'));
+    fireEvent.press(screen.getByLabelText('How to play'));
     expect(screen.getByText('How to play')).toBeOnTheScreen();
   });
 
@@ -320,9 +402,13 @@ describe('HUD haptics', () => {
 });
 
 describe('HUD settings', () => {
-  it('opens Settings from the top bar during a match', () => {
+  it('has the settings during a match, apart from the help', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: humanTurnState() }));
+    fireEvent.press(screen.getByLabelText('How to play'));
+    expect(screen.queryByLabelText('Sound')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Close'));
+
     fireEvent.press(screen.getByLabelText('Settings'));
     expect(screen.getByLabelText('Sound')).toBeOnTheScreen();
     fireEvent.press(screen.getByText('Close'));

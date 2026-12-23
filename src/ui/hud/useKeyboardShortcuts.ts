@@ -10,10 +10,19 @@ type Shortcuts = {
   onFlip: () => void;
   onPlace: () => void;
   onCancel: () => void;
+  onMove: (dx: number, dy: number) => void;
+};
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 };
 
 /**
- * Web keyboard shortcuts: R rotate, F flip, Enter/Space place, Esc cancel.
+ * Web keyboard shortcuts: arrows move, R rotate, F flip, Enter/Space place,
+ * Esc cancel.
  * Subscribes once; the listener reads the latest handlers from a ref, so it
  * never acts on a stale piece, ghost position or game state.
  */
@@ -39,6 +48,7 @@ export function useKeyboardShortcuts(shortcuts: Shortcuts) {
       else if ((e.key === 'Enter' || e.key === ' ') && s.hasGhost)
         action = s.onPlace;
       else if (e.key === 'Escape') action = s.onCancel;
+      else if (ARROWS[e.key]) action = () => s.onMove(...ARROWS[e.key]);
 
       if (action) {
         e.preventDefault();

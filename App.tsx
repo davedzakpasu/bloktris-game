@@ -4,7 +4,7 @@ import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
 import { isResumable } from './src/state/reducer';
-import { loadSettings } from './src/settings';
+import { getSettings, loadSettings } from './src/settings';
 import { initSfx } from './src/sfx';
 import { HUD } from './src/ui/HUD';
 import { useAppFonts } from './src/ui/fonts';
@@ -13,7 +13,6 @@ import { matchSummary } from './src/ui/home/matchSummary';
 import { usePalette } from './src/ui/theme';
 
 const Home: React.FC = () => {
-  const pal = usePalette();
   const { state, dispatch } = useGame();
   const [screen, setScreen] = useState<'home' | 'game'>('home');
 
@@ -33,11 +32,16 @@ const Home: React.FC = () => {
       <HomeScreen
         canResume={isResumable(state)}
         resumeSummary={matchSummary(state)}
+        resumeLevel={state.meta?.botLevel}
         match={state.history}
         returning={played.current}
         onResume={() => setScreen('game')} // no START: keeps the loaded match
         onNewGame={(humans) => {
-          dispatch({ type: 'START', humans });
+          dispatch({
+            type: 'START',
+            humans,
+            botLevel: getSettings().botLevel,
+          });
           setScreen('game');
         }}
       />
@@ -47,15 +51,14 @@ const Home: React.FC = () => {
   // Game
   return (
     <FadeIn>
-      <ScrollView contentContainerStyle={styles.fullGrow}>
-        <View style={[styles.gameContainer, { backgroundColor: pal.boardBg }]}>
-          <HUD
-            onExitHome={() => {
-              played.current = true;
-              setScreen('home');
-            }}
-          />
-        </View>
+      {/* Scrolls only in windows too low for the board. */}
+      <ScrollView alwaysBounceVertical={false}>
+        <HUD
+          onExitHome={() => {
+            played.current = true;
+            setScreen('home');
+          }}
+        />
       </ScrollView>
     </FadeIn>
   );
@@ -94,7 +97,7 @@ export default function App() {
     <SafeAreaProvider>
       <GameProvider>
         {/* A plain View, not a SafeAreaView: screens pad themselves with
-            useSafeAreaInsets (TopBar, useBoardLayout), and the app is
+            useSafeAreaInsets (HomeScreen, useBoardLayout), and the app is
             portrait-only, so side insets don't arise. */}
         <View style={[styles.fullFlex, { backgroundColor: pal.boardBg }]}>
           <StatusBar style={pal.statusBarStyle} />
@@ -108,12 +111,5 @@ export default function App() {
 const styles = StyleSheet.create({
   fullFlex: {
     flex: 1,
-  },
-  fullGrow: {
-    flexGrow: 1,
-  },
-  gameContainer: {
-    flex: 1,
-    padding: 16,
   },
 });

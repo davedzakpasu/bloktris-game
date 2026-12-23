@@ -25,33 +25,6 @@ export const RotateIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
-export const PlaceIcon: React.FC<{ size?: number; color?: string }> = ({
-  size = 24,
-  color = 'currentColor',
-}) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    {/* down arrow */}
-    <Path d="M12 3v8" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
-    <Path
-      d="M8.5 9.5L12 13l3.5-3.5"
-      stroke={color}
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    {/* target cell (rounded rect) */}
-    <Rect
-      x={5}
-      y={16}
-      width={14}
-      height={5}
-      rx={1.6}
-      stroke={color}
-      strokeWidth={1.8}
-    />
-  </Svg>
-);
-
 export const CloseIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',
@@ -86,23 +59,6 @@ export const HomeIcon: React.FC<{ size?: number; color?: string }> = ({
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-  </Svg>
-);
-
-export const SettingsIcon: React.FC<{ size?: number; color?: string }> = ({
-  size = 24,
-  color = 'currentColor',
-}) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    {/* two sliders, their knobs apart */}
-    <Path
-      d="M4 8h8M18 8h2M4 16h2M12 16h8"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-    />
-    <Circle cx={15} cy={8} r={3} stroke={color} strokeWidth={2} />
-    <Circle cx={9} cy={16} r={3} stroke={color} strokeWidth={2} />
   </Svg>
 );
 
@@ -165,17 +121,66 @@ export const BotIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
-export const InfoIcon: React.FC<{ size?: number; color?: string }> = ({
+export const HelpIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={2} />
     <Path
-      d="M12 11v5.5M12 7.5v.01"
+      d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.7-.9 1.7M12 16.8v.1"
       stroke={color}
-      strokeWidth={2.2}
+      strokeWidth={2}
       strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const SettingsIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* two sliders, their knobs apart */}
+    <Path
+      d="M4 8h8M18 8h2M4 16h2M12 16h8"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+    <Circle cx={15} cy={8} r={3} stroke={color} strokeWidth={2} />
+    <Circle cx={9} cy={16} r={3} stroke={color} strokeWidth={2} />
+  </Svg>
+);
+
+export const CrownIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M3 7l4.6 4L12 4l4.4 7L21 7l-2 12H5z" fill={color} />
+  </Svg>
+);
+
+/** A flame in three heats: the mark of Hard bots. */
+export const FlameIcon: React.FC<{
+  size?: number;
+  outer: string;
+  middle: string;
+  core: string;
+}> = ({ size = 24, outer, middle, core }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path
+      d="M12.6 1.2c.7 3.6 2.9 5 4.6 7.4 1.4 2 2.3 3.9 2.3 6.2a7.5 7.5 0 0 1-15 0c0-2.9 1.3-4.9 2.9-6.7.2 1.5.8 2.5 1.7 3 .2-4 1.1-7.3 3.5-9.900z"
+      fill={outer}
+    />
+    <Path
+      d="M12.4 8.300c.4 2.3 1.9 3.2 2.9 4.7.7 1 1.1 2 1.1 3.100a4.4 4.4 0 0 1-8.8 0c0-1.6.7-2.7 1.6-3.7.2.8.6 1.3 1.1 1.6.1-2.2.7-4.2 2.1-5.700z"
+      fill={middle}
+    />
+    <Path
+      d="M12.1 14c.3 1.1 1.9 1.7 1.9 3.300a2 2 0 0 1-4 0c0-1.4 1.5-2 2.1-3.300z"
+      fill={core}
     />
   </Svg>
 );

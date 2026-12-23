@@ -30,6 +30,9 @@ function strToSeed(s: string) {
   return h >>> 0;
 }
 
+/** Random numbers (0..1) that are the same every time for the same text. */
+export const seededRandom = (text: string) => mulberry32(strToSeed(text));
+
 /**
  * What a seat rolls in a given round (0 = first roll, then one per tie). Fixed
  * by the match's seed, so the die on screen can know where to land before the
@@ -43,7 +46,7 @@ export function rollValue(
 ): number {
   const salt =
     round > 0 ? `TB-${seat}-${round}` : `${isBot ? 'B' : 'H'}-${seat}`;
-  return 1 + Math.floor(mulberry32(strToSeed(`${rngSeed}-${salt}`))() * 6);
+  return 1 + Math.floor(seededRandom(`${rngSeed}-${salt}`)() * 6);
 }
 
 /** Groups of seats whose rolls are the same all the way: they roll again. */

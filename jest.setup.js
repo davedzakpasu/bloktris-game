@@ -13,6 +13,9 @@ jest.mock('./src/sfx', () => ({
   playPlace: jest.fn(),
   playInvalid: jest.fn(),
   playStart: jest.fn(),
+  playTurn: jest.fn(),
+  playOut: jest.fn(),
+  playWin: jest.fn(),
 }));
 
 // Haptics call native modules; record the calls instead.

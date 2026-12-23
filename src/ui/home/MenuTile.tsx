@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { hapticPlace } from '../../haptics';
+import { useFocusRing } from '../../helpers/useFocusRing';
 import { shadow } from '../../helpers/shadow';
 import { FONTS } from '../fonts';
 import { usePalette } from '../theme';
@@ -21,6 +22,8 @@ type Props = {
   /** A second line under the label. */
   detail?: string;
   icon: React.ReactNode;
+  /** Something to notice, at the end of the tile. */
+  mark?: React.ReactNode;
   onPress: () => void;
   primary?: boolean;
   /** Lower, for short windows. */
@@ -32,11 +35,13 @@ export const MenuTile: React.FC<Props> = ({
   label,
   detail,
   icon,
+  mark,
   onPress,
   primary = false,
   dense = false,
 }) => {
   const pal = usePalette();
+  const { ring, props } = useFocusRing();
   const down = useRef(new Animated.Value(0)).current;
   const press = (toValue: number) =>
     Animated.timing(down, {
@@ -54,16 +59,14 @@ export const MenuTile: React.FC<Props> = ({
       }}
       onPressIn={() => press(DEPTH - PRESSED)}
       onPressOut={() => press(0)}
-      style={(state) => {
-        // react-native-web adds hovered/focused to the press state.
-        const { focused } = state as typeof state & { focused?: boolean };
-        return [
-          styles.tile,
-          focused && [styles.focusRing, { outlineColor: pal.accentText }],
-        ];
-      }}
+      style={[
+        styles.tile,
+        ring && [styles.focusRing, { outlineColor: pal.accentText }],
+      ]}
+      {...props}
     >
       {(state) => {
+        // react-native-web adds `hovered` to the press state.
         const { hovered } = state as typeof state & { hovered?: boolean };
         return (
           <>
@@ -112,6 +115,7 @@ export const MenuTile: React.FC<Props> = ({
                   </Text>
                 )}
               </View>
+              {mark}
             </Animated.View>
           </>
         );
@@ -137,6 +141,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   faceDense: {
+    gap: 6,
     minHeight: 46,
     paddingVertical: 2,
   },

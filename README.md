@@ -14,12 +14,14 @@ your own at a corner, never along an edge, so each move opens new lanes for
 you and closes them for everyone else. Play against three bots, or pass the
 device around for a four-player hot-seat game.
 
-![A match in progress on desktop: the held piece hovers over the board with its preview, legal spots are ringed](docs/screenshots/desktop-match.png)
+![A match in progress on desktop: the held piece on the board, with rings on the corners it can reach](docs/screenshots/desktop-match.png)
 
-- 🎲 **Dice roll for turn order**: tap to throw a die that tumbles and bounces
-  like a real one; the highest roll plays blue and goes first.
-- 🤖 **Three bots** that hunt for open corners, or **four-player hot-seat**.
-- 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands.
+- 🎲 **Dice roll for turn order**: the dice tumble across the board and
+  bounce like real ones; the highest roll plays blue and goes first.
+- 🤖 **Three bots** at three levels (Easy, Normal, Hard), or **four-player
+  hot-seat**.
+- 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands,
+  and you can line up your next one while the bots play.
 - 💾 **Auto-save**: close the tab or the app and pick the match up again.
 - ♿ **Not colour-only**: every colour also has a shape (blue ●, yellow ▲,
   red ✕, green ◆).
@@ -32,7 +34,7 @@ Built on Expo SDK 58, React Native 0.88, React 19.3 and TypeScript.
 | --------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- |
 | ![Turn-order dice roll](docs/screenshots/desktop-dice-roll.png) | ![The How to play dialog](docs/screenshots/desktop-how-to-play.png) | ![Final scores](docs/screenshots/desktop-game-over.png) |
 
-On a phone the palette becomes a tray under the board:
+On a phone the pieces lie in a tray under the board:
 
 | Home                                                                                 | Your turn                                                                              | How to play                                                                                 | Dice roll                                                                               |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -51,31 +53,36 @@ On a phone the palette becomes a tray under the board:
 | **End**          | The game ends when nobody can move.                                                                                      |
 | **Scoring**      | −1 per square you still hold, +15 for placing all 21 pieces, +5 more if the single square went last. Highest score wins. |
 
-The in-game **How to play** screen (the ⓘ button) shows the rules with
+The in-game **How to play** screen (the ? button) shows the rules with
 diagrams; it opens by itself on your first game.
 
 ### Controls
 
 | Action        | Mouse (web)                     | Touch                                                     | Keyboard (web)    |
 | ------------- | ------------------------------- | --------------------------------------------------------- | ----------------- |
-| Pick a piece  | Click it in the palette         | Tap it in the palette                                     |                   |
-| Move it       | The preview follows the cursor  | Tap a spot to move the preview there, or drag to slide it |                   |
+| Pick a piece  | Click it in the tray            | Tap it in the tray, or drag it onto the board             |                   |
+| Move it       | The preview follows the cursor  | Tap a spot to move the preview there, or drag to slide it | Arrow keys        |
 | Place it      | Click the preview, or **Place** | Tap the preview, or **Place**                             | `Enter` / `Space` |
 | Rotate / flip | **Rotate** / **Flip**           | **Rotate** / **Flip**                                     | `R` / `F`         |
-| Put it back   | **Cancel**                      | **Cancel**                                                | `Esc`             |
+| Put it back   | **Put it back**                 | **Put it back**                                           | `Esc`             |
 
-Rings on the board mark the spots where a piece can go on your turn.
+Rings mark the corners where the piece in your hand can go: tap or click one
+and the piece moves there, turned if it has to be. Faded pieces in the tray fit
+nowhere any more.
+
+**Easy**, **Normal** or **Hard** bots are chosen on the home menu, under _Play vs
+3 bots_, or after a match. A match keeps the level it began with; a saved one
+against Hard bots has a flame on its **Resume** button.
 
 A match is saved on the device automatically once the dice roll is done. The
-house button in the top bar goes back to the home screen, where **Resume
+house button goes back to the home screen, where **Resume
 match** picks it up again. Starting a new game asks before replacing a saved
 match, and **Back to menu** during the dice roll keeps the old one.
 
-**Settings**, on the home menu and in the top bar, turns sound and (on phones)
-vibration on or off.
+**Settings**, on the home menu and at the top of a match, turns sound and (on
+phones) vibration on or off.
 
-The version is shown in the top bar and in **About** (what's new, send feedback),
-which opens from the foot of the home menu.
+The version is shown in **About** (what's new, send feedback), which opens from the foot of the home menu.
 
 ## Getting started
 
@@ -169,8 +176,14 @@ npm run format           # Prettier
 
 ### Releases
 
-Set the new version in `app.json` and `package.json` (run `npm install` to
-update `package-lock.json`). When that reaches `master` and the website is
+```powershell
+npm run version:bump     # after committing, before opening the pull request
+```
+
+It works out the version from the commits since the last release (`feat:` a
+minor one, `fix:` or `perf:` a patch, `feat!:` a major one, anything else none)
+and writes it to `app.json`, `package.json` and `package-lock.json`. CI fails a
+pull request whose version is behind. When a new version reaches `master` and the website is
 deployed, CI sees that the version has no tag yet and runs
 [`release.yml`](.github/workflows/release.yml), which creates the tag
 (`v1.2.0`) and its GitHub release with the web bundle attached. Merges that
@@ -193,23 +206,26 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── pieces.ts             # The 21 pieces and their orientations
 │   ├── shape.ts              # Rotate / flip / normalise piece shapes
 │   ├── rules.ts              # Legal moves, corners, game over
-│   ├── bots.ts               # Bot move search and scoring heuristics
+│   ├── bots.ts               # The bots and their three levels
+│   ├── placements.ts         # Every legal placement, fast (bots, hints)
+│   ├── bestScore.ts          # Best score per bot level, saved per device
 │   ├── GameProvider.tsx      # useReducer store, auto-save and load
 │   ├── state/                # Reducer (all actions) and scoring helpers
 │   ├── appInfo.ts            # Version (from app.json), feedback and release links
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
-│   ├── settings.ts           # Sound and vibration switches, saved per device
+│   ├── settings.ts           # Sound, vibration and bot level, saved per device
 │   ├── sfx.ts, haptics.ts    # Sound (expo-audio) and vibration (expo-haptics)
 │   └── ui/
 │       ├── HUD.tsx           # Game screen
-│       ├── Board.tsx         # Board, ghost preview, legal-spot hints
-│       ├── PiecePalette.tsx  # Piece picker
+│       ├── Board.tsx         # The match board and its input
+│       ├── board/            # Placed and flying pieces, preview
+│       ├── Tray.tsx          # The pieces in hand
 │       ├── HelpModal.tsx     # "How to play"
 │       ├── home/             # Home screen and its 3D board
-│       ├── diceRoll/         # Turn-order dice overlay
+│       ├── diceRoll/         # Turn-order dice, thrown on the board
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts
-├── tests/                    # Component tests (HUD, dice prompt, save/resume, home menu, About, settings)
+├── tests/                    # Component tests (HUD, dice roll, save/resume, home menu, About, settings)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images
 ```

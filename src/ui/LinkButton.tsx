@@ -8,11 +8,14 @@ export const LinkButton: React.FC<{
   onPress: () => void;
   /** For a row of links: no underline, closer together. */
   menu?: boolean;
-}> = ({ label, onPress, menu = false }) => {
+  /** What it does, for screen readers. */
+  hint?: string;
+}> = ({ label, onPress, menu = false, hint }) => {
   const pal = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={hint}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,

@@ -79,16 +79,32 @@ describe('settings', () => {
     await flush();
     const app = restart();
     await app.loadSettings();
-    expect(app.getSettings()).toEqual({ sound: false, vibration: true });
+    expect(app.getSettings()).toEqual({
+      sound: false,
+      vibration: true,
+      botLevel: 'normal',
+    });
+  });
+
+  it('remembers how well the bots play', async () => {
+    restart().setSetting('botLevel', 'hard');
+    await flush();
+    const app = restart();
+    await app.loadSettings();
+    expect(app.getSettings().botLevel).toBe('hard');
   });
 
   it('keeps everything on when the save is unreadable', async () => {
     jest.spyOn(console, 'debug').mockImplementation(() => {});
-    for (const bad of ['{nope', '7', '{"sound":"x"}']) {
+    for (const bad of ['{nope', '7', '{"sound":"x","botLevel":"x"}']) {
       await AsyncStorage.setItem(KEY, bad);
       const app = restart();
       await app.loadSettings();
-      expect(app.getSettings()).toEqual({ sound: true, vibration: true });
+      expect(app.getSettings()).toEqual({
+        sound: true,
+        vibration: true,
+        botLevel: 'normal',
+      });
     }
   });
 
@@ -122,6 +138,7 @@ describe('Settings dialog', () => {
     expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual({
       sound: false,
       vibration: true,
+      botLevel: 'normal',
     });
 
     fireEvent.press(screen.getByText('Close'));

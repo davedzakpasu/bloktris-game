@@ -30,6 +30,9 @@ export type PieceId =
   | 'Y5'
   | 'Z5';
 
+/** How well the bots play. */
+export type BotLevel = 'easy' | 'normal' | 'hard';
+
 export interface PieceDef {
   id: PieceId;
   cells: Coord[]; // minimal footprint
@@ -60,6 +63,9 @@ export interface MatchMeta {
 
   /** Seed to drive deterministic RNG for dice animation & order resolution. */
   rngSeed?: string;
+
+  /** How well this match's bots play; fixed when it starts. */
+  botLevel?: BotLevel;
 
   /** True while we are in the interactive roll phase (before reordering players). */
   rollPending?: boolean;

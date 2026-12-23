@@ -293,6 +293,21 @@ describe('saved games (HYDRATE)', () => {
     expect(isResumable(s)).toBe(true);
   });
 
+  it('keeps how the bots play, and drops a level it does not know', () => {
+    const started = reducer(initial, {
+      type: 'START',
+      humans: 1,
+      botLevel: 'hard',
+    });
+    expect(started.meta?.botLevel).toBe('hard');
+    const save = (botLevel: string) => ({
+      ...midGame(),
+      meta: { ...midGame().meta, botLevel },
+    });
+    expect(hydrate(save('easy')).meta?.botLevel).toBe('easy');
+    expect(hydrate(save('brutal')).meta?.botLevel).toBeUndefined();
+  });
+
   it('never replaces a match that has already started', () => {
     const started = afterRoll();
     expect(reducer(started, { type: 'HYDRATE', payload: midGame() })).toBe(
