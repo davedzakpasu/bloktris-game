@@ -1,5 +1,5 @@
-import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { getSettings } from './settings';
+import { loadSound, type PlaySound } from './soundPlayer';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles assets via require() */
 const SOURCES = {
@@ -20,13 +20,13 @@ const SOURCES = {
 
 type Cue = keyof typeof SOURCES;
 
-// One reusable player per cue: created once, rewound on every play.
-const players: Partial<Record<Cue, AudioPlayer | null>> = {};
+// Each cue is loaded once and played many times.
+const players: Partial<Record<Cue, PlaySound | null>> = {};
 
-function playerFor(cue: Cue): AudioPlayer | null {
+function playerFor(cue: Cue): PlaySound | null {
   if (players[cue] === undefined) {
     try {
-      players[cue] = createAudioPlayer(SOURCES[cue]);
+      players[cue] = loadSound(SOURCES[cue]);
     } catch (e) {
       // Sound is optional: never let audio failures break the game.
       console.debug(`[sfx] could not load "${cue}"`, e);
@@ -38,12 +38,8 @@ function playerFor(cue: Cue): AudioPlayer | null {
 
 async function play(cue: Cue, volume = 1) {
   if (!getSettings().sound) return;
-  const player = playerFor(cue);
-  if (!player) return;
   try {
-    if (player.volume !== volume) player.volume = volume;
-    await player.seekTo(0);
-    player.play();
+    await playerFor(cue)?.(volume);
   } catch (e) {
     console.debug(`[sfx] could not play "${cue}"`, e);
   }
