@@ -16,11 +16,13 @@ export type Quat = [number, number, number, number];
 export type DieFrame = { pos: Vec3; rot: Quat };
 /** A place on the board: x and z. */
 export type Place = [number, number];
+/** A knock on the board: its frame, and how hard it is, from 0 to 1. */
+export type Hit = { at: number; force: number };
 export type DieThrow = {
   /** Poses at FRAME_RATE; the first is the die at rest before the throw. */
   frames: DieFrame[];
-  /** Frames where the die knocks on the board, for haptics. */
-  hits: number[];
+  /** Its knocks on the board, for sound and haptics. */
+  hits: Hit[];
 };
 
 export const FRAME_RATE = 60;
@@ -45,6 +47,7 @@ const DT = 1 / (FRAME_RATE * SUBSTEPS);
 const MAX_FRAMES = FRAME_RATE * 3;
 const SETTLE_FRAMES = 6; // eases out the last fraction of a degree
 const HIT_SPEED = 3; // slower contacts are too soft to feel
+const HARD_SPEED = 14; // about the first landing
 /** About how long a throw keeps its speed, in seconds. */
 const FLIGHT_S = 0.95;
 const HOP_FRAMES = 26;
@@ -143,7 +146,7 @@ function simulate(rand: () => number, from: Place, to: Place): DieThrow | null {
   ];
 
   const frames: DieFrame[] = [{ pos, rot }];
-  const hits: number[] = [];
+  const hits: Hit[] = [];
   let still = 0;
 
   while (frames.length < MAX_FRAMES) {
@@ -195,7 +198,11 @@ function simulate(rand: () => number, from: Place, to: Place): DieThrow | null {
         rot = normQuat(mulQuat(axisAngle(axis, w * DT), rot));
       }
     }
-    if (hardest > HIT_SPEED) hits.push(frames.length);
+    if (hardest > HIT_SPEED)
+      hits.push({
+        at: frames.length,
+        force: Math.min(1, (hardest - HIT_SPEED) / (HARD_SPEED - HIT_SPEED)),
+      });
     frames.push({ pos, rot });
 
     const slow = Math.hypot(...vel) < 0.35 && Math.hypot(...spin) < 0.6;

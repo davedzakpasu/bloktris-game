@@ -4,6 +4,7 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from '../src/GameProvider';
 import { initial, reducer, type Action } from '../src/state/reducer';
+import { playDie } from '../src/sfx';
 import type { GameState } from '../src/types';
 import { HUD } from '../src/ui/HUD';
 
@@ -74,7 +75,9 @@ describe('dice roll on the board', () => {
     fireEvent.press(screen.getByTestId('dice-stage', HIDDEN)); // already rolling
     expect(screen.getByText('Rolling…')).toBeOnTheScreen();
     expect(latest.meta?.rollPending).toBe(true);
+    expect(playDie).not.toHaveBeenCalled(); // still in the air
     settle();
+    expect(playDie).toHaveBeenCalled();
 
     const { order, lastRoll } = play(1, seed)[1].meta!;
     const place = order!.indexOf(0);

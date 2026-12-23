@@ -53,6 +53,18 @@ describe('throwDie', () => {
     }
   });
 
+  it('knocks on the board during the throw, some harder than others', () => {
+    for (const { roll } of throws)
+      for (const { at, force } of roll.hits) {
+        expect(roll.frames[at]).toBeDefined();
+        expect(force).toBeGreaterThan(0);
+        expect(force).toBeLessThanOrEqual(1);
+      }
+    const forces = throws.flatMap((t) => t.roll.hits.map((h) => h.force));
+    expect(Math.min(...forces)).toBeLessThan(0.2);
+    expect(Math.max(...forces)).toBeGreaterThan(0.8);
+  });
+
   it('moves smoothly and never sinks into the board', () => {
     for (const { roll } of throws) {
       roll.frames.forEach((f, i) => {
