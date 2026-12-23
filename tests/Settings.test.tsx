@@ -141,7 +141,7 @@ describe('Settings dialog', () => {
       botLevel: 'normal',
     });
 
-    fireEvent.press(screen.getByText('Close'));
+    fireEvent.press(screen.getByLabelText('Close'));
     expect(screen.queryByLabelText('Sound')).toBeNull();
   });
 });

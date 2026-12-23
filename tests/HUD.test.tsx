@@ -411,7 +411,7 @@ describe('HUD settings', () => {
 
     fireEvent.press(screen.getByLabelText('Settings'));
     expect(screen.getByLabelText('Sound')).toBeOnTheScreen();
-    fireEvent.press(screen.getByText('Close'));
+    fireEvent.press(screen.getByLabelText('Close'));
     expect(screen.queryByLabelText('Sound')).toBeNull();
   });
 });
