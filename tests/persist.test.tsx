@@ -99,10 +99,8 @@ describe('Resume', () => {
     expect(
       await screen.findByLabelText(new RegExp(`^${turnColor}.*playing now$`)),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByText('Pick a piece from the palette to begin.'),
-    ).toBeOnTheScreen();
-    expect(screen.queryByText('Tap to roll the die')).toBeNull();
+    expect(screen.getByText('Lift a piece from the tray.')).toBeOnTheScreen();
+    expect(screen.queryByText('Roll the dice')).toBeNull();
     // The board/controls fade in (they used to stay at opacity 0 on resume).
     // jest runs as iOS, where this fade uses the native driver and the
     // JS-side opacity never changes, so check that the fade-in was started.
@@ -134,11 +132,11 @@ describe('Starting over', () => {
     // Saying no stays on the menu.
     fireEvent.press(screen.getByText('Play vs 3 bots'));
     fireEvent.press(screen.getByText('Keep my match'));
-    expect(screen.queryByText('Tap to roll the die')).toBeNull();
+    expect(screen.queryByText('Roll the dice')).toBeNull();
 
     fireEvent.press(screen.getByText('Play vs 3 bots'));
     fireEvent.press(screen.getByText('New game'));
-    expect(await screen.findByText('Tap to roll the die')).toBeOnTheScreen();
+    expect(await screen.findByText('Roll the dice')).toBeOnTheScreen();
     // The auto-save waits a frame: give it time to (not) run.
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
@@ -155,7 +153,7 @@ describe('Starting over', () => {
   it('starts at once when there is no match to lose', async () => {
     render(<App />);
     fireEvent.press(await screen.findByText('Play vs 3 bots'));
-    expect(await screen.findByText('Tap to roll the die')).toBeOnTheScreen();
+    expect(await screen.findByText('Roll the dice')).toBeOnTheScreen();
     fireEvent.press(screen.getByText('Back to menu'));
     expect(screen.queryByText('Resume match')).toBeNull();
     expect(screen.getByText('Play vs 3 bots')).toBeOnTheScreen();

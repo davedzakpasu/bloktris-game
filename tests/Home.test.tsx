@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
+import { getSettings, setSetting } from '../src/settings';
 import { HomeScreen } from '../src/ui/home/HomeScreen';
 import { HELP_SEEN_KEY } from '../src/ui/hud/useFirstRunHelp';
 
@@ -33,6 +34,7 @@ const reduceMotion = (on: boolean) =>
 beforeEach(() => {
   jest.clearAllMocks();
   reduceMotion(false);
+  setSetting('botLevel', 'normal');
 });
 
 describe('Home menu', () => {
@@ -59,6 +61,27 @@ describe('Home menu', () => {
     fireEvent.press(screen.getByText('Resume match'));
     await waitFor(() => expect(onResume).toHaveBeenCalled());
     expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a saved match against hard bots', () => {
+    renderHome({ canResume: true, resumeLevel: 'hard' });
+    expect(screen.getByText('Hard bots')).toBeOnTheScreen();
+  });
+
+  it('says nothing about bots for a match without any', () => {
+    renderHome({ canResume: true });
+    expect(screen.queryByText(/ bots$/)).toHaveTextContent('Play vs 3 bots');
+  });
+
+  it('offers three levels and keeps the choice', () => {
+    renderHome();
+    const on = (name: string) =>
+      screen.getByLabelText(name).props.accessibilityState.checked;
+    expect(on('Normal bots')).toBe(true);
+    fireEvent.press(screen.getByLabelText('Hard bots'));
+    expect(on('Hard bots')).toBe(true);
+    expect(on('Normal bots')).toBe(false);
+    expect(getSettings().botLevel).toBe('hard');
   });
 
   it('starts at once under reduced motion', async () => {

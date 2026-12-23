@@ -1,231 +1,332 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Animated,
+  GestureResponderEvent,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useGame } from '../GameProvider';
-import { clearMatch } from '../persist';
 import { BOARD_SIZE } from '../constants';
-import { isLegalMove, playableAnchors } from '../rules';
+import { useGame } from '../GameProvider';
 import { hapticInvalid, hapticPlace } from '../haptics';
-import { playInvalid, playPlace, playStart } from '../sfx';
-import { flipH, rotate90 } from '../shape';
-import type { PieceId, PlayerId, Shape } from '../types';
+import { useReducedMotion } from '../helpers/useReducedMotion';
+import { clearMatch } from '../persist';
+import { stuckPieces } from '../placements';
+import { getSettings } from '../settings';
+import {
+  playInvalid,
+  playOut,
+  playPlace,
+  playStart,
+  playTurn,
+  playWin,
+} from '../sfx';
+import type { Coord, PieceId, PlacedPiece, PlayerId, Shape } from '../types';
 import { Board } from './Board';
+import { FLIGHT_MS } from './board/flights';
+import { colorName } from './colors';
+import { Confetti } from './Confetti';
+import { DiceStage } from './diceRoll/DiceStage';
+import { RollPanel } from './diceRoll/RollPanel';
 import { HelpModal } from './HelpModal';
-import { GameOverModal } from './hud/GameOverModal';
-import { hudStyles } from './hud/hudStyles';
 import { ConfirmModal } from './hud/ConfirmModal';
-import { PaletteRail } from './hud/PaletteRail';
-import { PieceControls } from './hud/PieceControls';
-import { PlayerStrip } from './hud/PlayerStrip';
-import { ThinkingDots } from './hud/ThinkingDots';
-import { MIN_CELL, NARROW_BLEED, useBoardLayout } from './hud/useBoardLayout';
+import { buttonsArrive, CornerPulse, trayArrives, useDeal } from './hud/deal';
+import { MatchEnd } from './hud/MatchEnd';
+import { MatchHeader } from './hud/MatchHeader';
+import { OutCall } from './hud/OutCall';
+import { PlayerPlates } from './hud/PlayerPlates';
+import { describeResult } from './hud/results';
+import { COLUMN_GAP, MIN_CELL, useBoardLayout } from './hud/useBoardLayout';
 import { useBotTurns } from './hud/useBotTurns';
 import { useDiceRollFlow } from './hud/useDiceRollFlow';
 import { useExitGuard } from './hud/useExitGuard';
 import { markHelpSeen, useFirstRunHelp } from './hud/useFirstRunHelp';
+import { useHeldPiece } from './hud/useHeldPiece';
 import { useKeyboardShortcuts } from './hud/useKeyboardShortcuts';
-import { centerCellFor, clampToBoard, firstLegalNear } from './hudUtils';
-import { PiecePalette } from './PiecePalette';
-import { colorName } from './colors';
-import { FONTS } from './fonts';
-import { usePalette } from './theme';
+import { useOuts } from './hud/useOuts';
+import { dragLift, ghostTopLeft } from './hudUtils';
+import { FlipIcon } from './icons/iconsFlip';
+import { RotateIcon } from './icons/icons';
+import { LinkButton } from './LinkButton';
 import { SettingsModal } from './SettingsModal';
-import { TopBar } from './TopBar';
+import { Table } from './Table';
+import { usePalette } from './theme';
+import { TileButton } from './TileButton';
+import { Tray } from './Tray';
 
-type Cell = { x: number; y: number };
-type Pending = { pieceId: PieceId; shape: Shape };
+/** The last piece is seen on the board before the result comes up. */
+const END_PAUSE_MS = 500;
+const NO_PIECES: PieceId[] = [];
 
 /**
- * The game screen: wires the board, the piece palette and the controls to
- * the game state. Bot turns, the dice roll, leaving and keyboard shortcuts
- * live in hooks under ./hud.
+ * The game screen: wires the board, the tray and the controls to the game
+ * state. Bot turns, the held piece, the dice roll, leaving and keyboard
+ * shortcuts live in hooks under ./hud.
  */
 export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const { state, dispatch } = useGame();
   const pal = usePalette();
+  const reduceMotion = useReducedMotion();
+  const matchId = state.meta?.matchId;
 
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [ghostCell, setGhostCell] = useState<Cell | null>(null);
-  const [railOpen, setRailOpen] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Something to read or set: the bots and the keys wait. */
+  const reading = helpOpen || settingsOpen;
   const [confirmPassOpen, setConfirmPassOpen] = useState(false);
+  /** The player is out and went straight to the result. */
+  const [skipping, setSkipping] = useState(false);
+  /** A line that stays until the player does something else. */
+  const [note, setNote] = useState('');
 
-  const { isWide, cell, boardPx, paddingTop, hudHeight, onBoardAreaLayout } =
-    useBoardLayout();
-  useBotTurns(state, dispatch);
+  const layout = useBoardLayout();
+  const { isWide, cell, rim, onBoardAreaLayout } = layout;
 
-  // Board/controls fade-and-scale in.
-  const introA = React.useRef(new Animated.Value(0)).current;
-  const playIntro = useCallback(() => {
-    introA.setValue(0);
+  const dice = useDiceRollFlow({
+    still: !!reduceMotion,
+    blocked: reading,
+    onStart: playStart,
+    onExitHome,
+  });
+  const { deal, dealing } = useDeal(!!dice, !!reduceMotion);
+  const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
+    useExitGuard(state, onExitHome);
+
+  // A match under way eases in when it opens. A new one is there at once: the
+  // empty board the home camera moved over, with the dice on it.
+  const introA = useRef(new Animated.Value(dice ? 1 : 0)).current;
+  useEffect(() => {
+    if (dice) return;
     Animated.timing(introA, {
       toValue: 1,
       duration: 420,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [introA]);
+  }, []);
 
-  const { preGameOverlayUp, overlay: rollOverlay } = useDiceRollFlow(() => {
-    playStart();
-    playIntro();
-  }, onExitHome);
-
-  const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
-    useExitGuard(state, onExitHome);
-
+  // ---------- who plays ----------
   const cur = state.players[state.current];
   const isVsBots = state.players.some((p) => p.isBot);
-  // Whose pieces the palette shows: against bots always the human's (greyed
-  // out on a bot's turn); in hot-seat whoever's turn it is.
-  const paletteOwner: PlayerId | null = isVsBots
+  /** The one human against bots; nobody in particular on a shared device. */
+  const you: PlayerId | null = isVsBots
     ? (state.players.find((p) => !p.isBot)?.id ?? null)
-    : (cur?.id ?? null);
+    : null;
+  /** Whose pieces are in the tray. */
+  const me = you ?? state.current;
+  const mine = state.players[me];
+  const live = !dice && !state.winnerIds;
+  const playing = live && !!mine?.active;
+  const myTurn = playing && state.current === me;
+  const animate = reduceMotion === false && !skipping;
 
-  // Humans may only pick, move, place or skip on their own turn of a live match.
-  const inputLocked = preGameOverlayUp || !!cur?.isBot || !!state.winnerIds;
-  const inputLockedRef = React.useRef(inputLocked);
-  inputLockedRef.current = inputLocked;
+  // Until a bot's piece is down it is still their turn on screen.
+  const [landed, setLanded] = useState(state.history.length);
+  const last = state.history[state.history.length - 1];
+  const inAir =
+    animate &&
+    state.history.length > landed &&
+    state.players[last.player]?.isBot
+      ? last.player
+      : null;
+  const shown = inAir ?? state.current;
+  // Their count and "Out" wait for it too.
+  const seen = useRef(state);
+  if (inAir === null) seen.current = state;
 
-  // A piece picked on one turn must not carry over to the next player.
+  const { outs, calling } = useOuts(state, live, inAir === null);
+  useBotTurns(state, dispatch, {
+    fast: skipping,
+    calling,
+    paused: reading || dealing,
+  });
   useEffect(() => {
-    setPending(null);
-  }, [state.current]);
-
-  // Mount-only: fade the board in when the HUD opens on a live match (Resume,
-  // or returning from Home). A fresh match fades in when its dice results are
-  // dismissed instead.
+    setSkipping(false);
+    setNote('');
+    setLanded(state.history.length);
+  }, [matchId]);
   useEffect(() => {
-    if (!preGameOverlayUp) playIntro();
-  }, []);
+    if (outs.length && !skipping) playOut();
+  }, [outs]);
 
-  // --- piece selection and placement ---
-  const handleChoose = useCallback(
-    (pieceId: PieceId, shape: Shape) => {
-      setPending({ pieceId, shape });
-      setGhostCell(
-        firstLegalNear(state, state.current, shape, centerCellFor(shape)),
-      );
-    },
-    [state],
+  useEffect(() => setNote(''), [state.current]);
+
+  // ---------- the held piece ----------
+  const hand = useHeldPiece(state, me, playing);
+  const { held, corners, legal, pick, drop, moveTo, toCorner } = hand;
+  const stuck = useMemo(
+    () => (live && state.players[me] ? stuckPieces(state, me) : NO_PIECES),
+    [live, state.players, state.board, me],
   );
-
-  const transform = (fn: (s: Shape) => Shape) =>
-    setPending((p) => {
-      if (!p) return p;
-      const shape = fn(p.shape);
-      setGhostCell((gc) => gc && clampToBoard(shape, gc));
-      return { ...p, shape };
-    });
-  const rotate = () => transform(rotate90);
-  const flip = () => transform(flipH);
-  const cancel = () => setPending(null);
-
-  // Pointer moves arrive on every mouse/finger move; only re-render when the
-  // ghost actually lands on another cell.
-  const onGhostMove = useCallback((c: Cell) => {
-    if (inputLockedRef.current) return;
-    setGhostCell((prev) =>
-      prev && prev.x === c.x && prev.y === c.y ? prev : c,
-    );
-  }, []);
-
   const ghost = useMemo(
-    () =>
-      pending && ghostCell ? { shape: pending.shape, at: ghostCell } : null,
-    [pending, ghostCell],
+    () => held && { shape: held.shape, at: held.at },
+    [held],
   );
+  // While a bot plays, only the corners for the piece being lined up show.
+  const hints = held || myTurn ? corners : undefined;
 
-  const canPlaceHere =
-    !!ghost && isLegalMove(state, state.current, ghost.shape, ghost.at);
-
-  // Dots on the cells where the player can start a move, on their turn.
-  const hints = useMemo(
-    () =>
-      inputLocked
-        ? undefined
-        : playableAnchors(state.players, state.current, state.board),
-    [inputLocked, state.players, state.current, state.board],
-  );
-
-  const placeAtGhost = () => {
-    if (!pending || !ghostCell || inputLocked || !canPlaceHere) {
+  const place = () => {
+    if (!held || (legal && !myTurn)) return; // lined up for the next turn
+    if (!legal) {
       playInvalid();
       hapticInvalid();
       return;
     }
-    dispatch({
-      type: 'PLACE',
-      pid: state.current,
-      pieceId: pending.pieceId,
-      shape: pending.shape,
-      at: ghostCell,
-    });
-    playPlace();
-    hapticPlace();
-    setPending(null);
+    dispatch({ type: 'PLACE', pid: me, ...held });
+    setNote('');
+    drop();
   };
 
-  // Board clicks on the preview place it; the Board is memoized, so it gets
-  // a stable callback that calls the latest placeAtGhost.
-  const placeRef = React.useRef(placeAtGhost);
-  placeRef.current = placeAtGhost;
-  const onGhostConfirm = useCallback(() => placeRef.current(), []);
+  // The board and the tray are memoized, so they get callbacks that stay the
+  // same and look up what is current.
+  const latest = useRef({
+    place,
+    held,
+    legal,
+    stuck,
+    playing,
+    cell,
+    skipping,
+    moves: state.history.length,
+  });
+  latest.current = {
+    place,
+    held,
+    legal,
+    stuck,
+    playing,
+    cell,
+    skipping,
+    moves: state.history.length,
+  };
+
+  const onGhostConfirm = useCallback(
+    (point: Coord) => {
+      const { legal: ok, place: put } = latest.current;
+      if (ok || !toCorner(point)) put();
+    },
+    [toCorner],
+  );
+  const onPick = useCallback(
+    (id: PieceId, shape: Shape) => {
+      const now = latest.current;
+      if (!now.playing) return;
+      if (now.stuck.includes(id)) {
+        playInvalid();
+        setNote('That piece fits nowhere any more.');
+        return;
+      }
+      setNote('');
+      pick(id, shape);
+    },
+    [pick],
+  );
+
+  // A piece pulled out of the tray follows the finger over the board.
+  const cells = useRef<React.ComponentRef<typeof View>>(null);
+  const origin = useRef<Coord | null>(null);
+  const measureBoard = () =>
+    cells.current?.measure((_x, _y, _w, _h, x, y) => {
+      origin.current = { x: x + rim, y: y + rim };
+    });
+  const onDrag = useCallback(
+    ({ pageX, pageY }: { pageX: number; pageY: number }, touch: boolean) => {
+      const { held: h, cell: c } = latest.current;
+      const o = origin.current;
+      if (!h || !o) return;
+      const lift = touch ? dragLift(h.shape, c) : 0;
+      moveTo(ghostTopLeft(h.shape, pageX - o.x, pageY - o.y - lift, c));
+    },
+    [moveTo],
+  );
+
+  const onLand = useCallback((move: PlacedPiece) => {
+    setLanded(latest.current.moves);
+    if (latest.current.skipping) return;
+    playPlace();
+    if (!playersRef.current[move.player]?.isBot) hapticPlace();
+  }, []);
+  const playersRef = useRef(state.players);
+  playersRef.current = state.players;
+
+  // A chime when the bots are done.
+  const called = myTurn && inAir === null;
+  const wasMyTurn = useRef(called);
+  useEffect(() => {
+    if (called && !wasMyTurn.current && isVsBots && state.history.length)
+      playTurn();
+    wasMyTurn.current = called;
+  }, [called]);
 
   // With a dialog open, keys such as Enter belong to its buttons.
-  const dialogOpen =
-    helpOpen || settingsOpen || confirmExitOpen || confirmPassOpen;
   useKeyboardShortcuts({
-    enabled: !inputLocked && !dialogOpen,
-    hasPiece: !!pending,
-    hasGhost: !!ghostCell,
-    onRotate: rotate,
-    onFlip: flip,
-    onPlace: placeAtGhost,
-    onCancel: cancel,
+    enabled: playing && !reading && !confirmExitOpen && !confirmPassOpen,
+    hasPiece: !!held,
+    hasGhost: !!held,
+    onRotate: hand.rotate,
+    onFlip: hand.flip,
+    onPlace: place,
+    onCancel: drop,
+    onMove: hand.nudge,
   });
 
   // Passing is permanent (the player is out for the rest of the match), so it
   // asks first.
   const confirmPass = () => {
     setConfirmPassOpen(false);
-    if (inputLockedRef.current) return;
-    setPending(null);
-    dispatch({ type: 'SKIP', pid: state.current });
+    if (!myTurn) return;
+    drop();
+    dispatch({ type: 'SKIP', pid: me });
   };
 
-  // --- end of match ---
-  const restart = async () => {
+  // ---------- the end ----------
+  const [ended, setEnded] = useState(!!state.winnerIds);
+  useEffect(() => {
+    const finish = () => {
+      setEnded(true);
+      if (you === null || describeResult(state, you).won) playWin();
+    };
+    if (!state.winnerIds) {
+      setEnded(false);
+    } else if (!ended) {
+      if (!animate) finish();
+      else {
+        const t = setTimeout(finish, FLIGHT_MS + END_PAUSE_MS);
+        return () => clearTimeout(t);
+      }
+    }
+  }, [state.winnerIds]);
+
+  const forget = async () => {
     try {
       await clearMatch();
     } catch (e) {
       console.debug('[HUD] clearMatch failed:', e);
     }
-    const humans = state.players.filter((p) => !p.isBot).length as 1 | 4;
-    dispatch({ type: 'START', humans });
-    setPending(null);
   };
-
-  const goToMainMenu = onExitHome
+  const rematch = async () => {
+    await forget();
+    dispatch({
+      type: 'START',
+      humans: isVsBots ? 1 : 4,
+      botLevel: getSettings().botLevel,
+    });
+  };
+  const goHome = onExitHome
     ? async () => {
-        try {
-          await clearMatch();
-        } catch (e) {
-          console.debug('[HUD] clearMatch failed:', e);
-        }
+        await forget();
         onExitHome();
       }
     : undefined;
 
   // Web: stop the page scrolling behind overlays.
-  const anyOverlayUp =
-    preGameOverlayUp || confirmExitOpen || confirmPassOpen || !!state.winnerIds;
+  const anyOverlayUp = confirmExitOpen || confirmPassOpen;
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const prev = document.body.style.overflow;
@@ -236,19 +337,39 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   }, [anyOverlayUp]);
 
   // First game on this device: explain the rules once the match is live.
-  useFirstRunHelp(!preGameOverlayUp && !state.winnerIds, () =>
-    setHelpOpen(true),
-  );
+  useFirstRunHelp(live && !dealing, () => setHelpOpen(true));
   const closeHelp = () => {
     setHelpOpen(false);
     markHelpSeen();
   };
 
-  const owner = paletteOwner === null ? undefined : state.players[paletteOwner];
-  const paletteTitle = () => {
-    if (preGameOverlayUp || !owner) return 'Rolling…';
-    const who = isVsBots ? 'Your pieces' : `${colorName(owner.color)}'s pieces`;
-    return `${who} · ${owner.remaining.length} left`;
+  // ---------- words ----------
+  const title =
+    dice || !cur
+      ? 'Who goes first?'
+      : state.winnerIds
+        ? 'Final scores'
+        : shown === you
+          ? 'Your turn'
+          : `${colorName(state.players[shown].color)}’s turn`;
+  const hint = () => {
+    if (!live) return '';
+    if (!mine?.active) return 'You are out. The bots play on.';
+    if (held) {
+      if (legal)
+        return myTurn
+          ? isWide
+            ? 'Click to put it down.'
+            : 'Tap the piece to put it down.'
+          : 'Ready for your next turn.';
+      return corners.length
+        ? 'It doesn’t fit there. Try one of the rings.'
+        : 'It fits nowhere any more.';
+    }
+    if (note) return note;
+    return myTurn
+      ? 'Lift a piece from the tray.'
+      : 'You can line up your next piece now.';
   };
 
   const introStyle = {
@@ -263,123 +384,207 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     ],
   };
 
-  const board = (
-    <Board
-      cellSize={cell}
-      ghost={ghost}
-      onGhostMove={onGhostMove}
-      onGhostConfirm={onGhostConfirm}
-      hints={hints}
-    />
+  const top = (
+    <>
+      <MatchHeader
+        title={title}
+        player={live ? shown : undefined}
+        wide={isWide}
+        tight={layout.tight}
+        onHelp={() => setHelpOpen(true)}
+        onSettings={() => setSettingsOpen(true)}
+        onLeave={dice?.cancel ?? (ended && goHome ? goHome : requestExit)}
+      />
+      {/* Phones keep the room for them, so the board stays where it is. */}
+      {!ended && !(dice && isWide) && (
+        <PlayerPlates
+          state={seen.current}
+          turn={live && !dealing ? shown : null}
+          wide={isWide}
+          tight={!isWide && layout.tight}
+          hidden={!!dice}
+          deal={deal}
+        />
+      )}
+    </>
   );
   const controls = (
-    <PieceControls
-      hasPiece={!!pending}
-      canPlace={canPlaceHere}
-      onRotate={rotate}
-      onFlip={flip}
-      onPlace={placeAtGhost}
-      onCancel={cancel}
-      pointVerb={isWide ? 'Click' : 'Tap'}
-      vertical={isWide && !railOpen}
-    />
+    <>
+      <Animated.View style={[styles.hintRow, trayArrives(deal, isWide)]}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.hint, { color: pal.quiet }]}
+        >
+          {hint()}
+        </Text>
+        {held ? (
+          <LinkButton label="Put it back" onPress={drop} />
+        ) : (
+          myTurn && (
+            <LinkButton
+              label="Pass"
+              hint="Sit out the rest of the match"
+              onPress={() => setConfirmPassOpen(true)}
+            />
+          )
+        )}
+      </Animated.View>
+      <Animated.View
+        style={[isWide && styles.trayWide, trayArrives(deal, isWide)]}
+      >
+        <Tray
+          player={me}
+          // Before the roll nobody has a colour yet.
+          pieces={(!dice && mine?.remaining) || NO_PIECES}
+          stuck={stuck}
+          heldId={held?.pieceId ?? null}
+          layout={isWide ? 'grid' : layout.short ? 1 : 2}
+          onPick={onPick}
+          onPutBack={drop}
+          onDrag={onDrag}
+          deal={deal}
+        />
+      </Animated.View>
+      <Animated.View style={[styles.buttons, buttonsArrive(deal, isWide)]}>
+        {live && !mine?.active ? (
+          <TileButton
+            label={skipping ? 'Playing it out…' : 'Skip to the result'}
+            disabled={skipping}
+            onPress={() => setSkipping(true)}
+          />
+        ) : (
+          <>
+            <TileButton
+              label="Rotate"
+              disabled={!held}
+              icon={(color) => <RotateIcon size={20} color={color} />}
+              onPress={hand.rotate}
+            />
+            <TileButton
+              label="Flip"
+              disabled={!held}
+              icon={(color) => <FlipIcon size={20} color={color} />}
+              onPress={hand.flip}
+            />
+            <TileButton
+              primary
+              grow={1.35}
+              label="Place"
+              disabled={!legal || !myTurn}
+              onPress={place}
+            />
+          </>
+        )}
+      </Animated.View>
+    </>
   );
-  // The board takes whatever space is left; useBoardLayout sizes it to fit.
-  const boardArea = (
-    <View
-      style={[styles.boardArea, !isWide && styles.boardAreaNarrow]}
-      onLayout={onBoardAreaLayout}
-    >
-      <Animated.View style={introStyle}>{board}</Animated.View>
-    </View>
-  );
-  const turnName = cur ? colorName(cur.color) : '';
 
   return (
-    <View style={[styles.container, { paddingTop, height: hudHeight }]}>
-      <TopBar
-        onSettingsPress={() => setSettingsOpen(true)}
-        onHelpPress={() => setHelpOpen(true)}
-        onLeavePress={requestExit}
-      />
-      <View style={styles.turnRow}>
-        {preGameOverlayUp || !cur ? (
-          <Text style={[styles.turnText, { color: pal.text }]}>
-            Rolling for order…
-          </Text>
-        ) : state.winnerIds ? (
-          <Text style={[styles.turnText, { color: pal.text }]}>Game over</Text>
-        ) : (
-          <View style={styles.turnLine}>
-            <Text style={[styles.turnText, { color: pal.text }]}>
-              <Text
-                style={[{ color: pal.player[cur.id].fill }, hudStyles.display]}
-              >
-                {turnName}
-              </Text>
-              {cur.isBot
-                ? ' (bot) is thinking'
-                : isVsBots
-                  ? ' (you): your turn'
-                  : "'s turn"}
-            </Text>
-            {/* Its own view: phones can't animate part of a text. */}
-            {cur.isBot && (
-              <ThinkingDots style={[styles.turnText, { color: pal.text }]} />
+    <View
+      style={[
+        styles.screen,
+        isWide && styles.screenWide,
+        layout.padding,
+        { height: layout.hudHeight },
+      ]}
+      onStartShouldSetResponderCapture={(e: GestureResponderEvent) => {
+        // Know where the board is before a piece can be pulled over it.
+        if (e.nativeEvent) measureBoard();
+        return false;
+      }}
+    >
+      <View style={styles.table}>
+        <Table width={layout.width} height={layout.hudHeight} />
+      </View>
+      {!isWide && <View style={styles.stack}>{top}</View>}
+      {/* The board takes whatever space is left; useBoardLayout fits it. */}
+      <View
+        style={[styles.boardArea, !isWide && styles.boardAreaNarrow]}
+        onLayout={onBoardAreaLayout}
+      >
+        <Animated.View style={introStyle}>
+          <View ref={cells} collapsable={false}>
+            <Board
+              cellSize={cell}
+              rim={rim}
+              me={me}
+              ghost={ghost}
+              onGhostMove={moveTo}
+              onGhostConfirm={onGhostConfirm}
+              onSpot={toCorner}
+              hints={hints}
+              animate={animate}
+              onLand={onLand}
+              winners={ended ? state.winnerIds : null}
+            />
+            {dealing && live && !reduceMotion && (
+              <View style={[styles.dice, { left: rim, top: rim }]}>
+                <CornerPulse deal={deal} player={me} cell={cell} />
+              </View>
+            )}
+            {dice && (
+              <View style={[styles.dice, { left: rim, top: rim }]}>
+                <DiceStage
+                  key={matchId}
+                  size={cell * BOARD_SIZE}
+                  cell={cell}
+                  {...dice.stage}
+                />
+              </View>
             )}
           </View>
-        )}
-        {!inputLocked && (
-          <Pressable
-            onPress={() => setConfirmPassOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Pass: sit out the rest of the game"
-            style={[styles.passButton, { borderColor: pal.ghostBad }]}
-          >
-            <Text style={[styles.passText, { color: pal.ghostBad }]}>Pass</Text>
-          </Pressable>
+          {!!outs.length && !skipping && live && (
+            <OutCall key={outs.join()} outs={outs} you={you} still={!animate} />
+          )}
+        </Animated.View>
+      </View>
+      <View
+        style={[
+          styles.stack,
+          isWide && [styles.side, { width: layout.sideWidth }],
+          ended && styles.result,
+        ]}
+      >
+        {isWide && top}
+        {ended ? (
+          <MatchEnd
+            key={matchId}
+            you={you}
+            wide={isWide}
+            animate={reduceMotion === false}
+            onRematch={rematch}
+            onHome={goHome}
+          />
+        ) : dice && isWide ? (
+          <RollPanel wide {...dice.panel} />
+        ) : dice ? (
+          <View>
+            {/* As above: the room the controls will take. */}
+            <View
+              aria-hidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.later}
+            >
+              {controls}
+            </View>
+            <View style={StyleSheet.absoluteFill}>
+              <RollPanel wide={false} short={layout.short} {...dice.panel} />
+            </View>
+          </View>
+        ) : (
+          controls
         )}
       </View>
-      {!preGameOverlayUp && <PlayerStrip />}
 
-      {isWide ? (
-        /* Wide: board and controls, with the palette rail beside them */
-        <View style={styles.wideLayout}>
-          <View style={styles.boardColumn}>
-            {boardArea}
-            {railOpen && controls}
+      {/* No party for losing to a bot. Over the board, behind the result. */}
+      {ended &&
+        reduceMotion === false &&
+        !!state.winnerIds &&
+        (you === null || state.winnerIds.includes(you)) && (
+          <View style={styles.party}>
+            <Confetti count={120} />
           </View>
-          <PaletteRail
-            open={railOpen}
-            onToggle={() => setRailOpen((v) => !v)}
-            title={paletteTitle()}
-            height={boardPx}
-            // Collapsed, the rail takes the controls, so the board gets their
-            // height as well as the rail's width.
-            collapsedContent={controls}
-          >
-            <PiecePalette
-              playerId={paletteOwner}
-              onChoose={handleChoose}
-              selectedId={pending?.pieceId ?? null}
-              disabled={inputLocked}
-            />
-          </PaletteRail>
-        </View>
-      ) : (
-        /* Narrow: board, controls, and the pieces in a sideways tray */
-        <>
-          {boardArea}
-          {controls}
-          <PiecePalette
-            layout="row"
-            playerId={paletteOwner}
-            onChoose={handleChoose}
-            selectedId={pending?.pieceId ?? null}
-            disabled={inputLocked}
-          />
-        </>
-      )}
+        )}
 
       <ConfirmModal
         open={confirmExitOpen}
@@ -390,27 +595,21 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         onCancel={cancelExit}
         onConfirm={confirmExit}
       />
-
       <ConfirmModal
         open={confirmPassOpen}
         title="Pass for the rest of the game?"
         message="You won't get another turn this match, and the pieces you still hold count against your score."
         cancelLabel="Keep playing"
         confirmLabel="Pass"
-        confirmColor={pal.ghostBad}
+        confirmColor={pal.dangerFill}
         onCancel={() => setConfirmPassOpen(false)}
         onConfirm={confirmPass}
       />
-
       <HelpModal open={helpOpen} onClose={closeHelp} />
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
       />
-
-      {rollOverlay}
-
-      <GameOverModal onPlayAgain={restart} onMainMenu={goToMainMenu} />
     </View>
   );
 };
@@ -421,43 +620,25 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     // Below this the board would be too small to use: let the page scroll.
-    minHeight: MIN_CELL * BOARD_SIZE,
+    minHeight: MIN_CELL * (BOARD_SIZE + 1),
+    zIndex: 2, // pieces fly in over the plates and the tray
   },
   // Nearly edge to edge: on a phone the width is what limits the board.
-  boardAreaNarrow: { marginHorizontal: -NARROW_BLEED },
-  boardColumn: {
-    flex: 1,
-    gap: 12,
-  },
-  // No `flex: 1` here: its zero flex-basis would override the fixed
-  // `hudHeight` the HUD is given, and the HUD would grow to its content
-  // (board area included), so the board never shrinks to fit the window.
-  container: {
-    alignItems: 'stretch',
-    gap: 12,
-  },
-  passButton: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  passText: { fontWeight: '700' },
-  turnLine: { flexDirection: 'row' },
-  turnRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    justifyContent: 'center',
-    minHeight: 32,
-  },
-  turnText: {
-    fontFamily: FONTS.heading,
-    fontSize: 18,
-  },
-  wideLayout: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 16,
-  },
+  boardAreaNarrow: { marginHorizontal: -6 },
+  buttons: { flexDirection: 'row', gap: 10 },
+  dice: { position: 'absolute' },
+  hint: { flex: 1, fontSize: 15, lineHeight: 20 },
+  hintRow: { alignItems: 'center', flexDirection: 'row', minHeight: 44 },
+  later: { gap: 8, opacity: 0, pointerEvents: 'none' },
+  party: { ...StyleSheet.absoluteFill, pointerEvents: 'none', zIndex: 3 },
+  result: { zIndex: 4 },
+  // No `flex: 1` here: its zero flex-basis would override the fixed height
+  // the screen is given, and it would grow to its content (board area
+  // included), so the board would never shrink to fit the window.
+  screen: { gap: 8, overflow: 'hidden' },
+  screenWide: { flexDirection: 'row', gap: COLUMN_GAP },
+  side: { gap: 12 },
+  stack: { gap: 8 },
+  table: { left: 0, position: 'absolute', top: 0 },
+  trayWide: { flex: 1 },
 });

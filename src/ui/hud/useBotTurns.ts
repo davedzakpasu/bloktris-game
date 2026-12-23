@@ -1,18 +1,27 @@
 import React, { useEffect } from 'react';
 import { botMove } from '../../bots';
-import type { Action } from '../../state/reducer';
+import { inPreGame, type Action } from '../../state/reducer';
 import type { GameState } from '../../types';
+import { FLIGHT_MS } from '../board/flights';
+import { CALL_MS } from './useOuts';
 
-const BOT_BASE_DELAY_MS = 850;
-const BOT_JITTER_MS = 250; // +- random jitter, so bots don't feel mechanical
+const THINK_MS = 420;
+const JITTER_MS = 160; // so bots don't feel mechanical
+const FAST_MS = 90;
 
-const botDelay = () =>
-  BOT_BASE_DELAY_MS + (Math.random() * 2 - 1) * BOT_JITTER_MS;
+type Options = {
+  /** The player is out and doesn't want to watch. */
+  fast: boolean;
+  /** Someone's exit is being announced: wait for it. */
+  calling: React.RefObject<boolean>;
+  /** The player is reading the help: bots don't play behind it. */
+  paused: boolean;
+};
 
 /**
- * Plays bot turns: when it is a bot's turn of a live match, waits a short
- * human-like delay, then dispatches the bot's move (or a SKIP when it has
- * none).
+ * Plays bot turns: when it is a bot's turn of a live match, waits for the
+ * last piece to land and a short, human-like while, then dispatches the bot's
+ * move (or a SKIP when it has none).
  *
  * There is deliberately no "thinking" lock: if state changes mid-think, the
  * cleanup cancels the pending move and the rerun schedules a fresh one from
@@ -22,35 +31,29 @@ const botDelay = () =>
 export function useBotTurns(
   state: GameState,
   dispatch: React.Dispatch<Action>,
+  { fast, calling, paused }: Options,
 ) {
   useEffect(() => {
     const cur = state.current;
-    const p = state.players[cur];
-
     // Don't think or place while a pre-game overlay is up.
-    if (
-      state.meta?.rollPending ||
-      (state.meta?.lastRoll && !state.meta?.showedRollOnce)
-    ) {
-      return;
-    }
-    if (!p?.isBot || state.winnerIds) return;
+    if (paused || inPreGame(state)) return;
+    if (!state.players[cur]?.isBot || state.winnerIds) return;
 
+    const wait = fast
+      ? FAST_MS
+      : FLIGHT_MS +
+        THINK_MS +
+        (Math.random() * 2 - 1) * JITTER_MS +
+        (calling.current ? CALL_MS - THINK_MS : 0);
     const t = setTimeout(() => {
       const best = botMove(state, cur);
-      if (!best) {
-        dispatch({ type: 'SKIP', pid: cur });
-      } else {
-        dispatch({
-          type: 'PLACE',
-          pid: cur,
-          pieceId: best.pieceId,
-          shape: best.shape,
-          at: best.at,
-        });
-      }
-    }, botDelay());
+      dispatch(
+        best
+          ? { type: 'PLACE', pid: cur, ...best }
+          : { type: 'SKIP', pid: cur },
+      );
+    }, wait);
 
     return () => clearTimeout(t);
-  }, [state, dispatch]);
+  }, [state, dispatch, fast, calling, paused]);
 }

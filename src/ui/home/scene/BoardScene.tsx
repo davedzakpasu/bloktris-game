@@ -6,17 +6,11 @@ import React, {
   useState,
 } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  Path,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { BOARD_SIZE } from '../../../constants';
 import type { GameState, PlacedPiece } from '../../../types';
 import { PURE_BLACK, PURE_WHITE } from '../../colors';
+import { Table } from '../../Table';
 import { usePalette } from '../../theme';
 import {
   Camera,
@@ -295,29 +289,6 @@ const FromAbove = React.memo(function FromAbove({
         />
       )}
     </>
-  );
-});
-
-/** The felt: lit from above the board, dark at the edges. */
-const Table = React.memo(function Table({ width, height }: Size) {
-  const pal = usePalette();
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <RadialGradient
-          id="felt"
-          gradientUnits="userSpaceOnUse"
-          cx={width * 0.6}
-          cy={height * 0.28}
-          r={Math.max(width, height) * 0.95}
-        >
-          <Stop offset="0" stopColor={pal.tableLit} />
-          <Stop offset="0.55" stopColor={pal.feltEdge} />
-          <Stop offset="1" stopColor={pal.boardBg} />
-        </RadialGradient>
-      </Defs>
-      <Rect width={width} height={height} fill="url(#felt)" />
-    </Svg>
   );
 });
 

@@ -1,14 +1,6 @@
 import { BOARD_SIZE } from '../constants';
-import { isLegalMove } from '../rules';
-import { GameState, PlayerId, Shape } from '../types';
-
-export function centerCellFor(shape: Shape) {
-  const h = shape.length;
-  const w = shape[0].length;
-  const x = Math.max(0, Math.floor((BOARD_SIZE - w) / 2));
-  const y = Math.max(0, Math.floor((BOARD_SIZE - h) / 2));
-  return { x, y };
-}
+import type { Placement } from '../placements';
+import type { Coord, Shape } from '../types';
 
 /** Moves `at` so that `shape` placed there stays inside the board. */
 export function clampToBoard(shape: Shape, at: { x: number; y: number }) {
@@ -18,23 +10,93 @@ export function clampToBoard(shape: Shape, at: { x: number; y: number }) {
   };
 }
 
-export function firstLegalNear(
-  state: GameState,
-  pid: PlayerId,
-  shape: number[][],
-  seedCell: { x: number; y: number },
-) {
-  const maxR = BOARD_SIZE; // small board; cheap spiral search
-  for (let r = 0; r < maxR; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const at = { x: seedCell.x + dx, y: seedCell.y + dy };
-        if (isLegalMove(state, pid, shape, at)) return at;
-      }
+type Spot = { shape: Shape; at: Coord };
+
+const sameShape = (a: Shape, b: Shape) =>
+  a.length === b.length && a.every((row, y) => row.join() === b[y].join());
+
+const middle = ({ shape, at }: Spot) => ({
+  x: at.x + shape[0].length / 2,
+  y: at.y + shape.length / 2,
+});
+
+/** The spot whose middle is nearest to `point`, within `reach` cells. */
+export function nearest<T extends Spot>(
+  spots: T[],
+  point: Coord,
+  reach = Infinity,
+): T | null {
+  let best: T | null = null;
+  let bestDistance = reach;
+  for (const spot of spots) {
+    const m = middle(spot);
+    const d = Math.hypot(m.x - point.x, m.y - point.y);
+    if (d < bestDistance) {
+      best = spot;
+      bestDistance = d;
     }
   }
-  return seedCell; // fallback
+  return best;
 }
+
+export const spotCovers = ({ shape, at }: Spot, cell: Coord) =>
+  ghostCovers(shape, at, cell.x, cell.y);
+
+/** Lying as `shape` does. */
+export const turnedAs = <T extends Spot>(spots: T[], shape: Shape) =>
+  spots.filter((s) => sameShape(s.shape, shape));
+
+/** Where a piece first appears: near the middle, turned only if it must be. */
+export function firstSpot(fits: Placement[], shape: Shape): Spot {
+  const centre = { x: BOARD_SIZE / 2, y: BOARD_SIZE / 2 };
+  return (
+    nearest(turnedAs(fits, shape), centre) ??
+    nearest(fits, centre) ?? { shape, at: centred(shape, centre) }
+  );
+}
+
+/**
+ * Where the held piece goes when it is turned to `shape`: it keeps the corner
+ * it is on if it can, else it takes the nearest fit. If it fits nowhere that
+ * way round, it turns on the spot.
+ */
+export function turnSpot(
+  held: Spot,
+  shape: Shape,
+  fits: Placement[],
+  corners: Coord[],
+): Spot {
+  const point = middle(held);
+  const own = corners.filter((c) => spotCovers(held, c));
+  const turned = turnedAs(fits, shape);
+  return (
+    nearest(
+      turned.filter((f) => own.some((c) => spotCovers(f, c))),
+      point,
+    ) ??
+    nearest(turned, point) ?? { shape, at: centred(shape, point) }
+  );
+}
+
+/** The held piece on the corner tapped, turned if it only fits another way. */
+export function cornerSpot(
+  held: Spot,
+  point: Coord,
+  fits: Placement[],
+  corners: Coord[],
+): Spot | null {
+  const tapped = corners.filter(
+    (c) => Math.hypot(c.x + 0.5 - point.x, c.y + 0.5 - point.y) < 1.1,
+  );
+  const there = fits.filter((f) => tapped.some((c) => spotCovers(f, c)));
+  return nearest(turnedAs(there, held.shape), point) ?? nearest(there, point);
+}
+
+const centred = (shape: Shape, point: Coord) =>
+  clampToBoard(shape, {
+    x: Math.round(point.x - shape[0].length / 2),
+    y: Math.round(point.y - shape.length / 2),
+  });
 
 /**
  * Top-left cell for a preview of `shape` centred on the point (px, py), in

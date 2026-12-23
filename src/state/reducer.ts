@@ -10,6 +10,7 @@ import {
   pickWinners,
 } from '../rules';
 import {
+  BotLevel,
   GameState,
   MatchMeta,
   PieceId,
@@ -34,6 +35,9 @@ function makeMatchId() {
 /** An integer seat id 0..3 (rejects -1, 1.5, NaN, strings). */
 const isSeat = (n: unknown): n is PlayerId =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 3;
+
+const isBotLevel = (v: unknown): v is BotLevel =>
+  v === 'easy' || v === 'normal' || v === 'hard';
 
 /** A non-empty rectangular grid of 0/1 cells. */
 const isShape = (v: unknown): v is Shape =>
@@ -198,6 +202,8 @@ function sanitizeSavedState(raw: unknown): GameState | null {
       ...(typeof rawMeta.rngSeed === 'string'
         ? { rngSeed: rawMeta.rngSeed }
         : {}),
+      // Matches from before there were levels go on as normal.
+      ...(isBotLevel(rawMeta.botLevel) ? { botLevel: rawMeta.botLevel } : {}),
       rollPending: false,
       showedRollOnce: true,
       hydrated: true,
@@ -246,7 +252,7 @@ function sanitizeSavedState(raw: unknown): GameState | null {
 
 /** ---------- Actions ---------- */
 export type Action =
-  | { type: 'START'; humans: 1 | 4; seed?: string } // seed optional
+  | { type: 'START'; humans: 1 | 4; seed?: string; botLevel?: BotLevel }
   | { type: 'CANCEL_ROLL' } // back out before play starts
   | { type: 'HUMAN_ROLL' } // rolls for next human in queue
   | {
@@ -350,6 +356,7 @@ export function reducer(state: GameState, action: Action): GameState {
         meta: {
           matchId,
           rngSeed,
+          ...(humans === 1 ? { botLevel: action.botLevel ?? 'normal' } : {}),
           rollPending: true,
           rollQueue,
           rolls: players.map(() => []),

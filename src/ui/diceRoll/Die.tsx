@@ -1,7 +1,7 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, {
   Defs,
-  Ellipse,
   G,
   Path,
   RadialGradient,
@@ -18,20 +18,16 @@ import {
   type DieFrame,
   type Vec3,
 } from './dicePhysics';
-import { usePalette } from '../theme';
 
-/** Size of the drawing; the tray around it should match. */
-export const TRAY_W = 288;
-export const TRAY_H = 212;
-
-// Camera: above and in front of the tray, so the top face is the clearest.
-const EDGE = 60; // the die's edge in px when resting mid-tray
-const DISTANCE = 9;
-const TILT = (56 * Math.PI) / 180;
-const FLOOR_Y = 142; // where the middle of the table sits in the drawing
+// Camera: nearly overhead, as the board is seen from straight above; the tilt
+// shows a little of the dice's front, so that they read as cubes.
+const DISTANCE = 13;
+const TILT = (76 * Math.PI) / 180;
 const TOWARDS_CAMERA: Vec3 = [0, Math.sin(TILT), Math.cos(TILT)];
 const CAMERA_UP: Vec3 = [0, Math.cos(TILT), -Math.sin(TILT)];
 const CAMERA: Vec3 = TOWARDS_CAMERA.map((c) => c * DISTANCE) as Vec3;
+/** Half the size of a die's drawing, in edges: room for one high up. */
+const HALF_BOX = 1.2;
 
 // Light from the back left, so shadows fall towards the viewer.
 const LIGHT: Vec3 = [-0.42, 0.86, -0.29];
@@ -41,6 +37,7 @@ const PLATE = 0.45; // half-width of the flat part of a face
 const PLATE_CORNER = 0.15;
 const PIP_R = 0.092;
 const PIP_AT = 0.25;
+const EDGE_ON = 0.14;
 
 /** Pips per face, in units of PIP_AT from its centre. */
 const PIPS: Record<number, [number, number][]> = {
@@ -121,17 +118,17 @@ const FACES = Object.entries(FACE_NORMALS).map(([face, n]) => {
   };
 });
 
-/** Pixels per unit at a point: things nearer the camera look bigger. */
-const scaleAt = (p: Vec3) =>
-  (EDGE * DISTANCE) / (DISTANCE - dot(p, TOWARDS_CAMERA));
+/** How much bigger things nearer the camera look; 1 mid-board. */
+const scaleAt = (p: Vec3) => DISTANCE / (DISTANCE - dot(p, TOWARDS_CAMERA));
 
-const project = (p: Vec3): Pt => {
+/** Where a point is seen, from the middle of the board, in die edges. */
+export const project = (p: Vec3): Pt => {
   const k = scaleAt(p);
-  return [TRAY_W / 2 + p[0] * k, FLOOR_Y - dot(p, CAMERA_UP) * k];
+  return [p[0] * k, -dot(p, CAMERA_UP) * k];
 };
 
 const toPath = (pts: Pt[]) =>
-  `M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
+  `M${pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
 
 /** A face's colour for how directly it faces the light. */
 const shade = (n: Vec3, boost = 0) => {
@@ -140,39 +137,97 @@ const shade = (n: Vec3, boost = 0) => {
   return `rgb(${rgb.join(',')})`;
 };
 
+type Props = {
+  frame: DieFrame;
+  /** The die's edge, in px. */
+  edge: number;
+  opacity?: number;
+};
+
 /**
- * One pose of the die on its felt, drawn in perspective with its shadow. Plain SVG,
- * because React Native has no real 3D transforms on Android and iOS.
+ * One pose of a die, drawn in perspective around the middle of the board (its
+ * parent's top-left corner is that middle). Plain SVG, because React Native
+ * has no real 3D transforms on Android and iOS; each die has a small drawing
+ * of its own, so a throw never redraws the board.
  */
-export const RollingDie: React.FC<{ frame: DieFrame }> = ({ frame }) => {
-  const pal = usePalette();
-  const { pos, rot } = frame;
+export const Die = React.memo(function Die({
+  frame: { pos, rot },
+  edge,
+  opacity = 1,
+}: Props) {
+  const [cx, cy] = project(pos);
+  const half = HALF_BOX * edge;
 
   const faces = FACES.flatMap(({ n, u, v, pips }) => {
     const normal = rotate(rot, n);
     const centre = addScaled(pos, normal, 0.5);
-    if (dot(normal, addScaled(CAMERA, centre, -1)) <= 0) return []; // far side
+    const view = addScaled(CAMERA, centre, -1);
+    const facing = dot(normal, view) / Math.hypot(...view);
+    if (facing <= 0) return []; // far side
     const ru = rotate(rot, u);
     const rv = rotate(rot, v);
     const onFace = (pts: Pt[], out: number) =>
       toPath(
-        pts.map(([a, b]) =>
-          project(
+        pts.map(([a, b]) => {
+          const [x, y] = project(
             addScaled(addScaled(addScaled(pos, normal, out), ru, a), rv, b),
-          ),
-        ),
+          );
+          return [(x - cx) * edge + half, (y - cy) * edge + half];
+        }),
       );
     return {
       key: n.join(),
       fill: shade(normal),
-      edge: shade(normal, 0.18),
+      side: shade(normal, 0.18),
       core: onFace(CORE_OUTLINE, CORE),
-      plate: onFace(PLATE_OUTLINE, 0.5),
-      pips: pips.map((p) => onFace(p, 0.5)).join(''),
+      // Nearly edge on, the flat part would only be a ragged line.
+      plate: facing > EDGE_ON ? onFace(PLATE_OUTLINE, 0.5) : '',
+      pips: facing > EDGE_ON ? pips.map((p) => onFace(p, 0.5)).join('') : '',
     };
   });
 
-  // The shadow slides away from the die and softens as it rises.
+  return (
+    <View
+      style={[
+        styles.at,
+        {
+          opacity,
+          transform: [
+            { translateX: cx * edge - half },
+            { translateY: cy * edge - half },
+          ],
+        },
+      ]}
+    >
+      <Svg width={half * 2} height={half * 2}>
+        {/* The rounded body first, then the flat faces on top of it. */}
+        {faces.map((f) => (
+          <Path
+            key={`core${f.key}`}
+            d={f.core}
+            fill={f.side}
+            stroke={f.side}
+            strokeWidth={ROUNDING * 2 * scaleAt(pos) * edge}
+            strokeLinejoin="round"
+          />
+        ))}
+        {faces.map((f) => (
+          <G key={f.key}>
+            <Path d={f.plate} fill={f.fill} />
+            <Path d={f.pips} fill={PIP_COLOR} />
+          </G>
+        ))}
+      </Svg>
+    </View>
+  );
+});
+
+/** Its shadow: it slides away from the die and softens as the die rises. */
+export const DieShadow = React.memo(function DieShadow({
+  frame: { pos },
+  edge,
+  opacity = 1,
+}: Props) {
   const height = Math.max(0, pos[1] - 0.5);
   const drop = pos[1] / LIGHT[1];
   const ground: Vec3 = [
@@ -180,48 +235,41 @@ export const RollingDie: React.FC<{ frame: DieFrame }> = ({ frame }) => {
     0,
     pos[2] - LIGHT[2] * drop * 0.8,
   ];
-  const [sx, sy] = project(ground);
-  const radius = (0.95 + height * 0.25) * scaleAt(ground);
-
+  const [x, y] = project(ground);
   return (
-    <Svg width={TRAY_W} height={TRAY_H}>
+    <View
+      style={[
+        styles.at,
+        {
+          opacity: opacity / (1 + height * 0.7),
+          transform: [
+            { translateX: (x - 1) * edge },
+            { translateY: (y - 1) * edge },
+            { scale: (0.95 + height * 0.25) * scaleAt(ground) },
+          ],
+        },
+      ]}
+    >
+      <ShadowBlot size={edge * 2} />
+    </View>
+  );
+});
+
+const ShadowBlot = React.memo(function ShadowBlot({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size}>
       <Defs>
-        <RadialGradient id="dieFelt" cx="45%" cy="55%" r="70%">
-          <Stop offset="0" stopColor={pal.felt} />
-          <Stop offset="1" stopColor={pal.feltEdge} />
-        </RadialGradient>
         <RadialGradient id="dieShadow" cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={PURE_BLACK} stopOpacity={0.85} />
           <Stop offset="0.5" stopColor={PURE_BLACK} stopOpacity={0.6} />
           <Stop offset="1" stopColor={PURE_BLACK} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Rect width={TRAY_W} height={TRAY_H} fill="url(#dieFelt)" />
-      <Ellipse
-        cx={sx}
-        cy={sy}
-        rx={radius}
-        ry={radius * TOWARDS_CAMERA[1]}
-        fill="url(#dieShadow)"
-        opacity={1 / (1 + height * 0.7)}
-      />
-      {/* The rounded body first, then the flat faces on top of it. */}
-      {faces.map((f) => (
-        <Path
-          key={`core${f.key}`}
-          d={f.core}
-          fill={f.edge}
-          stroke={f.edge}
-          strokeWidth={ROUNDING * 2 * scaleAt(pos)}
-          strokeLinejoin="round"
-        />
-      ))}
-      {faces.map((f) => (
-        <G key={f.key}>
-          <Path d={f.plate} fill={f.fill} />
-          <Path d={f.pips} fill={PIP_COLOR} />
-        </G>
-      ))}
+      <Rect width={size} height={size} fill="url(#dieShadow)" />
     </Svg>
   );
-};
+});
+
+const styles = StyleSheet.create({
+  at: { left: 0, position: 'absolute', top: 0 },
+});

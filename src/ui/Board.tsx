@@ -1,370 +1,245 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   GestureResponderEvent,
   Platform,
   StyleSheet,
   View,
+  ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { isLegalMove, PLAYER_CORNERS } from '../rules';
-import type { Coord, Orientation, PlacedPiece } from '../types';
-import { PURE_BLACK, PURE_WHITE, TRANSPARENT } from './colors';
-import { PlayerSymbol } from './PlayerSymbol';
+import type { Coord, PlacedPiece, PlayerId, Shape } from '../types';
+import { fly, newFlight, type Flight } from './board/flights';
+import { Ghost } from './board/Ghost';
+import { openEdges, PieceShadow, PieceView } from './board/PlacedPieces';
+import { Sparks } from './board/Sparks';
+import { PURE_WHITE, TRANSPARENT } from './colors';
+import { lastJoins } from './home/scene/demoMatch';
 import { dragLift, ghostCovers, ghostTopLeft } from './hudUtils';
+import { cellsOf, outline } from './pieceArt';
+import { PieceTiles } from './PieceTiles';
 import { usePalette } from './theme';
-import { TileFace } from './TileFace';
 
-// Animated tile that "pops" when it appears. Memoized: a full board has
-// hundreds, and they never change while a preview moves.
-const AnimatedCell = React.memo(function AnimatedCell({
-  x,
-  y,
-  fill,
-  stroke,
-  keyStr,
-  cell,
-  owner,
-}: {
-  x: number;
-  y: number;
-  fill: string;
-  stroke: string;
-  keyStr: string;
-  cell: number;
-  /** Whose cell: picks the colour-blind mark. */
-  owner: number;
-}) {
-  const s = useRef(new Animated.Value(0.6)).current;
-  useEffect(() => {
-    s.setValue(0.6);
-    Animated.spring(s, {
-      toValue: 1,
-      friction: 6,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [keyStr]);
-  return (
-    <Animated.View
-      style={[
-        styles.animatedCell,
-        {
-          left: x * cell,
-          top: y * cell,
-          width: cell,
-          height: cell,
-          transform: [{ scale: s }],
-        },
-      ]}
-    >
-      <Svg width={cell} height={cell}>
-        <TileFace x={0} y={0} cell={cell} fill={fill} stroke={stroke} />
-        <PlayerSymbol
-          id={owner}
-          cx={cell / 2}
-          cy={cell / 2}
-          cell={cell}
-          color={PURE_BLACK}
-        />
-      </Svg>
-    </Animated.View>
-  );
-});
-
-// Soft pulsing ring to indicate the required starting corner (first move)
-const CornerPulse: React.FC<{
-  x: number;
-  y: number;
-  color: string;
-  cell: number;
-}> = ({ x, y, color, cell }) => {
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(a, {
-          toValue: 1,
-          duration: 900,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(a, {
-          toValue: 0,
-          duration: 900,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, []);
-  const scale = a.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.35] });
-  const opacity = a.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] });
-
-  return (
-    <Animated.View
-      style={[
-        styles.cornerPulse,
-        {
-          left: x * cell,
-          top: y * cell,
-          width: cell,
-          height: cell,
-          transform: [{ scale }],
-          opacity,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.cornerInner,
-          { width: cell, height: cell, borderColor: color },
-        ]}
-      />
-    </Animated.View>
-  );
-};
-
-/** The board-edge segments around a placed piece (its outline, in cells). */
-function pieceOutline(move: PlacedPiece) {
-  const filled = new Set<string>();
-  move.shape.forEach((row, y) =>
-    row.forEach((v, x) => {
-      if (v) filled.add(`${move.at.x + x},${move.at.y + y}`);
-    }),
-  );
-  const segs: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  filled.forEach((k) => {
-    const [x, y] = k.split(',').map(Number);
-    if (!filled.has(`${x},${y - 1}`))
-      segs.push({ x1: x, y1: y, x2: x + 1, y2: y });
-    if (!filled.has(`${x},${y + 1}`))
-      segs.push({ x1: x, y1: y + 1, x2: x + 1, y2: y + 1 });
-    if (!filled.has(`${x - 1},${y}`))
-      segs.push({ x1: x, y1: y, x2: x, y2: y + 1 });
-    if (!filled.has(`${x + 1},${y}`))
-      segs.push({ x1: x + 1, y1: y, x2: x + 1, y2: y + 1 });
-  });
-  return segs;
-}
+const NO_PAN = { touchAction: 'none' } as ViewStyle;
+const ONE = [{ x: 0, y: 0 }];
+/** How far the rim's edge shows under the board. */
+export const RIM_DEPTH = 8;
 
 type BoardProps = {
+  cellSize: number;
+  /** Width of the rim around the cells. */
+  rim: number;
+  /** Whose piece the preview is: the player at the device. */
+  me: PlayerId;
   /** The held piece's preview, controlled by the HUD. */
-  ghost?: { shape: Orientation; at: Coord } | null;
+  ghost?: { shape: Shape; at: Coord } | null;
   /** The preview should move to this top-left cell. */
   onGhostMove?: (cell: Coord) => void;
   /** Click or tap on the preview where it already is: place it. */
-  onGhostConfirm?: () => void;
-  /** Cells where the current player can start a move, marked with dots. */
+  onGhostConfirm?: (point: Coord) => void;
+  /** A tap away from the preview, in cells: true when that was dealt with. */
+  onSpot?: (point: Coord) => boolean;
+  /** Cells where a move can start, marked with rings. */
   hints?: Coord[];
-  cellSize?: number;
+  /** Pieces fly in and drop; without it they are just there. */
+  animate?: boolean;
+  /** A piece touched down. */
+  onLand?: (move: PlacedPiece) => void;
+  /** The match is over: everyone else's pieces step back. */
+  winners?: PlayerId[] | null;
 };
 
 const BoardBase: React.FC<BoardProps> = ({
+  cellSize: CELL,
+  rim,
+  me,
   ghost,
   onGhostMove,
   onGhostConfirm,
+  onSpot,
   hints,
-  cellSize = 24,
+  animate = false,
+  onLand,
+  winners,
 }) => {
-  const CELL = cellSize;
   const { state } = useGame();
   const pal = usePalette();
+  const { history, board } = state;
+  const size = BOARD_SIZE * CELL;
 
-  const grid = useMemo(() => state.board, [state.board]);
+  // ---------- pieces ----------
+  // Squares without a move of their own (from a damaged save) are drawn as
+  // single tiles, so the board always shows what the rules see.
+  const moves = useMemo<PlacedPiece[]>(() => {
+    const known = new Set<string>();
+    history.forEach(({ shape, at }) =>
+      cellsOf(shape).forEach((c) => known.add(`${c.x + at.x},${c.y + at.y}`)),
+    );
+    const loose = board.flatMap((row, y) =>
+      row.flatMap((player, x) =>
+        player === null || known.has(`${x},${y}`)
+          ? []
+          : [
+              {
+                pieceId: 'P1',
+                player,
+                shape: [[1]],
+                at: { x, y },
+              } satisfies PlacedPiece,
+            ],
+      ),
+    );
+    return loose.length ? [...history, ...loose] : history;
+  }, [history, board]);
+  const edges = useMemo(() => openEdges(moves), [moves]);
 
-  const width = BOARD_SIZE * CELL;
-  const height = BOARD_SIZE * CELL;
+  // The last move flies in; the ones before it are already there.
+  const matchId = state.meta?.matchId;
+  const seen = useRef({ matchId, count: history.length });
+  const flights = useRef(new Map<number, Flight>()).current;
+  if (seen.current.matchId !== matchId || history.length < seen.current.count) {
+    seen.current = { matchId, count: history.length };
+    flights.clear();
+  }
+  const last = history.length - 1;
+  if (animate && last >= seen.current.count && !flights.has(last)) {
+    flights.set(last, newFlight(!state.players[history[last].player]?.isBot));
+  }
 
-  const current = state.players[state.current];
-  const showCornerCue = !!current && !current.hasPlayed;
-  const corner = PLAYER_CORNERS[state.current as 0 | 1 | 2 | 3];
-
-  // A legal preview is the player's colour, outlined, so it doesn't read as
-  // a placed piece.
-  const ghostFill = pal.player[state.current]?.fill ?? pal.ghostOk;
-
-  // Is the ghost currently in a legal spot?
-  const ghostOk = useMemo(() => {
-    if (!ghost) return false;
-    return isLegalMove(state, state.current, ghost.shape, ghost.at);
-  }, [ghost, state]);
-
-  // invalid-ghost shake
-  const ghostOffset = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const shouldShake = !!(ghost && !ghostOk);
-    if (!shouldShake) {
-      ghostOffset.stopAnimation();
-      ghostOffset.setValue(0);
-      return;
-    }
+  /** Moves that have touched down. */
+  const [landed, setLanded] = useState(history.length);
+  const onLandRef = useRef(onLand);
+  onLandRef.current = onLand;
+  const nudge = useRef(new Animated.Value(0)).current;
+  const knock = (squares: number) =>
     Animated.sequence([
-      Animated.timing(ghostOffset, {
-        toValue: 1,
-        duration: 40,
+      Animated.timing(nudge, {
+        toValue: 1 + squares * 0.35,
+        duration: 45,
         useNativeDriver: Platform.OS !== 'web',
       }),
-      Animated.timing(ghostOffset, {
-        toValue: -1,
-        duration: 60,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.timing(ghostOffset, {
+      Animated.timing(nudge, {
         toValue: 0,
-        duration: 60,
+        duration: 90,
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
-  }, [ghost, ghostOk]);
+  useEffect(() => {
+    const isNew = history.length > seen.current.count;
+    seen.current = { matchId, count: history.length };
+    const flight = flights.get(last);
+    if (!isNew || !flight) {
+      setLanded(history.length);
+      if (isNew) onLandRef.current?.(history[last]);
+      return;
+    }
+    const move = history[last];
+    const run = fly(flight, () => {
+      setLanded(history.length);
+      knock(cellsOf(move.shape).length);
+      onLandRef.current?.(move);
+    });
+    return () => {
+      // Another move came first: this one is down at once.
+      run.stop();
+      flight.value.setValue(1);
+    };
+  }, [history, matchId]);
 
-  const ghostShake = ghostOffset.interpolate({
-    inputRange: [-1, 1],
-    outputRange: [-2, 2],
-  });
-
-  // The empty grid (400 cells + lines) never changes during a match: build it
-  // once per size/theme instead of on every ghost move.
-  const gridLayers = useMemo(
-    () => (
-      <>
-        {/* 1) Base grid background + cell fills */}
-        <Svg width={width} height={height}>
-          <Rect x={0} y={0} width={width} height={height} fill={pal.boardBg} />
-          {Array.from({ length: BOARD_SIZE }, (_, y) =>
-            Array.from({ length: BOARD_SIZE }, (_, x) => (
-              <Rect
-                key={`g-${x}-${y}`}
-                x={x * CELL}
-                y={y * CELL}
-                width={CELL}
-                height={CELL}
-                fill={pal.cellBg}
-              />
-            )),
-          )}
-        </Svg>
-
-        {/* 2) Crisp grid lines overlay */}
-        <Svg
-          width={width}
-          height={height}
-          style={styles.overlay}
-          // @ts-expect-error -- web-only SVG attribute, missing from SvgProps
-          shapeRendering="crispEdges"
-        >
-          {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
-            <Line
-              key={`v-${i}`}
-              x1={i * CELL}
-              y1={0}
-              x2={i * CELL}
-              y2={height}
-              stroke={pal.grid}
-              strokeWidth={1}
-              opacity={0.9}
-            />
-          ))}
-          {Array.from({ length: BOARD_SIZE + 1 }).map((_, i) => (
-            <Line
-              key={`h-${i}`}
-              x1={0}
-              y1={i * CELL}
-              x2={width}
-              y2={i * CELL}
-              stroke={pal.grid}
-              strokeWidth={1}
-              opacity={0.9}
-            />
-          ))}
-        </Svg>
-      </>
-    ),
-    [width, height, CELL, pal.boardBg, pal.cellBg, pal.grid],
+  const isDown = landed >= history.length;
+  const joins = useMemo(
+    () => (animate && isDown ? lastJoins(state) : []),
+    [animate, isDown, history],
   );
 
-  // Markers drawn over the tiles: each player's last move (the latest one
-  // brightest), the starting corners of players yet to move, and the dots
-  // for where the current player can play.
-  const markers = useMemo(() => {
-    const lastByPlayer = new Map<number, number>();
-    state.history.forEach((m, i) => lastByPlayer.set(m.player, i));
-    const latest = state.history.length - 1;
+  // ---------- the empty board: never changes during a match ----------
+  const empty = useMemo(() => {
+    const gap = CELL * 0.035;
+    const w = CELL - gap * 2;
+    let cells = '';
+    let shade = '';
+    for (let y = 0; y < BOARD_SIZE; y++) {
+      for (let x = 0; x < BOARD_SIZE; x++) {
+        cells += `M${x * CELL + gap} ${y * CELL + gap}h${w}v${w}h${-w}Z`;
+      }
+      // The upper wall of each row of cells is in shadow.
+      const top = y * CELL + gap;
+      shade += `M0 ${top}h${size}v${CELL * 0.07}h${-size}Z`;
+    }
     return (
-      <Svg width={width} height={height} style={styles.markers}>
-        {[...lastByPlayer.values()].flatMap((i) =>
-          pieceOutline(state.history[i]).map((s, j) => (
-            <Line
-              key={`last-${i}-${j}`}
-              x1={s.x1 * CELL}
-              y1={s.y1 * CELL}
-              x2={s.x2 * CELL}
-              y2={s.y2 * CELL}
+      <Svg width={size} height={size}>
+        <Rect width={size} height={size} fill={pal.boardGap} />
+        <Path d={cells} fill={pal.boardCell} />
+        <Path d={shade} fill={pal.boardGap} fillOpacity={0.7} />
+      </Svg>
+    );
+  }, [CELL, size, pal]);
+
+  // ---------- marks over the pieces ----------
+  // What has happened since the player's last turn, the newest brightest;
+  // a move is outlined once it has landed.
+  const recent = useMemo(() => {
+    const out: PlacedPiece[] = [];
+    for (let i = Math.min(landed, history.length) - 1; i >= 0; i--) {
+      if (history[i].player === me || out.length === 3) break;
+      out.push(history[i]);
+    }
+    return out;
+  }, [history, landed, me]);
+  const marks = useMemo(
+    () => (
+      <Svg width={size} height={size} style={styles.layer}>
+        {!winners &&
+          recent.map((m, i) => (
+            <Path
+              key={`${m.player}-${m.pieceId}`}
+              d={outline(
+                cellsOf(m.shape).map((c) => ({
+                  x: c.x + m.at.x,
+                  y: c.y + m.at.y,
+                })),
+                CELL,
+              )}
+              fill="none"
               stroke={PURE_WHITE}
-              strokeWidth={i === latest ? 2.5 : 1.5}
               strokeLinecap="square"
-              opacity={i === latest ? 0.95 : 0.55}
+              strokeWidth={Math.max(i ? 1.5 : 2.5, CELL * (i ? 0.07 : 0.12))}
+              opacity={i ? 0.65 : 1}
             />
-          )),
-        )}
-        {state.players.map((p) => {
-          if (p.hasPlayed) return null;
-          const c = PLAYER_CORNERS[p.id as 0 | 1 | 2 | 3];
-          return (
-            <Rect
-              key={`corner-${p.id}`}
-              x={c.x * CELL + 2}
-              y={c.y * CELL + 2}
-              width={CELL - 4}
-              height={CELL - 4}
-              rx={3}
-              fill={pal.player[p.id].fill}
-              fillOpacity={0.18}
-              stroke={pal.player[p.id].fill}
-              strokeWidth={1.5}
-              strokeDasharray="3 2"
-            />
-          );
-        })}
+          ))}
         {hints?.map((c) => (
           <Circle
             key={`hint-${c.x}-${c.y}`}
             cx={(c.x + 0.5) * CELL}
             cy={(c.y + 0.5) * CELL}
             // A hollow ring, so it doesn't read as blue's filled ● mark.
-            r={Math.max(3, CELL * 0.2)}
+            r={CELL * (ghost ? 0.29 : 0.2)}
             fill="none"
-            stroke={pal.player[state.current]?.fill ?? pal.accent}
-            strokeWidth={Math.max(1.5, CELL * 0.08)}
-            opacity={0.9}
+            stroke={pal.player[me].ring}
+            strokeWidth={Math.max(1.5, CELL * 0.1)}
+            opacity={ghost ? 1 : 0.65}
           />
         ))}
       </Svg>
-    );
-  }, [
-    state.history,
-    state.players,
-    state.current,
-    hints,
-    width,
-    height,
-    CELL,
-    pal,
-  ]);
+    ),
+    [recent, hints, !ghost, winners, size, CELL, me, pal],
+  );
 
-  // The preview is centred on the pointer, snapped to cells and kept on the
-  // board.
+  const ghostOk = useMemo(
+    () => !!ghost && isLegalMove(state, me, ghost.shape, ghost.at),
+    [ghost, state, me],
+  );
+
+  // ---------- input ----------
+  // Mouse: the preview follows the pointer (see webHover), so a click places
+  // it. Touch: a tap on the preview places it, a tap elsewhere moves it
+  // there, and a drag carries it lifted above the finger so the finger
+  // doesn't hide it (a drag never places).
   const ghostAtPoint = (px: number, py: number): Coord | null =>
     ghost ? ghostTopLeft(ghost.shape, px, py, CELL) : null;
-  const sameCell = (a: Coord | null | undefined, b: Coord | null | undefined) =>
-    !!a && !!b && a.x === b.x && a.y === b.y;
-
-  // Mouse: the preview follows the pointer (see webHover), so a press that
-  // starts and ends where it already is places it: one click.
-  // Touch: a tap on the preview places it, a tap elsewhere moves it there,
-  // and a drag carries it lifted above the finger so the finger doesn't hide
-  // it (a drag never places).
   const press = useRef<{
     touch: boolean;
     x: number;
@@ -377,56 +252,48 @@ const BoardBase: React.FC<BoardProps> = ({
     String((e.nativeEvent as { type?: string }).type ?? '').startsWith('touch');
   const onGrant = (e: GestureResponderEvent) => {
     if (!ghost) return;
-    const { locationX: px, locationY: py } = e.nativeEvent;
+    const { locationX: x, locationY: y } = e.nativeEvent;
     const touch = isTouch(e);
-    const at = ghostAtPoint(px, py);
     press.current = {
       touch,
-      x: px,
-      y: py,
-      onGhost: touch
-        ? ghostCovers(
-            ghost.shape,
-            ghost.at,
-            Math.floor(px / CELL),
-            Math.floor(py / CELL),
-          )
-        : sameCell(at, ghost.at),
+      x,
+      y,
+      onGhost:
+        !touch ||
+        ghostCovers(
+          ghost.shape,
+          ghost.at,
+          Math.floor(x / CELL),
+          Math.floor(y / CELL),
+        ),
       dragging: false,
     };
-    if (!touch && at) onGhostMove?.(at);
   };
   const onMove = (e: GestureResponderEvent) => {
     const p = press.current;
     if (!ghost || !p) return;
     const { locationX: px, locationY: py } = e.nativeEvent;
-    if (!p.touch) {
-      const at = ghostAtPoint(px, py);
-      if (at) onGhostMove?.(at);
-      return;
-    }
     if (!p.dragging && Math.hypot(px - p.x, py - p.y) < CELL * 0.6) return;
     p.dragging = true;
-    const at = ghostAtPoint(px, py - dragLift(ghost.shape, CELL));
+    const at = ghostAtPoint(
+      px,
+      p.touch ? py - dragLift(ghost.shape, CELL) : py,
+    );
     if (at) onGhostMove?.(at);
   };
   const onRelease = (e: GestureResponderEvent) => {
     const p = press.current;
     press.current = null;
-    if (!ghost || !p) return;
+    if (!ghost || !p || p.dragging) return;
     const { locationX: px, locationY: py } = e.nativeEvent;
-    if (p.touch) {
-      if (p.dragging) return;
-      if (p.onGhost) onGhostConfirm?.();
-      else {
-        const at = ghostAtPoint(px, py);
-        if (at) onGhostMove?.(at);
-      }
+    const point = { x: px / CELL, y: py / CELL };
+    if (p.onGhost) {
+      onGhostConfirm?.(point);
       return;
     }
+    if (onSpot?.(point)) return;
     const at = ghostAtPoint(px, py);
     if (at) onGhostMove?.(at);
-    if (p.onGhost && sameCell(at, ghost.at)) onGhostConfirm?.();
   };
   // Web: the preview follows the mouse without a button held.
   const webHover =
@@ -449,158 +316,143 @@ const BoardBase: React.FC<BoardProps> = ({
         }
       : {};
 
+  const outer = size + rim * 2;
+  const radius = Math.max(6, rim * 0.7);
   return (
-    <View style={styles.container}>
-      {gridLayers}
-
-      {/* 4) Placed tiles (animated overlay) */}
-      {grid.map((row, y) =>
-        row.map((owner, x) =>
-          owner === null ? null : (
-            <AnimatedCell
-              key={`t-${x}-${y}-${owner}`}
-              x={x}
-              y={y}
-              fill={pal.player[owner].fill}
-              stroke={pal.grid}
-              keyStr={`${x}-${y}-${owner}`}
-              cell={CELL}
-              owner={owner}
-            />
-          ),
-        ),
-      )}
-
-      {markers}
-
-      {/* 5) Ghost preview (draggable, shake if illegal) — now ABOVE tiles */}
-      {ghost && (
-        <Animated.View
-          style={[
-            styles.ghost,
-            {
-              left: ghost.at.x * CELL,
-              top: ghost.at.y * CELL,
-              transform: [{ translateX: ghostOk ? 0 : ghostShake }],
-            },
-          ]}
-        >
-          <Svg
-            width={ghost.shape[0].length * CELL}
-            height={ghost.shape.length * CELL}
-          >
-            {/* Striped fill for *illegal* ghost: diagonal hatching */}
-            <Defs>
-              <Pattern
-                id="ghostBadStripes"
-                patternUnits="userSpaceOnUse"
-                width={8}
-                height={8}
-                patternTransform="rotate(45)"
-              >
-                {/* base tint */}
-                <Rect
-                  x={0}
-                  y={0}
-                  width={8}
-                  height={8}
-                  fill={pal.ghostBad}
-                  opacity={0.45}
-                />
-                {/* repeated vertical line (rotated into diagonals by patternTransform) */}
-                <Line
-                  x1={0}
-                  y1={0}
-                  x2={0}
-                  y2={8}
-                  stroke={PURE_WHITE}
-                  strokeWidth={2}
-                  opacity={0.25}
-                />
-              </Pattern>
-            </Defs>
-            {ghost.shape.map((r, yy) =>
-              r.map((v, xx) =>
-                v ? (
-                  <Rect
-                    key={`ghost-${xx}-${yy}`}
-                    x={xx * CELL}
-                    y={yy * CELL}
-                    width={CELL}
-                    height={CELL}
-                    fill={ghostOk ? ghostFill : 'url(#ghostBadStripes)'}
-                    fillOpacity={ghostOk ? 0.6 : 1}
-                    stroke={ghostOk ? pal.ghostOk : PURE_WHITE}
-                    strokeWidth={2}
-                  />
-                ) : null,
-              ),
-            )}
-          </Svg>
-        </Animated.View>
-      )}
-
-      {/* 6) First-move corner pulse cue */}
-      {showCornerCue && (
-        <CornerPulse x={corner.x} y={corner.y} color={pal.accent} cell={CELL} />
-      )}
-
-      {/* 7) Input capture layer for dragging the ghost */}
+    <Animated.View
+      style={[
+        styles.board,
+        {
+          height: outer + RIM_DEPTH,
+          transform: [{ translateY: nudge }],
+          width: outer,
+        },
+      ]}
+    >
       <View
-        onStartShouldSetResponder={() => true}
-        onResponderGrant={onGrant}
-        onResponderMove={onMove}
-        onResponderRelease={onRelease}
-        {...webHover}
-        testID="board-input"
-        style={[styles.capture, { width, height }]}
+        style={[
+          styles.rimSide,
+          {
+            backgroundColor: pal.boardRimSide,
+            borderRadius: radius,
+            height: outer,
+          },
+        ]}
       />
-    </View>
+      <View
+        style={[
+          styles.rim,
+          {
+            backgroundColor: pal.boardRimFace,
+            borderRadius: radius,
+            borderTopColor: pal.boardRimLit,
+            height: outer,
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.cells,
+          { height: size, left: rim, top: rim, width: size },
+        ]}
+      >
+        {empty}
+        {state.players
+          .filter((p) => !p.hasPlayed)
+          .map((p) => {
+            const c = PLAYER_CORNERS[p.id];
+            return (
+              <View
+                key={`corner-${p.id}`}
+                style={[styles.corner, { left: c.x * CELL, top: c.y * CELL }]}
+              >
+                <Svg width={CELL} height={CELL}>
+                  <PieceTiles
+                    cells={ONE}
+                    cell={CELL}
+                    player={p.id}
+                    opacity={0.5}
+                  />
+                </Svg>
+              </View>
+            );
+          })}
+        {moves.map((move, i) => (
+          <PieceShadow
+            key={`s-${matchId}-${i}`}
+            move={move}
+            cell={CELL}
+            boardPx={size}
+            flight={flights.get(i)}
+          />
+        ))}
+        {moves.map((move, i) => (
+          <PieceView
+            key={`p-${matchId}-${i}`}
+            move={move}
+            edges={edges[i]}
+            cell={CELL}
+            boardPx={size}
+            flight={flights.get(i)}
+            dim={!!winners && !winners.includes(move.player)}
+          />
+        ))}
+        {marks}
+        {isDown && !!joins.length && (
+          <Sparks key={history.length} at={joins} cell={CELL} />
+        )}
+        {ghost && (
+          <Ghost
+            shape={ghost.shape}
+            at={ghost.at}
+            player={me}
+            ok={ghostOk}
+            cell={CELL}
+          />
+        )}
+        <View
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={onGrant}
+          onResponderMove={onMove}
+          onResponderRelease={onRelease}
+          {...webHover}
+          testID="board-input"
+          style={[
+            styles.capture,
+            { height: size, width: size },
+            // Web: with a piece in hand a swipe moves it, not the page.
+            Platform.OS === 'web' && !!ghost && NO_PAN,
+          ]}
+        />
+      </View>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  animatedCell: {
-    pointerEvents: 'none',
-    position: 'absolute',
-  },
+  board: { position: 'relative' },
   capture: {
     backgroundColor: TRANSPARENT,
     left: 0,
     position: 'absolute',
     top: 0,
   },
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  cornerInner: {
-    borderRadius: 4,
-    borderWidth: 2,
-  },
-  cornerPulse: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-    position: 'absolute',
-  },
-  ghost: {
-    opacity: 0.92,
-    pointerEvents: 'none',
-    position: 'absolute',
-    zIndex: 5,
-  },
-  markers: {
-    left: 0,
-    pointerEvents: 'none',
-    position: 'absolute',
-    top: 0,
-  },
-  overlay: {
+  cells: { position: 'absolute' },
+  corner: { pointerEvents: 'none', position: 'absolute' },
+  layer: { left: 0, pointerEvents: 'none', position: 'absolute', top: 0 },
+  rim: {
+    borderTopWidth: 2,
     left: 0,
     position: 'absolute',
+    right: 0,
     top: 0,
+  },
+  rimSide: {
+    boxShadow: '0 16px 34px rgba(0,0,0,0.55)',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: RIM_DEPTH,
   },
 });
 

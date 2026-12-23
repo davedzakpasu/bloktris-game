@@ -12,6 +12,7 @@ import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { shadow } from '../helpers/shadow';
 import { ALL_PIECES_BONUS, MONOMINO_LAST_BONUS } from '../state/helpers';
 import { PURE_WHITE } from './colors';
+import { PieceTiles } from './PieceTiles';
 import { FONTS } from './fonts';
 import { CloseIcon } from './icons/icons';
 import { usePalette } from './theme';
@@ -117,9 +118,14 @@ export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
 
             <Section title="Controls">
               <Text style={text}>
-                • Pick a piece, then move it onto one of the dots: those are the
-                spots where you can play.
+                • Lift a piece from the tray, then move it onto one of the
+                rings: those are the corners where it fits. Tap a ring and the
+                piece goes there, turned if it has to be.
               </Text>
+              <Text style={text}>
+                • While the bots play, you can already line up your next piece.
+              </Text>
+              <Text style={text}>• Faded pieces fit nowhere any more.</Text>
               {isWeb && (
                 <>
                   <Text style={text}>
@@ -127,6 +133,7 @@ export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
                     the pointer; click to put it down.
                   </Text>
                   <View style={styles.keyRows}>
+                    <KeyRow keys={['←', '↑', '↓', '→']} label="Move" />
                     <KeyRow keys={['R']} label="Rotate" />
                     <KeyRow keys={['F']} label="Flip" />
                     <KeyRow keys={['Enter', 'Space']} label="Place" />
@@ -135,13 +142,9 @@ export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
                 </>
               )}
               <Text style={text}>
-                • <Text style={styles.bold}>Touch:</Text> drag the piece (it
-                floats above your finger), or tap where it should go. Tap the
-                piece to put it down.
-              </Text>
-              <Text style={text}>
-                • <Text style={styles.bold}>Rotate</Text> and{' '}
-                <Text style={styles.bold}>Flip</Text> are under the board.
+                • <Text style={styles.bold}>Touch:</Text> drag the piece out of
+                the tray and over the board (it floats above your finger), or
+                tap where it should go. Tap the piece to put it down.
               </Text>
             </Section>
           </ScrollView>
@@ -187,15 +190,15 @@ type DiagramKind = 'corner' | 'touchCorner' | 'noEdge';
 const D = 5; // diagrams show a 5×5 corner of the board
 const DC = 16; // diagram cell size
 
-const L_PIECE: [number, number][] = [
-  [0, 0],
-  [1, 0],
-  [0, 1],
+const L_PIECE: { x: number; y: number }[] = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
 ];
 const DIAGRAMS: Record<
   DiagramKind,
   {
-    cells: [number, number][];
+    cells: { x: number; y: number }[];
     mark: { x: number; y: number; ok: boolean };
     corner?: boolean;
   }
@@ -204,12 +207,18 @@ const DIAGRAMS: Record<
   corner: { cells: L_PIECE, mark: { x: 0.5, y: 0.5, ok: true }, corner: true },
   // A second piece meeting the first only at a corner point.
   touchCorner: {
-    cells: [...L_PIECE, [2, 1], [3, 1], [2, 2], [2, 3]],
+    cells: [
+      ...L_PIECE,
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+      { x: 2, y: 2 },
+      { x: 2, y: 3 },
+    ],
     mark: { x: 2, y: 1, ok: true },
   },
   // A second piece sharing an edge with the first.
   noEdge: {
-    cells: [...L_PIECE, [2, 0], [3, 0], [3, 1]],
+    cells: [...L_PIECE, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 1 }],
     mark: { x: 2, y: 0.5, ok: false },
   },
 };
@@ -217,7 +226,6 @@ const DIAGRAMS: Record<
 const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
   const pal = usePalette();
   const d = DIAGRAMS[kind];
-  const fill = pal.player[0].fill;
   const size = D * DC;
   const mx = d.mark.x * DC;
   const my = d.mark.y * DC;
@@ -238,17 +246,7 @@ const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
             fill={pal.cellBg}
           />
         ))}
-        {d.cells.map(([x, y]) => (
-          <Rect
-            key={`p-${x}-${y}`}
-            x={x * DC}
-            y={y * DC}
-            width={DC}
-            height={DC}
-            fill={fill}
-            stroke={pal.grid}
-          />
-        ))}
+        <PieceTiles cells={d.cells} cell={DC} player={0} />
         {d.corner && (
           <Rect
             x={1.5}

@@ -22,7 +22,6 @@ export const SettingsModal: React.FC<{
   onClose: () => void;
 }> = ({ open, onClose }) => {
   const pal = usePalette();
-  const { sound, vibration } = useSettings();
   if (!open) return null;
 
   return (
@@ -48,25 +47,7 @@ export const SettingsModal: React.FC<{
           >
             Settings
           </Text>
-          {/* Turning one on gives a taste of it. */}
-          <SettingRow
-            label="Sound"
-            value={sound}
-            onChange={(on) => {
-              setSetting('sound', on);
-              if (on) playPlace();
-            }}
-          />
-          {Platform.OS !== 'web' && (
-            <SettingRow
-              label="Vibration"
-              value={vibration}
-              onChange={(on) => {
-                setSetting('vibration', on);
-                if (on) hapticPlace();
-              }}
-            />
-          )}
+          <SettingRows />
           <Pressable
             accessibilityRole="button"
             onPress={onClose}
@@ -83,6 +64,33 @@ export const SettingsModal: React.FC<{
         </View>
       </View>
     </Modal>
+  );
+};
+
+const SettingRows: React.FC = () => {
+  const { sound, vibration } = useSettings();
+  return (
+    <>
+      {/* Turning one on gives a taste of it. */}
+      <SettingRow
+        label="Sound"
+        value={sound}
+        onChange={(on) => {
+          setSetting('sound', on);
+          if (on) playPlace();
+        }}
+      />
+      {Platform.OS !== 'web' && (
+        <SettingRow
+          label="Vibration"
+          value={vibration}
+          onChange={(on) => {
+            setSetting('vibration', on);
+            if (on) hapticPlace();
+          }}
+        />
+      )}
+    </>
   );
 };
 

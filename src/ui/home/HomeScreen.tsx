@@ -11,16 +11,18 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
-import type { PlacedPiece } from '../../types';
+import type { BotLevel, PlacedPiece } from '../../types';
 import { AppLogo } from '../AppLogo';
 import { HelpModal } from '../HelpModal';
 import { ConfirmModal } from '../hud/ConfirmModal';
 import { markHelpSeen } from '../hud/useFirstRunHelp';
 import { BotIcon, PauseIcon, PlayIcon } from '../icons/icons';
+import { LevelPicker } from '../LevelPicker';
 import { LinkButton } from '../LinkButton';
 import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
 import { AboutModal } from './AboutModal';
+import { LevelMark } from './LevelMark';
 import { LOGO_INTRO_MS, LogoIntro } from './LogoIntro';
 import { MenuTile } from './MenuTile';
 import { PlayersIcon } from './PlayersIcon';
@@ -33,6 +35,8 @@ type Props = {
   canResume: boolean;
   /** What Resume would open, e.g. "Your turn (Blue), 14 pieces left". */
   resumeSummary?: string;
+  /** How its bots play. */
+  resumeLevel?: BotLevel;
   /** The pieces of the match Resume would open, for the board. */
   match?: PlacedPiece[];
   /** Back from a match: the camera swings back from over the board. */
@@ -74,6 +78,7 @@ let introPlayed = false;
 export const HomeScreen: React.FC<Props> = ({
   canResume,
   resumeSummary,
+  resumeLevel,
   match,
   returning = false,
   onResume,
@@ -238,16 +243,27 @@ export const HomeScreen: React.FC<Props> = ({
               label="Resume match"
               detail={resumeSummary}
               icon={<PlayIcon size={34} color={pal.btnText} />}
+              mark={
+                resumeLevel && (
+                  <LevelMark
+                    level={resumeLevel}
+                    still={reduceMotion !== false}
+                  />
+                )
+              }
               onPress={() => leave('dive', onResume)}
             />
           )}
-          <MenuTile
-            primary={!canResume}
-            dense={short}
-            label="Play vs 3 bots"
-            icon={<BotIcon size={36} color={pal.btnText} />}
-            onPress={() => newGame(1)}
-          />
+          <View style={styles.play}>
+            <MenuTile
+              primary={!canResume}
+              dense={short}
+              label="Play vs 3 bots"
+              icon={<BotIcon size={36} color={pal.btnText} />}
+              onPress={() => newGame(1)}
+            />
+            <LevelPicker />
+          </View>
           <MenuTile
             dense={short}
             label="4 players on one device"
@@ -354,6 +370,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 'auto',
     width: 44,
+  },
+  // The level belongs to the tile above it.
+  play: {
+    gap: 3,
   },
   root: {
     flex: 1,
