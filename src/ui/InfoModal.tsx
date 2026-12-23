@@ -1,0 +1,136 @@
+import React from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { shadow } from '../helpers/shadow';
+import { FONTS } from './fonts';
+import { CloseIcon } from './icons/icons';
+import { usePalette } from './theme';
+
+/**
+ * The frame of the dialogs with nothing to decide (How to play, Settings,
+ * About): a title with an X that stays put while the body scrolls. The X, a
+ * tap outside and Back / Esc all close it. Questions use ConfirmModal.
+ */
+export const InfoModal: React.FC<{
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  maxWidth?: number;
+  children: React.ReactNode;
+}> = ({ open, title, onClose, maxWidth = 340, children }) => {
+  const pal = usePalette();
+
+  return (
+    <Modal
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      transparent
+      visible={open}
+    >
+      <View style={styles.container}>
+        {/* For pointers only: keyboards and screen readers have the X. Not a
+            Pressable, which would take the dialog's first focus on web. */}
+        <View
+          aria-hidden
+          onResponderRelease={onClose}
+          onStartShouldSetResponder={() => true}
+          style={[styles.backdrop, { backgroundColor: pal.backdrop }]}
+          testID="modal-backdrop"
+        />
+        <View
+          accessibilityViewIsModal
+          style={[
+            styles.card,
+            { backgroundColor: pal.card, borderColor: pal.grid, maxWidth },
+            shadow(10),
+          ]}
+        >
+          <View style={[styles.header, { borderBottomColor: pal.grid }]}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.title, { color: pal.text }]}
+            >
+              {title}
+            </Text>
+            <Pressable
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              onPress={onClose}
+              style={styles.close}
+            >
+              <View style={[styles.closeDisc, { backgroundColor: pal.btnBg }]}>
+                <CloseIcon size={20} color={pal.text} />
+              </View>
+            </Pressable>
+          </View>
+          <ScrollView
+            contentContainerStyle={styles.bodyContent}
+            style={styles.body}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  body: { flexGrow: 0 },
+  bodyContent: { gap: 16, padding: 16 },
+  card: {
+    borderRadius: 12,
+    borderWidth: 1,
+    maxHeight: '90%',
+    width: '100%',
+  },
+  // A 44 pt target around a smaller disc.
+  close: {
+    alignItems: 'center',
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  closeDisc: {
+    alignItems: 'center',
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  container: {
+    alignItems: 'center',
+    bottom: 0,
+    justifyContent: 'center',
+    left: 0,
+    padding: 16,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  // The disc, not its target, lines up with the body's right edge.
+  header: {
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 6,
+  },
+  title: { flexShrink: 1, fontFamily: FONTS.display, fontSize: 18 },
+});

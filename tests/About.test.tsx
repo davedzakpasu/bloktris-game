@@ -20,7 +20,7 @@ describe('About', () => {
     fireEvent.press(screen.getByText('About'));
     expect(screen.getByText(`Version ${expo.version}`)).toBeOnTheScreen();
 
-    fireEvent.press(screen.getByText('Close'));
+    fireEvent.press(screen.getByLabelText('Close'));
     expect(screen.queryByText('About Bloktris')).toBeNull();
   });
 

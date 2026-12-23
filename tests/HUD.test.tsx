@@ -79,10 +79,12 @@ describe('HUD game over', () => {
       }),
     );
     expect(screen.getByText('Blue wins')).toBeOnTheScreen();
+    expect(screen.getAllByLabelText(/winner/)).toHaveLength(1);
+    expect(screen.getByLabelText(/^Blue: winner/)).toBeOnTheScreen();
     // Seat 0 placed every piece, the single square last: +15 +5.
     expect(screen.getByText('+20')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText('Blue: +20, All placed, single square last'),
+      screen.getByLabelText('Blue: winner, +20, All placed, single square last'),
     ).toBeOnTheScreen();
     // The board stays; on a shared device there are no bots to choose.
     expect(screen.getByTestId('board-input')).toBeOnTheScreen();
@@ -411,7 +413,7 @@ describe('HUD settings', () => {
 
     fireEvent.press(screen.getByLabelText('Settings'));
     expect(screen.getByLabelText('Sound')).toBeOnTheScreen();
-    fireEvent.press(screen.getByText('Close'));
+    fireEvent.press(screen.getByLabelText('Close'));
     expect(screen.queryByLabelText('Sound')).toBeNull();
   });
 });

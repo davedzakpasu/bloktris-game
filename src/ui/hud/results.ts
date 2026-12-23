@@ -30,9 +30,10 @@ export function describeResult(
           : `${b.squaresLeft} ${b.squaresLeft === 1 ? 'square' : 'squares'} left`,
       };
     })
-    .sort((a, z) => z.score - a.score || a.id - z.id);
+    .sort((a, z) => z.score - a.score || a.id - z.id)
+    .map((r, _, all) => ({ ...r, winner: r.score === all[0].score }));
   const best = ranked[0].score;
-  const first = ranked.filter((r) => r.score === best);
+  const first = ranked.filter((r) => r.winner);
   const names = first.map((r) => r.color);
   const me = ranked.find((r) => r.id === you);
   const next = ranked.find((r) => r.score < best);

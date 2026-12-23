@@ -1,71 +1,24 @@
 import React from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { hapticPlace } from '../haptics';
 import { setSetting, useSettings } from '../settings';
 import { playPlace } from '../sfx';
 import { PURE_WHITE } from './colors';
 import { FONTS } from './fonts';
-import { hudStyles } from './hud/hudStyles';
+import { InfoModal } from './InfoModal';
 import { usePalette } from './theme';
 
 /** Sound and vibration switches; vibration only where there is any (phones). */
 export const SettingsModal: React.FC<{
   open: boolean;
   onClose: () => void;
-}> = ({ open, onClose }) => {
-  const pal = usePalette();
-  if (!open) return null;
-
-  return (
-    <Modal
-      transparent
-      visible
-      onRequestClose={onClose}
-      animationType="fade"
-      statusBarTranslucent
-    >
-      <View style={[hudStyles.overlay, hudStyles.overlayDim]}>
-        <View
-          accessibilityViewIsModal
-          style={[
-            hudStyles.modal,
-            styles.card,
-            { backgroundColor: pal.card, borderColor: pal.grid },
-          ]}
-        >
-          <Text
-            accessibilityRole="header"
-            style={[hudStyles.modalTitle, { color: pal.text }]}
-          >
-            Settings
-          </Text>
-          <SettingRows />
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={[
-              hudStyles.button,
-              styles.close,
-              { backgroundColor: pal.accentFill },
-            ]}
-          >
-            <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
-              Close
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
-  );
-};
+}> = ({ open, onClose }) => (
+  <InfoModal onClose={onClose} open={open} title="Settings">
+    <View>
+      <SettingRows />
+    </View>
+  </InfoModal>
+);
 
 const SettingRows: React.FC = () => {
   const { sound, vibration } = useSettings();
@@ -120,13 +73,6 @@ const SettingRow: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  card: { width: 340 },
-  close: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-    minHeight: 44,
-  },
   label: { fontFamily: FONTS.heading, fontSize: 16 },
   row: {
     alignItems: 'center',
