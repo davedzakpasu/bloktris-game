@@ -214,7 +214,7 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── appInfo.ts            # Version (from app.json), feedback and release links
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
 │   ├── settings.ts           # Sound, vibration and bot level, saved per device
-│   ├── sfx.ts, haptics.ts    # Sound (expo-audio) and vibration (expo-haptics)
+│   ├── sfx.ts, haptics.ts    # Sound (expo-audio, Web Audio) and vibration (expo-haptics)
 │   └── ui/
 │       ├── HUD.tsx           # Game screen
 │       ├── Board.tsx         # The match board and its input
