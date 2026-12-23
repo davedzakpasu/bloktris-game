@@ -21,12 +21,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The version check reads the tags and the commits since the last one.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      # Pull requests only: once merged, the version is released as it is.
+      - name: Version matches the changes
+        if: github.event_name == 'pull_request'
+        run: npm run version:check
 
       - run: npm ci
 

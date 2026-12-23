@@ -11,7 +11,9 @@
     "deploy:web": "expo export -p web && npx eas-cli deploy --prod",
     "test": "jest",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "version:bump": "node scripts/version.mjs bump",
+    "version:check": "node scripts/version.mjs check"
   },
   "dependencies": {
     "@expo-google-fonts/montserrat": "^0.4.2",
