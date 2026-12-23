@@ -138,8 +138,9 @@ describe('dice roll on the board', () => {
     );
     await renderRoll(1, seed);
     fireEvent.press(screen.getByText('Roll the dice'));
-    // Recorded at once, but not told before it is seen.
-    wait(3300);
+    // Recorded once the dice lie still (throws are random, up to 4 s with the
+    // pause after them), but not told before it is seen.
+    for (let t = 0; latest.meta?.rollPending && t < 5000; t += 100) wait(100);
     expect(latest.meta?.rollPending).toBe(false);
     expect(screen.queryByText(/^You go/)).toBeNull();
     settle();
