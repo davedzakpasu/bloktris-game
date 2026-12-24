@@ -4,21 +4,30 @@ import {
   Easing,
   LayoutChangeEvent,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
+import { SHARE_TEXT } from '../../appInfo';
+import { useShare } from '../../share';
 import type { BotLevel, PlacedPiece } from '../../types';
 import { AppLogo } from '../AppLogo';
 import { HelpModal } from '../HelpModal';
 import { ConfirmModal } from '../hud/ConfirmModal';
 import { markHelpSeen } from '../hud/useFirstRunHelp';
-import { BotIcon, PauseIcon, PlayIcon } from '../icons/icons';
+import { IconButton } from '../IconButton';
+import {
+  BotIcon,
+  PauseIcon,
+  PlayIcon,
+  SettingsIcon,
+  ShareIcon,
+} from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { LinkButton } from '../LinkButton';
+import { Said } from '../Said';
 import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
 import { AboutModal } from './AboutModal';
@@ -93,6 +102,7 @@ export const HomeScreen: React.FC<Props> = ({
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const { said, share } = useShare();
   const [paused, setPaused] = useState(false);
   // A new game waits for a yes when it would replace the saved match.
   const [askNew, setAskNew] = useState(false);
@@ -273,31 +283,41 @@ export const HomeScreen: React.FC<Props> = ({
           <View style={styles.links}>
             <LinkButton
               menu
-              label="Settings"
-              onPress={() => setSettingsOpen(true)}
-            />
-            <LinkButton
-              menu
               label="How to play"
               onPress={() => setHelpOpen(true)}
             />
             <LinkButton menu label="About" onPress={() => setAboutOpen(true)} />
-            {selfPlaying && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  paused ? 'Play the board' : 'Pause the board'
-                }
-                onPress={() => setPaused((p) => !p)}
-                style={styles.pause}
+            <View style={styles.icons}>
+              {selfPlaying && (
+                <IconButton
+                  label={paused ? 'Play the board' : 'Pause the board'}
+                  onPress={() => setPaused((p) => !p)}
+                >
+                  {(color) =>
+                    paused ? (
+                      <PlayIcon size={20} color={color} />
+                    ) : (
+                      <PauseIcon size={20} color={color} />
+                    )
+                  }
+                </IconButton>
+              )}
+              <View>
+                <IconButton
+                  label="Share Bloktris"
+                  onPress={() => void share(SHARE_TEXT)}
+                >
+                  {(color) => <ShareIcon size={23} color={color} />}
+                </IconButton>
+                <Said words={said} />
+              </View>
+              <IconButton
+                label="Settings"
+                onPress={() => setSettingsOpen(true)}
               >
-                {paused ? (
-                  <PlayIcon size={20} color={pal.quiet} />
-                ) : (
-                  <PauseIcon size={20} color={pal.quiet} />
-                )}
-              </Pressable>
-            )}
+                {(color) => <SettingsIcon size={23} color={color} />}
+              </IconButton>
+            </View>
           </View>
         </Animated.View>
       </ScrollView>
@@ -359,10 +379,17 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 110,
   },
+  // Their drawings line up with the edge of the tiles.
+  icons: {
+    flexDirection: 'row',
+    marginLeft: 'auto',
+    marginRight: -10,
+  },
   links: {
     alignItems: 'center',
     flexDirection: 'row',
     marginLeft: -12,
+    zIndex: 1, // what sharing says comes over the tile above
   },
   menu: {
     flexGrow: 1,
@@ -372,13 +399,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     paddingVertical: 12,
-  },
-  pause: {
-    alignItems: 'center',
-    height: 44,
-    justifyContent: 'center',
-    marginLeft: 'auto',
-    width: 44,
   },
   // The level belongs to the tile above it.
   play: {

@@ -79,8 +79,12 @@ house button goes back to the home screen, where **Resume
 match** picks it up again. Starting a new game asks before replacing a saved
 match, and **Back to menu** during the dice roll keeps the old one.
 
-**Settings**, on the home menu and at the top of a match, turns sound and (on
+**Settings** (the sliders), on the home menu and at the top of a match, turns sound and (on
 phones) vibration on or off.
+
+**Share**, an icon at the foot of the home menu, sends the game's address to a friend; after
+a match it sends the result too. It opens the system's share sheet, or copies the
+text in browsers that have none.
 
 The version is shown in **About** (what's new, send feedback), which opens from the foot of the home menu.
 
@@ -211,7 +215,8 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── bestScore.ts          # Best score per bot level, saved per device
 │   ├── GameProvider.tsx      # useReducer store, auto-save and load
 │   ├── state/                # Reducer (all actions) and scoring helpers
-│   ├── appInfo.ts            # Version (from app.json), feedback and release links
+│   ├── appInfo.ts            # Version (from app.json), feedback, release and site links
+│   ├── share.ts              # Share sheet, or copying where there is none
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
 │   ├── settings.ts           # Sound, vibration and bot level, saved per device
 │   ├── sfx.ts, haptics.ts    # Sound (expo-audio, Web Audio) and vibration (expo-haptics)
@@ -225,7 +230,7 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── diceRoll/         # Turn-order dice, thrown on the board
 │       ├── hud/              # Game-screen hooks and components
 │       └── theme.ts, colors.ts, fonts.ts
-├── tests/                    # Component tests (HUD, dice roll, save/resume, home menu, About, settings)
+├── tests/                    # Component tests (HUD, dice roll, save/resume, home menu, About, settings, sharing)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images
 ```

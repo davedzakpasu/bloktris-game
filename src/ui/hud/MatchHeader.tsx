@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
+import { IconButton } from '../IconButton';
 import { HelpIcon, HomeIcon, SettingsIcon } from '../icons/icons';
 import { PlayerSwatch } from '../PlayerSwatch';
 import { usePalette } from '../theme';
@@ -14,12 +15,14 @@ export const MatchHeader: React.FC<{
   title: string;
   /** The player the title is about. */
   player?: PlayerId;
+  /** Under the title: what kind of match it is. */
+  mode?: React.ReactNode;
   wide: boolean;
   tight: boolean;
   onHelp: () => void;
   onSettings: () => void;
   onLeave: () => void;
-}> = ({ title, player, wide, tight, onHelp, onSettings, onLeave }) => {
+}> = ({ title, player, mode, wide, tight, onHelp, onSettings, onLeave }) => {
   const home = (
     <IconButton label="Leave game" onPress={onLeave}>
       {(color) => <HomeIcon size={23} color={color} />}
@@ -27,26 +30,29 @@ export const MatchHeader: React.FC<{
   );
   const pal = usePalette();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, wide && styles.rowWide]}>
       {!wide && home}
       <View style={[styles.titleRow, !wide && styles.titleNarrow]}>
         {player !== undefined && (
           <PlayerSwatch player={player} size={wide ? 24 : 18} />
         )}
-        <Text
-          accessibilityRole="header"
-          accessibilityLiveRegion="polite"
-          numberOfLines={1}
-          style={[
-            styles.title,
-            wide && styles.titleWide,
-            (tight || title.length > LONG_TITLE) &&
-              (wide ? styles.titleWideTight : styles.titleTight),
-            { color: pal.text },
-          ]}
-        >
-          {title}
-        </Text>
+        <View style={styles.words}>
+          <Text
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            style={[
+              styles.title,
+              wide && styles.titleWide,
+              (tight || title.length > LONG_TITLE) &&
+                (wide ? styles.titleWideTight : styles.titleTight),
+              { color: pal.text },
+            ]}
+          >
+            {title}
+          </Text>
+          {mode}
+        </View>
       </View>
       <IconButton label="Settings" onPress={onSettings}>
         {(color) => <SettingsIcon size={23} color={color} />}
@@ -59,37 +65,11 @@ export const MatchHeader: React.FC<{
   );
 };
 
-const IconButton: React.FC<{
-  label: string;
-  onPress: () => void;
-  children: (color: string) => React.ReactNode;
-}> = ({ label, onPress, children }) => {
-  const pal = usePalette();
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.icon, pressed && styles.pressed]}
-    >
-      {(state) => {
-        const { hovered } = state as typeof state & { hovered?: boolean };
-        return children(hovered ? pal.text : pal.quiet);
-      }}
-    </Pressable>
-  );
-};
-
 const styles = StyleSheet.create({
-  icon: {
-    alignItems: 'center',
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  pressed: { opacity: 0.6 },
   row: { alignItems: 'center', flexDirection: 'row' },
-  title: { flexShrink: 1, fontFamily: FONTS.display, fontSize: 22 },
+  // Room for the mode too, so nothing moves when it comes in after the roll.
+  rowWide: { minHeight: 56 },
+  title: { fontFamily: FONTS.display, fontSize: 22, lineHeight: 26 },
   titleNarrow: { gap: 7, marginLeft: 4 },
   titleRow: {
     alignItems: 'center',
@@ -98,6 +78,7 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   titleTight: { fontSize: 18 },
-  titleWide: { fontSize: 30 },
+  titleWide: { fontSize: 30, lineHeight: 36 },
   titleWideTight: { fontSize: 23 },
+  words: { flex: 1 },
 });

@@ -386,16 +386,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     ],
   };
 
-  const mode = (
-    <MatchMode
-      botLevel={isVsBots ? (state.meta?.botLevel ?? 'normal') : null}
-    />
-  );
+  const botLevel = isVsBots ? (state.meta?.botLevel ?? 'normal') : null;
   const top = (
     <>
       <MatchHeader
         title={title}
         player={live ? shown : undefined}
+        mode={!dice && <MatchMode small botLevel={botLevel} />}
         wide={isWide}
         tight={layout.tight}
         onHelp={() => setHelpOpen(true)}
@@ -414,11 +411,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             deal={deal}
           />
           {dice && (
-            <View style={[StyleSheet.absoluteFill, styles.mode]}>{mode}</View>
+            <View style={[StyleSheet.absoluteFill, styles.mode]}>
+              <MatchMode botLevel={botLevel} />
+            </View>
           )}
         </View>
       )}
-      {dice && isWide && mode}
+      {dice && isWide && <MatchMode botLevel={botLevel} />}
     </>
   );
   const controls = (

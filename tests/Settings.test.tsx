@@ -130,7 +130,7 @@ describe('Settings dialog', () => {
         onNewGame={jest.fn()}
       />,
     );
-    fireEvent.press(screen.getByText('Settings'));
+    fireEvent.press(screen.getByLabelText('Settings'));
     const sound = screen.getByLabelText('Sound');
     expect(sound.props.value).toBe(true);
     expect(screen.getByLabelText('Vibration').props.value).toBe(true);
