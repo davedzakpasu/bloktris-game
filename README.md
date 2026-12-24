@@ -79,10 +79,10 @@ house button goes back to the home screen, where **Resume
 match** picks it up again. Starting a new game asks before replacing a saved
 match, and **Back to menu** during the dice roll keeps the old one.
 
-**Settings**, on the home menu and at the top of a match, turns sound and (on
+**Settings** (the sliders), on the home menu and at the top of a match, turns sound and (on
 phones) vibration on or off.
 
-**Share**, at the foot of the home menu, sends the game's address to a friend; after
+**Share**, an icon at the foot of the home menu, sends the game's address to a friend; after
 a match it sends the result too. It opens the system's share sheet, or copies the
 text in browsers that have none.
 

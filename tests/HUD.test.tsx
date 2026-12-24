@@ -106,6 +106,8 @@ describe('names on a shared device', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: named() }));
     expect(screen.getByText('Ama’s turn')).toBeOnTheScreen();
+    // The kind of match stays in view after the roll.
+    expect(screen.getByText('4 players, one device')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Kofi, Yellow: 89/)).toBeOnTheScreen();
   });
 
@@ -231,6 +233,7 @@ describe('HUD bot turns', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
     expect(screen.getByText('Blue’s turn')).toBeOnTheScreen();
+    expect(screen.getByText('You vs 3 Normal bots')).toBeOnTheScreen();
     act(() => jest.advanceTimersByTime(2000));
     expect(screen.queryByText('Blue’s turn')).toBeNull();
   });

@@ -4,9 +4,9 @@ import {
   Easing,
   LayoutChangeEvent,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,11 +14,19 @@ import { useReducedMotion } from '../../helpers/useReducedMotion';
 import { SHARE_TEXT } from '../../appInfo';
 import { useShare } from '../../share';
 import type { BotLevel, PlacedPiece } from '../../types';
+import { FONTS } from '../fonts';
 import { AppLogo } from '../AppLogo';
 import { HelpModal } from '../HelpModal';
 import { ConfirmModal } from '../hud/ConfirmModal';
 import { markHelpSeen } from '../hud/useFirstRunHelp';
-import { BotIcon, PauseIcon, PlayIcon } from '../icons/icons';
+import { IconButton } from '../IconButton';
+import {
+  BotIcon,
+  PauseIcon,
+  PlayIcon,
+  SettingsIcon,
+  ShareIcon,
+} from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { LinkButton } from '../LinkButton';
 import { SettingsModal } from '../SettingsModal';
@@ -139,7 +147,6 @@ export const HomeScreen: React.FC<Props> = ({
   const wide = width >= 900 || (width >= 600 && width > height);
   const short = !!area && height < (wide ? 560 : 640);
   const tiny = wide && height < 420;
-  const narrow = !!area && width < 360;
   const logoSize = wide ? (tiny ? 76 : short ? 110 : 184) : short ? 84 : 124;
 
   const menuLeft = Math.max(24, width * 0.044, (width - 1240) / 2);
@@ -274,48 +281,55 @@ export const HomeScreen: React.FC<Props> = ({
             icon={<PlayersIcon size={short ? 34 : 38} />}
             onPress={() => setPlayersOpen(true)}
           />
-          <View style={[styles.links, narrow && styles.linksNarrow]}>
+          <View style={styles.links}>
             <LinkButton
               menu
-              tight={narrow}
-              label="Settings"
-              onPress={() => setSettingsOpen(true)}
-            />
-            <LinkButton
-              menu
-              tight={narrow}
               label="How to play"
               onPress={() => setHelpOpen(true)}
             />
-            <LinkButton
-              menu
-              tight={narrow}
-              label="About"
-              onPress={() => setAboutOpen(true)}
-            />
-            <LinkButton
-              menu
-              tight={narrow}
-              label={said ?? 'Share'}
-              accessibilityLabel={said ?? 'Share Bloktris'}
-              onPress={() => void share(SHARE_TEXT)}
-            />
-            {selfPlaying && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  paused ? 'Play the board' : 'Pause the board'
-                }
-                onPress={() => setPaused((p) => !p)}
-                style={styles.pause}
+            <LinkButton menu label="About" onPress={() => setAboutOpen(true)} />
+            <View style={styles.icons}>
+              {selfPlaying && (
+                <IconButton
+                  label={paused ? 'Play the board' : 'Pause the board'}
+                  onPress={() => setPaused((p) => !p)}
+                >
+                  {(color) =>
+                    paused ? (
+                      <PlayIcon size={20} color={color} />
+                    ) : (
+                      <PauseIcon size={20} color={color} />
+                    )
+                  }
+                </IconButton>
+              )}
+              <View>
+                <IconButton
+                  label="Share Bloktris"
+                  onPress={() => void share(SHARE_TEXT)}
+                >
+                  {(color) => <ShareIcon size={23} color={color} />}
+                </IconButton>
+                <View accessibilityLiveRegion="polite" style={styles.said}>
+                  {!!said && (
+                    <Text
+                      style={[
+                        styles.saidText,
+                        { backgroundColor: pal.btnText, color: pal.boardBg },
+                      ]}
+                    >
+                      {said}
+                    </Text>
+                  )}
+                </View>
+              </View>
+              <IconButton
+                label="Settings"
+                onPress={() => setSettingsOpen(true)}
               >
-                {paused ? (
-                  <PlayIcon size={20} color={pal.quiet} />
-                ) : (
-                  <PauseIcon size={20} color={pal.quiet} />
-                )}
-              </Pressable>
-            )}
+                {(color) => <SettingsIcon size={23} color={color} />}
+              </IconButton>
+            </View>
           </View>
         </Animated.View>
       </ScrollView>
@@ -377,14 +391,17 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 110,
   },
+  // Their drawings line up with the edge of the tiles.
+  icons: {
+    flexDirection: 'row',
+    marginLeft: 'auto',
+    marginRight: -10,
+  },
   links: {
     alignItems: 'center',
     flexDirection: 'row',
-    marginLeft: -10,
-  },
-  linksNarrow: {
-    marginLeft: -6,
-    marginRight: -12,
+    marginLeft: -12,
+    zIndex: 1, // what sharing says comes over the tile above
   },
   menu: {
     flexGrow: 1,
@@ -395,13 +412,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingVertical: 12,
   },
-  pause: {
-    alignItems: 'center',
-    height: 44,
-    justifyContent: 'center',
-    marginLeft: 'auto',
-    width: 44,
-  },
   // The level belongs to the tile above it.
   play: {
     gap: 3,
@@ -409,6 +419,24 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     overflow: 'hidden',
+  },
+  // Just above the icon, centred on it.
+  said: {
+    alignItems: 'center',
+    bottom: 40,
+    left: -40,
+    pointerEvents: 'none',
+    position: 'absolute',
+    right: -40,
+  },
+  saidText: {
+    borderRadius: 8,
+    fontFamily: FONTS.heading,
+    fontSize: 13,
+    lineHeight: 18,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   untouchable: {
     pointerEvents: 'none',

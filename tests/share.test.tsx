@@ -30,7 +30,7 @@ describe('sharing on a phone', () => {
     await act(async () => {});
     expect(share).toHaveBeenCalledTimes(1);
     expect(share.mock.calls[0][0].message).toContain(SITE_URL);
-    expect(screen.getByText('Share')).toBeOnTheScreen();
+    expect(screen.queryByText('Copied')).toBeNull();
   });
 
   it('says so when it can’t', async () => {
@@ -42,7 +42,7 @@ describe('sharing on a phone', () => {
         onNewGame={jest.fn()}
       />,
     );
-    fireEvent.press(screen.getByText('Share'));
+    fireEvent.press(screen.getByLabelText('Share Bloktris'));
     expect(await screen.findByText("Can't share")).toBeOnTheScreen();
   });
 });
