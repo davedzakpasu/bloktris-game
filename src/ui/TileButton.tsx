@@ -17,8 +17,8 @@ const RADIUS = 9;
 /** A button as a small thick tile, like the home menu's: it presses down. */
 export const TileButton: React.FC<{
   label: string;
-  /** When the label alone says too little to a screen reader. */
-  accessibilityLabel?: string;
+  /** Only the icon shows, on a square tile; the label is for screen readers. */
+  square?: boolean;
   onPress: () => void;
   primary?: boolean;
   disabled?: boolean;
@@ -27,7 +27,7 @@ export const TileButton: React.FC<{
   grow?: number;
 }> = ({
   label,
-  accessibilityLabel,
+  square = false,
   onPress,
   primary = false,
   disabled = false,
@@ -49,7 +49,7 @@ export const TileButton: React.FC<{
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -57,7 +57,7 @@ export const TileButton: React.FC<{
       onPressOut={() => press(0)}
       style={[
         styles.button,
-        { flexGrow: grow },
+        square ? styles.square : { flexGrow: grow },
         ring && [styles.focus, { outlineColor: pal.accentText }],
       ]}
       {...props}
@@ -86,9 +86,11 @@ export const TileButton: React.FC<{
           />
         )}
         {!!icon && <View aria-hidden>{icon(color)}</View>}
-        <Text numberOfLines={1} style={[styles.label, { color }]}>
-          {label}
-        </Text>
+        {!square && (
+          <Text numberOfLines={1} style={[styles.label, { color }]}>
+            {label}
+          </Text>
+        )}
       </Animated.View>
     </Pressable>
   );
@@ -127,4 +129,5 @@ const styles = StyleSheet.create({
     right: 0,
     top: DEPTH,
   },
+  square: { flexBasis: 'auto', width: 52 },
 });

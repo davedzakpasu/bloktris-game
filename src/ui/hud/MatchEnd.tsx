@@ -5,9 +5,10 @@ import { useGame } from '../../GameProvider';
 import { useShare } from '../../share';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
-import { CrownIcon } from '../icons/icons';
+import { CrownIcon, ShareIcon } from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { PlayerSwatch } from '../PlayerSwatch';
+import { Said } from '../Said';
 import { usePalette } from '../theme';
 import { TileButton } from '../TileButton';
 import { describeBest, describeResult, resultMessage, signed } from './results';
@@ -134,11 +135,15 @@ export const MatchEnd: React.FC<{
       {you !== null && <LevelPicker />}
       <View style={styles.buttons}>
         <TileButton primary label="Rematch" grow={1.4} onPress={onRematch} />
-        <TileButton
-          label={said ?? 'Share'}
-          accessibilityLabel={said ?? 'Share result'}
-          onPress={() => void share(resultMessage(state, you))}
-        />
+        <View>
+          <TileButton
+            square
+            label="Share result"
+            icon={(color) => <ShareIcon size={22} color={color} />}
+            onPress={() => void share(resultMessage(state, you))}
+          />
+          <Said words={said} />
+        </View>
         {onHome && <TileButton label="Home" onPress={onHome} />}
       </View>
     </View>
@@ -146,7 +151,7 @@ export const MatchEnd: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  buttons: { flexDirection: 'row', gap: 10 },
+  buttons: { flexDirection: 'row', gap: 10, zIndex: 1 },
   // Phones: on the row's corner, as on the plates.
   crown: { position: 'absolute', right: 6, top: -12 },
   detail: { fontSize: 13, lineHeight: 17 },

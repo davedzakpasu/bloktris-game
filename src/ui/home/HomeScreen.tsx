@@ -6,7 +6,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +13,6 @@ import { useReducedMotion } from '../../helpers/useReducedMotion';
 import { SHARE_TEXT } from '../../appInfo';
 import { useShare } from '../../share';
 import type { BotLevel, PlacedPiece } from '../../types';
-import { FONTS } from '../fonts';
 import { AppLogo } from '../AppLogo';
 import { HelpModal } from '../HelpModal';
 import { ConfirmModal } from '../hud/ConfirmModal';
@@ -29,6 +27,7 @@ import {
 } from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { LinkButton } from '../LinkButton';
+import { Said } from '../Said';
 import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
 import { AboutModal } from './AboutModal';
@@ -310,18 +309,7 @@ export const HomeScreen: React.FC<Props> = ({
                 >
                   {(color) => <ShareIcon size={23} color={color} />}
                 </IconButton>
-                <View accessibilityLiveRegion="polite" style={styles.said}>
-                  {!!said && (
-                    <Text
-                      style={[
-                        styles.saidText,
-                        { backgroundColor: pal.btnText, color: pal.boardBg },
-                      ]}
-                    >
-                      {said}
-                    </Text>
-                  )}
-                </View>
+                <Said words={said} />
               </View>
               <IconButton
                 label="Settings"
@@ -419,24 +407,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     overflow: 'hidden',
-  },
-  // Just above the icon, centred on it.
-  said: {
-    alignItems: 'center',
-    bottom: 40,
-    left: -40,
-    pointerEvents: 'none',
-    position: 'absolute',
-    right: -40,
-  },
-  saidText: {
-    borderRadius: 8,
-    fontFamily: FONTS.heading,
-    fontSize: 13,
-    lineHeight: 18,
-    overflow: 'hidden',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
   },
   untouchable: {
     pointerEvents: 'none',
