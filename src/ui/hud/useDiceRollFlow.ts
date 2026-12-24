@@ -86,10 +86,12 @@ export function useDiceRollFlow({
         };
   const [move, setMove] = useState<Move | null>(null);
   const clip = move?.matchId === matchId ? move : null;
-  const [leaving, setLeaving] = useState(false);
+  // Kept with its match: a rematch's dice must never start out leaving, not
+  // even for one render, or they fade out and stay gone.
+  const [left, setLeft] = useState<string>();
+  const leaving = left !== undefined && left === matchId;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    setLeaving(false);
     setMove(null);
     return () => clearTimeout(timer.current);
   }, [matchId]);
@@ -213,7 +215,7 @@ export function useDiceRollFlow({
       go();
       return;
     }
-    setLeaving(true);
+    setLeft(matchId);
     timer.current = setTimeout(go, LEAVE_MS);
   };
   const cancel =

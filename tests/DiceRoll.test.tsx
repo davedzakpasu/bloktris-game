@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
+import { Animated } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from '../src/GameProvider';
 import { initial, reducer, type Action } from '../src/state/reducer';
 import { playDie } from '../src/sfx';
 import type { GameState } from '../src/types';
+import { LEAVE_MS } from '../src/ui/diceRoll/DiceStage';
 import { HUD } from '../src/ui/HUD';
 
 /** The board takes taps too, but screen readers only get the button. */
@@ -148,6 +150,30 @@ describe('dice roll on the board', () => {
     settle();
     expect(screen.getByText(/^You go/)).toBeOnTheScreen();
     expect(screen.getAllByText(/^Rolled \d, \d/).length).toBeGreaterThan(1);
+  });
+
+  it('shows the dice again for a rematch', async () => {
+    const seed = seedWhere(1, (s) =>
+      rollsIn(s[s.length - 1]).every((r) => r.length === 1),
+    );
+    await renderRoll(1, seed);
+    fireEvent.press(screen.getByText('Roll the dice'));
+    settle();
+    const timing = jest.spyOn(Animated, 'timing');
+    const fades = () =>
+      timing.mock.calls.filter(
+        ([, to]) => to.toValue === 0 && to.duration === LEAVE_MS,
+      ).length;
+    fireEvent.press(screen.getByText('Start game'));
+    wait(LEAVE_MS);
+    expect(fades()).toBeGreaterThan(0); // the first match's dice go
+    timing.mockClear();
+
+    act(() => dispatch({ type: 'START', humans: 1, seed }));
+    wait(1000);
+    expect(screen.getByTestId('dice-stage', HIDDEN)).toBeTruthy();
+    expect(fades()).toBe(0);
+    timing.mockRestore();
   });
 
   it('asks each person in turn on a shared device', async () => {
