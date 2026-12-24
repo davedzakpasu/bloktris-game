@@ -52,6 +52,8 @@ export interface PlayerState {
   remaining: PieceId[];
   hasPlayed: boolean; // for corner rule
   isBot: boolean;
+  /** What a person on a shared device is called; older saves have none. */
+  name?: string;
   score: number; // -1 per square left; +15/+20 for placing every piece (higher wins)
   active: boolean; // eliminated (no legal moves) => false
 }

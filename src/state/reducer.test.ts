@@ -308,6 +308,26 @@ describe('saved games (HYDRATE)', () => {
     expect(hydrate(save('brutal')).meta?.botLevel).toBeUndefined();
   });
 
+  it('moves names with their players, and saves them', () => {
+    const names = ['Ama', 'Kofi', 'Esi', 'Yaw'];
+    let s = reducer(initial, { type: 'START', humans: 4, seed: 'n', names });
+    while (s.meta?.rollPending) s = reducer(s, { type: 'HUMAN_ROLL' });
+    const order = s.meta!.order!;
+    s = reducer(s, { type: 'MARK_ROLL_SHOWN' });
+    const seated = order.map((seat) => names[seat]);
+    expect(s.players.map((p) => p.name)).toEqual(seated);
+
+    const saved = JSON.parse(JSON.stringify(s));
+    saved.players[1].name = { not: 'a name' };
+    saved.players[2].name = 'x'.repeat(500);
+    expect(hydrate(saved).players.map((p) => p.name)).toEqual([
+      seated[0],
+      undefined,
+      'x'.repeat(12),
+      seated[3],
+    ]);
+  });
+
   it('never replaces a match that has already started', () => {
     const started = afterRoll();
     expect(reducer(started, { type: 'HYDRATE', payload: midGame() })).toBe(

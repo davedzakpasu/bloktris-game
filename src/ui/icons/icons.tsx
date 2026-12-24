@@ -153,6 +153,23 @@ export const SettingsIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
+export const ShareIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* one point linked to two others */}
+    <Path
+      d="M8.700 10.700l6.600-3.700M8.700 13.300l6.600 3.700"
+      stroke={color}
+      strokeWidth={2}
+    />
+    <Circle cx={6} cy={12} r={3} stroke={color} strokeWidth={2} />
+    <Circle cx={18} cy={5.5} r={3} stroke={color} strokeWidth={2} />
+    <Circle cx={18} cy={18.5} r={3} stroke={color} strokeWidth={2} />
+  </Svg>
+);
+
 export const CrownIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',

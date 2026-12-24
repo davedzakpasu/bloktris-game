@@ -3,7 +3,7 @@ import { BEST_KEY, recordScore } from '../../bestScore';
 import { buildPlayers } from '../../state/helpers';
 import { initial } from '../../state/reducer';
 import type { GameState, PieceId } from '../../types';
-import { describeBest, describeResult, signed } from './results';
+import { describeBest, describeResult, resultMessage, signed } from './results';
 
 /** A finished match with these pieces left, seat by seat. */
 const over = (...hands: PieceId[][]): GameState => ({
@@ -78,5 +78,35 @@ describe('best score', () => {
       'Your best against Easy bots is +15.',
     );
     expect(signed(0)).toBe('0');
+  });
+});
+
+describe('resultMessage', () => {
+  it('speaks for the player against bots', () => {
+    const won = over([], ['P1'], ['I5'], ['I5']);
+    const hard = {
+      ...won,
+      meta: { ...won.meta!, botLevel: 'hard' as const },
+    };
+    expect(resultMessage(hard, 0)).toBe(
+      'I won at Bloktris against 3 Hard bots, with a score of +15. Can you do better?',
+    );
+    const lost = over(['I4'], ['P1'], ['I5'], ['L3']);
+    expect(resultMessage(lost, 0)).toMatch(/^I came 3rd at Bloktris/);
+    const tied = over(['P1'], ['P1'], ['I5'], ['I5']);
+    expect(resultMessage(tied, 0)).toMatch(/^I tied for first at Bloktris/);
+  });
+
+  it('gives everyone’s score on a shared device, best first', () => {
+    const state = {
+      ...initial,
+      players: buildPlayers(4, ['Ama', 'Kofi', 'Esi', 'Yaw']).map((p) => ({
+        ...p,
+        remaining: (p.id === 1 ? [] : ['I5']) as PieceId[],
+      })),
+    };
+    expect(resultMessage(state, null)).toBe(
+      'Kofi wins at Bloktris! Kofi +15, Ama \u22125, Esi \u22125, Yaw \u22125.',
+    );
   });
 });

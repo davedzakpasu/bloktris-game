@@ -1,4 +1,5 @@
 import { BOARD_SIZE } from '../constants';
+import { cleanName } from '../names';
 import { ALL_PIECE_IDS, ORIENTATIONS } from '../pieces';
 import {
   PLAYER_COLORS,
@@ -172,12 +173,15 @@ function sanitizeSavedState(raw: unknown): GameState | null {
         (PLAYER_COLORS as readonly string[]).includes(rawColor)
           ? (rawColor as PlayerColor)
           : PLAYER_COLORS[id];
+      const isBot = !!p?.['isBot'];
+      const name = isBot ? '' : cleanName(p?.['name']);
       return {
         id: id as PlayerId,
         color,
         remaining,
         hasPlayed: !!p?.['hasPlayed'],
-        isBot: !!p?.['isBot'],
+        isBot,
+        ...(name ? { name } : {}),
         score: 0, // recompute below
         // Keep a voluntary pass (Skip) across resume; re-checked below.
         active: p?.['active'] !== false,
@@ -252,7 +256,14 @@ function sanitizeSavedState(raw: unknown): GameState | null {
 
 /** ---------- Actions ---------- */
 export type Action =
-  | { type: 'START'; humans: 1 | 4; seed?: string; botLevel?: BotLevel }
+  | {
+      type: 'START';
+      humans: 1 | 4;
+      seed?: string;
+      botLevel?: BotLevel;
+      /** Of 4 people, seat by seat; '' for one who gave none. */
+      names?: readonly string[];
+    }
   | { type: 'CANCEL_ROLL' } // back out before play starts
   | { type: 'HUMAN_ROLL' } // rolls for next human in queue
   | {
@@ -333,7 +344,7 @@ export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'START': {
       const humans = action.humans;
-      const players = buildPlayers(humans);
+      const players = buildPlayers(humans, action.names ?? []);
 
       // seed & match id
       const matchId = makeMatchId();

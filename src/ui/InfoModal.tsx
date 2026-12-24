@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -34,50 +35,55 @@ export const InfoModal: React.FC<{
       transparent
       visible={open}
     >
-      <View style={styles.container}>
-        {/* For pointers only: keyboards and screen readers have the X. Not a
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <View style={styles.container}>
+          {/* For pointers only: keyboards and screen readers have the X. Not a
             Pressable, which would take the dialog's first focus on web. */}
-        <View
-          aria-hidden
-          onResponderRelease={onClose}
-          onStartShouldSetResponder={() => true}
-          style={[styles.backdrop, { backgroundColor: pal.backdrop }]}
-          testID="modal-backdrop"
-        />
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.card,
-            { backgroundColor: pal.card, borderColor: pal.grid, maxWidth },
-            shadow(10),
-          ]}
-        >
-          <View style={[styles.header, { borderBottomColor: pal.grid }]}>
-            <Text
-              accessibilityRole="header"
-              style={[styles.title, { color: pal.text }]}
-            >
-              {title}
-            </Text>
-            <Pressable
-              accessibilityLabel="Close"
-              accessibilityRole="button"
-              onPress={onClose}
-              style={styles.close}
-            >
-              <View style={[styles.closeDisc, { backgroundColor: pal.btnBg }]}>
-                <CloseIcon size={20} color={pal.text} />
-              </View>
-            </Pressable>
-          </View>
-          <ScrollView
-            contentContainerStyle={styles.bodyContent}
-            style={styles.body}
+          <View
+            aria-hidden
+            onResponderRelease={onClose}
+            onStartShouldSetResponder={() => true}
+            style={[styles.backdrop, { backgroundColor: pal.backdrop }]}
+            testID="modal-backdrop"
+          />
+          <View
+            accessibilityViewIsModal
+            style={[
+              styles.card,
+              { backgroundColor: pal.card, borderColor: pal.grid, maxWidth },
+              shadow(10),
+            ]}
           >
-            {children}
-          </ScrollView>
+            <View style={[styles.header, { borderBottomColor: pal.grid }]}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.title, { color: pal.text }]}
+              >
+                {title}
+              </Text>
+              <Pressable
+                accessibilityLabel="Close"
+                accessibilityRole="button"
+                onPress={onClose}
+                style={styles.close}
+              >
+                <View
+                  style={[styles.closeDisc, { backgroundColor: pal.btnBg }]}
+                >
+                  <CloseIcon size={20} color={pal.text} />
+                </View>
+              </Pressable>
+            </View>
+            <ScrollView
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+              style={styles.body}
+            >
+              {children}
+            </ScrollView>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -114,14 +120,11 @@ const styles = StyleSheet.create({
   },
   container: {
     alignItems: 'center',
-    bottom: 0,
+    flex: 1,
     justifyContent: 'center',
-    left: 0,
     padding: 16,
-    position: 'absolute',
-    right: 0,
-    top: 0,
   },
+  fill: { flex: 1 },
   // The disc, not its target, lines up with the body's right edge.
   header: {
     alignItems: 'center',

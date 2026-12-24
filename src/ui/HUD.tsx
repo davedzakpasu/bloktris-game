@@ -31,7 +31,7 @@ import {
 import type { Coord, PieceId, PlacedPiece, PlayerId, Shape } from '../types';
 import { Board } from './Board';
 import { FLIGHT_MS } from './board/flights';
-import { colorName } from './colors';
+import { playerName } from './colors';
 import { Confetti } from './Confetti';
 import { DiceStage } from './diceRoll/DiceStage';
 import { RollPanel } from './diceRoll/RollPanel';
@@ -40,6 +40,7 @@ import { ConfirmModal } from './hud/ConfirmModal';
 import { buttonsArrive, CornerPulse, trayArrives, useDeal } from './hud/deal';
 import { MatchEnd } from './hud/MatchEnd';
 import { MatchHeader } from './hud/MatchHeader';
+import { MatchMode } from './hud/MatchMode';
 import { OutCall } from './hud/OutCall';
 import { PlayerPlates } from './hud/PlayerPlates';
 import { describeResult } from './hud/results';
@@ -316,6 +317,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       type: 'START',
       humans: isVsBots ? 1 : 4,
       botLevel: getSettings().botLevel,
+      names: state.players.map((p) => p.name ?? ''),
     });
   };
   const goHome = onExitHome
@@ -351,7 +353,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         ? 'Final scores'
         : shown === you
           ? 'Your turn'
-          : `${colorName(state.players[shown].color)}’s turn`;
+          : `${playerName(state.players[shown])}’s turn`;
   const hint = () => {
     if (!live) return '';
     if (!mine?.active) return 'You are out. The bots play on.';
@@ -384,11 +386,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     ],
   };
 
+  const botLevel = isVsBots ? (state.meta?.botLevel ?? 'normal') : null;
   const top = (
     <>
       <MatchHeader
         title={title}
         player={live ? shown : undefined}
+        mode={!dice && <MatchMode small botLevel={botLevel} />}
         wide={isWide}
         tight={layout.tight}
         onHelp={() => setHelpOpen(true)}
@@ -397,15 +401,23 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       />
       {/* Phones keep the room for them, so the board stays where it is. */}
       {!ended && !(dice && isWide) && (
-        <PlayerPlates
-          state={seen.current}
-          turn={live && !dealing ? shown : null}
-          wide={isWide}
-          tight={!isWide && layout.tight}
-          hidden={!!dice}
-          deal={deal}
-        />
+        <View>
+          <PlayerPlates
+            state={seen.current}
+            turn={live && !dealing ? shown : null}
+            wide={isWide}
+            tight={!isWide && layout.tight}
+            hidden={!!dice}
+            deal={deal}
+          />
+          {dice && (
+            <View style={[StyleSheet.absoluteFill, styles.mode]}>
+              <MatchMode botLevel={botLevel} />
+            </View>
+          )}
+        </View>
       )}
+      {dice && isWide && <MatchMode botLevel={botLevel} />}
     </>
   );
   const controls = (
@@ -630,6 +642,7 @@ const styles = StyleSheet.create({
   hint: { flex: 1, fontSize: 15, lineHeight: 20 },
   hintRow: { alignItems: 'center', flexDirection: 'row', minHeight: 44 },
   later: { gap: 8, opacity: 0, pointerEvents: 'none' },
+  mode: { alignItems: 'center', justifyContent: 'center' },
   party: { ...StyleSheet.absoluteFill, pointerEvents: 'none', zIndex: 3 },
   result: { zIndex: 4 },
   // No `flex: 1` here: its zero flex-basis would override the fixed height

@@ -1,6 +1,6 @@
 {
   "name": "bloktris",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

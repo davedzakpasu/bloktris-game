@@ -1,6 +1,6 @@
 import { scoreBreakdown } from '../../state/helpers';
 import type { BotLevel, GameState, PlayerId } from '../../types';
-import { colorName } from '../colors';
+import { playerLabel, playerName } from '../colors';
 import { LEVEL_NAME } from '../LevelPicker';
 
 /** A score as it is shown: "+15", "0", "−14". */
@@ -21,7 +21,8 @@ export function describeResult(
       return {
         id: p.id,
         score: b.total,
-        color: colorName(p.color),
+        name: playerName(p),
+        label: playerLabel(p),
         short: b.allPlaced ? 'All placed' : `${b.squaresLeft} left`,
         detail: b.allPlaced
           ? b.monominoLast
@@ -34,7 +35,7 @@ export function describeResult(
     .map((r, _, all) => ({ ...r, winner: r.score === all[0].score }));
   const best = ranked[0].score;
   const first = ranked.filter((r) => r.winner);
-  const names = first.map((r) => r.color);
+  const names = first.map((r) => r.name);
   const me = ranked.find((r) => r.id === you);
   const next = ranked.find((r) => r.score < best);
   const clear = next && `${points(best - next.score)} clear of the rest.`;
@@ -62,6 +63,19 @@ export function describeResult(
         : `${names[0]} wins`,
     line: tie ? 'Nothing between you.' : (clear ?? ''),
   };
+}
+
+/** The result as a message to send: "I won ..." against bots, else by name. */
+export function resultMessage(state: GameState, you: PlayerId | null) {
+  const { ranked, title } = describeResult(state, you);
+  const me = ranked.find((r) => r.id === you);
+  if (!me) {
+    const scores = ranked.map((r) => `${r.name} ${signed(r.score)}`).join(', ');
+    return `${title} at Bloktris! ${scores}.`;
+  }
+  const bots = `3 ${LEVEL_NAME[state.meta?.botLevel ?? 'normal']} bots`;
+  const did = title === 'You win!' ? 'I won' : title.replace(/^You/, 'I');
+  return `${did} at Bloktris against ${bots}, with a score of ${signed(me.score)}. Can you do better?`;
 }
 
 /** How the score compares with the best one before it. */

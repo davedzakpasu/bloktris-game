@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Share } from 'react-native';
+import { SITE_URL } from './appInfo';
+
+export type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed';
+
+/**
+ * Hands a message and the game's address to the system's share sheet. Browsers
+ * without one get both copied instead.
+ */
+export async function shareGame(message: string): Promise<ShareOutcome> {
+  const both = `${message}\n${SITE_URL}`;
+  if (Platform.OS !== 'web') {
+    try {
+      // Android has no field for the address, so it goes in the message.
+      const { action } = await Share.share({ message: both });
+      return action === Share.dismissedAction ? 'cancelled' : 'shared';
+    } catch {
+      return 'failed';
+    }
+  }
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: 'Bloktris',
+        text: message,
+        url: SITE_URL,
+      });
+      return 'shared';
+    } catch (e) {
+      // Closing the sheet is a choice; anything else falls back to copying.
+      if ((e as Error | undefined)?.name === 'AbortError') return 'cancelled';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(both);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}
+
+const SAY_MS = 2500;
+
+/** Shares, one at a time, and gives a button what to say for a moment after. */
+export function useShare() {
+  const [said, setSaid] = useState<'Copied' | "Can't share" | null>(null);
+  const busy = useRef(false);
+  const mounted = useRef(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current !== null) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const share = async (message: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    const outcome = await shareGame(message);
+    busy.current = false;
+    if (!mounted.current) return;
+    if (timer.current !== null) clearTimeout(timer.current);
+    setSaid(
+      outcome === 'copied'
+        ? 'Copied'
+        : outcome === 'failed'
+          ? "Can't share"
+          : null,
+    );
+    timer.current = setTimeout(() => setSaid(null), SAY_MS);
+  };
+  return { said, share };
+}

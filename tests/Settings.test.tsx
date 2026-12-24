@@ -84,6 +84,7 @@ describe('settings', () => {
       sound: false,
       vibration: true,
       botLevel: 'normal',
+      playerNames: ['', '', '', ''],
     });
   });
 
@@ -105,6 +106,7 @@ describe('settings', () => {
         sound: true,
         vibration: true,
         botLevel: 'normal',
+        playerNames: ['', '', '', ''],
       });
     }
   });
@@ -128,7 +130,7 @@ describe('Settings dialog', () => {
         onNewGame={jest.fn()}
       />,
     );
-    fireEvent.press(screen.getByText('Settings'));
+    fireEvent.press(screen.getByLabelText('Settings'));
     const sound = screen.getByLabelText('Sound');
     expect(sound.props.value).toBe(true);
     expect(screen.getByLabelText('Vibration').props.value).toBe(true);
@@ -140,6 +142,7 @@ describe('Settings dialog', () => {
       sound: false,
       vibration: true,
       botLevel: 'normal',
+      playerNames: ['', '', '', ''],
     });
 
     fireEvent.press(screen.getByLabelText('Close'));

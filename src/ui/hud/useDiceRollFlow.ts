@@ -18,6 +18,7 @@ import {
   type StageDie,
 } from '../diceRoll/DiceStage';
 import type { RollWords } from '../diceRoll/RollPanel';
+import { defaultName } from '../../names';
 import { usePalette } from '../theme';
 
 /** How long the dice lie there before the next step. */
@@ -85,10 +86,12 @@ export function useDiceRollFlow({
         };
   const [move, setMove] = useState<Move | null>(null);
   const clip = move?.matchId === matchId ? move : null;
-  const [leaving, setLeaving] = useState(false);
+  // Kept with its match: a rematch's dice must never start out leaving, not
+  // even for one render, or they fade out and stay gone.
+  const [left, setLeft] = useState<string>();
+  const leaving = left !== undefined && left === matchId;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    setLeaving(false);
     setMove(null);
     return () => clearTimeout(timer.current);
   }, [matchId]);
@@ -100,7 +103,11 @@ export function useDiceRollFlow({
   const isBot = (seat: PlayerId) => !!players[seat]?.isBot;
   const vsBots = players.some((p) => p.isBot);
   const nameOf = (seat: PlayerId) =>
-    vsBots ? (isBot(seat) ? `Bot ${seat}` : 'You') : `Player ${seat + 1}`;
+    vsBots
+      ? isBot(seat)
+        ? `Bot ${seat}`
+        : 'You'
+      : (players[seat]?.name ?? defaultName(seat));
 
   /** Has to be thrown (again). */
   const due = (seat: PlayerId) =>
@@ -208,7 +215,7 @@ export function useDiceRollFlow({
       go();
       return;
     }
-    setLeaving(true);
+    setLeft(matchId);
     timer.current = setTimeout(go, LEAVE_MS);
   };
   const cancel =
@@ -329,6 +336,7 @@ export function useDiceRollFlow({
         : `${colorName(meta.lastRoll![place].color)}, ${NTH[place]}`;
     return {
       name,
+      bot: isBot(seat),
       plays,
       color: pal.player[place]?.ring,
       // The die shows a single roll; after a tie, the first ones count too.

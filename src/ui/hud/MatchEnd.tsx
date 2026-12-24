@@ -2,14 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { recordScore } from '../../bestScore';
 import { useGame } from '../../GameProvider';
+import { useShare } from '../../share';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
-import { CrownIcon } from '../icons/icons';
+import { CrownIcon, ShareIcon } from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { PlayerSwatch } from '../PlayerSwatch';
+import { Said } from '../Said';
 import { usePalette } from '../theme';
 import { TileButton } from '../TileButton';
-import { describeBest, describeResult, signed } from './results';
+import { describeBest, describeResult, resultMessage, signed } from './results';
 
 const COUNT_MS = 1100;
 
@@ -48,6 +50,7 @@ export const MatchEnd: React.FC<{
     [state, you],
   );
   const t = useCount(animate);
+  const { said, share } = useShare();
 
   const [best, setBest] = useState('');
   useEffect(() => {
@@ -82,7 +85,7 @@ export const MatchEnd: React.FC<{
           <View
             key={r.id}
             accessible
-            accessibilityLabel={`${r.id === you ? 'You' : r.color}: ${r.winner ? 'winner, ' : ''}${signed(r.score)}, ${r.detail}`}
+            accessibilityLabel={`${r.id === you ? 'You' : r.label}: ${r.winner ? 'winner, ' : ''}${signed(r.score)}, ${r.detail}`}
             style={[
               styles.row,
               wide ? styles.rowWide : styles.rowHalf,
@@ -97,8 +100,11 @@ export const MatchEnd: React.FC<{
             <PlayerSwatch player={r.id} size={wide ? 22 : 18} />
             <View style={styles.words}>
               <View style={styles.nameLine}>
-                <Text style={[styles.name, { color: pal.text }]}>
-                  {r.id === you ? 'You' : r.color}
+                <Text
+                  numberOfLines={1}
+                  style={[styles.name, { color: pal.text }]}
+                >
+                  {r.id === you ? 'You' : r.name}
                 </Text>
                 {r.winner && wide && <CrownIcon size={18} color={pal.crown} />}
               </View>
@@ -129,6 +135,15 @@ export const MatchEnd: React.FC<{
       {you !== null && <LevelPicker />}
       <View style={styles.buttons}>
         <TileButton primary label="Rematch" grow={1.4} onPress={onRematch} />
+        <View>
+          <TileButton
+            square
+            label="Share result"
+            icon={(color) => <ShareIcon size={22} color={color} />}
+            onPress={() => void share(resultMessage(state, you))}
+          />
+          <Said words={said} />
+        </View>
         {onHome && <TileButton label="Home" onPress={onHome} />}
       </View>
     </View>
@@ -136,14 +151,19 @@ export const MatchEnd: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  buttons: { flexDirection: 'row', gap: 10 },
+  buttons: { flexDirection: 'row', gap: 10, zIndex: 1 },
   // Phones: on the row's corner, as on the plates.
   crown: { position: 'absolute', right: 6, top: -12 },
   detail: { fontSize: 13, lineHeight: 17 },
   end: { gap: 10 },
   endWide: { flex: 1, gap: 16, justifyContent: 'center' },
   line: { fontSize: 15, lineHeight: 21, marginTop: 2 },
-  name: { fontFamily: FONTS.heading, fontSize: 15, lineHeight: 20 },
+  name: {
+    flexShrink: 1,
+    fontFamily: FONTS.heading,
+    fontSize: 15,
+    lineHeight: 20,
+  },
   nameLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   row: {
     alignItems: 'center',

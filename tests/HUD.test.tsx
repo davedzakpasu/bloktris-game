@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
+import { Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from '../src/GameProvider';
 import { hapticInvalid, hapticPlace } from '../src/haptics';
@@ -84,11 +85,57 @@ describe('HUD game over', () => {
     // Seat 0 placed every piece, the single square last: +15 +5.
     expect(screen.getByText('+20')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText('Blue: winner, +20, All placed, single square last'),
+      screen.getByLabelText(
+        'Blue: winner, +20, All placed, single square last',
+      ),
     ).toBeOnTheScreen();
     // The board stays; on a shared device there are no bots to choose.
     expect(screen.getByTestId('board-input')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Hard bots')).toBeNull();
+  });
+});
+
+describe('names on a shared device', () => {
+  const names = ['Ama', 'Kofi', 'Esi', 'Yaw'];
+  const named = (): GameState => ({
+    ...lastMoveState(),
+    players: buildPlayers(4, names),
+  });
+
+  it('are used for turns and plates, with the colour for screen readers', () => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: named() }));
+    expect(screen.getByText('Ama’s turn')).toBeOnTheScreen();
+    // The kind of match stays in view after the roll.
+    expect(screen.getByText('4 players, one device')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Kofi, Yellow: 89/)).toBeOnTheScreen();
+  });
+
+  it('stay for sharing and the rematch', async () => {
+    renderGame();
+    const over = named();
+    over.players = over.players.map((p) => ({
+      ...p,
+      active: false,
+      remaining: p.id === 2 ? [] : ['I5'],
+    }));
+    act(() => dispatch({ type: 'HYDRATE', payload: over }));
+    expect(screen.getByText('Esi wins')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Esi, Red: winner/)).toBeOnTheScreen();
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.sharedAction,
+      activityType: undefined,
+    });
+    fireEvent.press(screen.getByLabelText('Share result'));
+    await act(async () => {});
+    expect(share.mock.calls[0][0].message).toMatch(/^Esi wins at Bloktris!/);
+    share.mockRestore();
+    fireEvent.press(screen.getByText('Rematch'));
+    await act(async () => {});
+    expect(latest.meta?.rollPending).toBe(true);
+    expect(latest.players.map((p) => p.name)).toEqual(names);
+    expect(screen.getByText('Ama, your roll')).toBeOnTheScreen();
+    expect(screen.getByText('4 players, one device')).toBeOnTheScreen();
   });
 });
 
@@ -186,6 +233,7 @@ describe('HUD bot turns', () => {
     renderGame();
     act(() => dispatch({ type: 'HYDRATE', payload: botTurnState() }));
     expect(screen.getByText('Blue’s turn')).toBeOnTheScreen();
+    expect(screen.getByText('You vs 3 Normal bots')).toBeOnTheScreen();
     act(() => jest.advanceTimersByTime(2000));
     expect(screen.queryByText('Blue’s turn')).toBeNull();
   });
