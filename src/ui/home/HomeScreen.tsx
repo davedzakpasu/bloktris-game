@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
+import { SHARE_TEXT } from '../../appInfo';
+import { useShare } from '../../share';
 import type { BotLevel, PlacedPiece } from '../../types';
 import { AppLogo } from '../AppLogo';
 import { HelpModal } from '../HelpModal';
@@ -93,6 +95,7 @@ export const HomeScreen: React.FC<Props> = ({
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const { said, share } = useShare();
   const [paused, setPaused] = useState(false);
   // A new game waits for a yes when it would replace the saved match.
   const [askNew, setAskNew] = useState(false);
@@ -136,6 +139,7 @@ export const HomeScreen: React.FC<Props> = ({
   const wide = width >= 900 || (width >= 600 && width > height);
   const short = !!area && height < (wide ? 560 : 640);
   const tiny = wide && height < 420;
+  const narrow = !!area && width < 360;
   const logoSize = wide ? (tiny ? 76 : short ? 110 : 184) : short ? 84 : 124;
 
   const menuLeft = Math.max(24, width * 0.044, (width - 1240) / 2);
@@ -270,18 +274,32 @@ export const HomeScreen: React.FC<Props> = ({
             icon={<PlayersIcon size={short ? 34 : 38} />}
             onPress={() => setPlayersOpen(true)}
           />
-          <View style={styles.links}>
+          <View style={[styles.links, narrow && styles.linksNarrow]}>
             <LinkButton
               menu
+              tight={narrow}
               label="Settings"
               onPress={() => setSettingsOpen(true)}
             />
             <LinkButton
               menu
+              tight={narrow}
               label="How to play"
               onPress={() => setHelpOpen(true)}
             />
-            <LinkButton menu label="About" onPress={() => setAboutOpen(true)} />
+            <LinkButton
+              menu
+              tight={narrow}
+              label="About"
+              onPress={() => setAboutOpen(true)}
+            />
+            <LinkButton
+              menu
+              tight={narrow}
+              label={said ?? 'Share'}
+              accessibilityLabel={said ?? 'Share Bloktris'}
+              onPress={() => void share(SHARE_TEXT)}
+            />
             {selfPlaying && (
               <Pressable
                 accessibilityRole="button"
@@ -362,7 +380,11 @@ const styles = StyleSheet.create({
   links: {
     alignItems: 'center',
     flexDirection: 'row',
-    marginLeft: -12,
+    marginLeft: -10,
+  },
+  linksNarrow: {
+    marginLeft: -6,
+    marginRight: -12,
   },
   menu: {
     flexGrow: 1,

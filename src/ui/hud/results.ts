@@ -65,6 +65,19 @@ export function describeResult(
   };
 }
 
+/** The result as a message to send: "I won ..." against bots, else by name. */
+export function resultMessage(state: GameState, you: PlayerId | null) {
+  const { ranked, title } = describeResult(state, you);
+  const me = ranked.find((r) => r.id === you);
+  if (!me) {
+    const scores = ranked.map((r) => `${r.name} ${signed(r.score)}`).join(', ');
+    return `${title} at Bloktris! ${scores}.`;
+  }
+  const bots = `3 ${LEVEL_NAME[state.meta?.botLevel ?? 'normal']} bots`;
+  const did = title === 'You win!' ? 'I won' : title.replace(/^You/, 'I');
+  return `${did} at Bloktris against ${bots}, with a score of ${signed(me.score)}. Can you do better?`;
+}
+
 /** How the score compares with the best one before it. */
 export function describeBest(
   level: BotLevel,

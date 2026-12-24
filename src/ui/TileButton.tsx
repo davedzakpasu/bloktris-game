@@ -17,6 +17,8 @@ const RADIUS = 9;
 /** A button as a small thick tile, like the home menu's: it presses down. */
 export const TileButton: React.FC<{
   label: string;
+  /** When the label alone says too little to a screen reader. */
+  accessibilityLabel?: string;
   onPress: () => void;
   primary?: boolean;
   disabled?: boolean;
@@ -25,6 +27,7 @@ export const TileButton: React.FC<{
   grow?: number;
 }> = ({
   label,
+  accessibilityLabel,
   onPress,
   primary = false,
   disabled = false,
@@ -46,6 +49,7 @@ export const TileButton: React.FC<{
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

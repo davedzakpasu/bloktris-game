@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { recordScore } from '../../bestScore';
 import { useGame } from '../../GameProvider';
+import { useShare } from '../../share';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
 import { CrownIcon } from '../icons/icons';
@@ -9,7 +10,7 @@ import { LevelPicker } from '../LevelPicker';
 import { PlayerSwatch } from '../PlayerSwatch';
 import { usePalette } from '../theme';
 import { TileButton } from '../TileButton';
-import { describeBest, describeResult, signed } from './results';
+import { describeBest, describeResult, resultMessage, signed } from './results';
 
 const COUNT_MS = 1100;
 
@@ -48,6 +49,7 @@ export const MatchEnd: React.FC<{
     [state, you],
   );
   const t = useCount(animate);
+  const { said, share } = useShare();
 
   const [best, setBest] = useState('');
   useEffect(() => {
@@ -132,6 +134,11 @@ export const MatchEnd: React.FC<{
       {you !== null && <LevelPicker />}
       <View style={styles.buttons}>
         <TileButton primary label="Rematch" grow={1.4} onPress={onRematch} />
+        <TileButton
+          label={said ?? 'Share'}
+          accessibilityLabel={said ?? 'Share result'}
+          onPress={() => void share(resultMessage(state, you))}
+        />
         {onHome && <TileButton label="Home" onPress={onHome} />}
       </View>
     </View>
