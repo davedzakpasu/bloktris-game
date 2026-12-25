@@ -41,6 +41,7 @@ import { buttonsArrive, CornerPulse, trayArrives, useDeal } from './hud/deal';
 import { MatchEnd } from './hud/MatchEnd';
 import { MatchHeader } from './hud/MatchHeader';
 import { MatchMode } from './hud/MatchMode';
+import { MoveCall } from './hud/MoveCall';
 import { OutCall } from './hud/OutCall';
 import { PlayerPlates } from './hud/PlayerPlates';
 import { describeResult } from './hud/results';
@@ -89,6 +90,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   const layout = useBoardLayout();
   const { isWide, cell, rim, onBoardAreaLayout } = layout;
+  /** Room beside the board for the large plates and result. */
+  const roomy = isWide && !layout.low;
 
   const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
     useExitGuard(state, online ? online.leave : onExitHome, !!online);
@@ -309,6 +312,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     }
   }, [state.winnerIds]);
 
+  const height = ended ? layout.resultHeight : layout.hudHeight;
+
   const forget = async () => {
     try {
       await clearMatch();
@@ -415,6 +420,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         mode={!dice && <MatchMode small {...mode} />}
         wide={isWide}
         tight={layout.tight}
+        low={layout.low}
         onHelp={() => setHelpOpen(true)}
         onSettings={() => setSettingsOpen(true)}
         leaveLabel={online && ended ? 'Back to the room' : undefined}
@@ -428,8 +434,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             you={you}
             away={online?.away}
             turn={live && !dealing ? shown : null}
-            wide={isWide}
-            tight={!isWide && layout.tight}
+            wide={roomy}
+            tight={!roomy && layout.tight}
             hidden={!!dice}
             deal={deal}
           />
@@ -475,6 +481,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           stuck={stuck}
           heldId={held?.pieceId ?? null}
           layout={isWide ? 'grid' : layout.short ? 1 : 2}
+          low={layout.low}
           onPick={onPick}
           onPutBack={drop}
           onDrag={onDrag}
@@ -498,13 +505,21 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             <TileButton
               label="Rotate"
               disabled={!held}
-              icon={(color) => <RotateIcon size={20} color={color} />}
+              icon={
+                layout.tight
+                  ? undefined // the word needs the room
+                  : (color) => <RotateIcon size={20} color={color} />
+              }
               onPress={hand.rotate}
             />
             <TileButton
               label="Flip"
               disabled={!held}
-              icon={(color) => <FlipIcon size={20} color={color} />}
+              icon={
+                layout.tight
+                  ? undefined // the word needs the room
+                  : (color) => <FlipIcon size={20} color={color} />
+              }
               onPress={hand.flip}
             />
             <TileButton
@@ -524,9 +539,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     <View
       style={[
         styles.screen,
+        layout.low && styles.low,
         isWide && styles.screenWide,
         layout.padding,
-        { height: layout.hudHeight },
+        { height },
       ]}
       onStartShouldSetResponderCapture={(e: GestureResponderEvent) => {
         // Know where the board is before a piece can be pulled over it.
@@ -534,10 +550,18 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         return false;
       }}
     >
+      <MoveCall
+        key={matchId}
+        state={seen.current}
+        you={you}
+        silent={skipping}
+      />
       <View style={styles.table}>
-        <Table width={layout.width} height={layout.hudHeight} />
+        <Table width={layout.width} height={height} />
       </View>
-      {!isWide && <View style={styles.stack}>{top}</View>}
+      {!isWide && (
+        <View style={[styles.stack, layout.low && styles.low]}>{top}</View>
+      )}
       {/* The board takes whatever space is left; useBoardLayout fits it. */}
       <View
         style={[styles.boardArea, !isWide && styles.boardAreaNarrow]}
@@ -583,6 +607,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         style={[
           styles.stack,
           isWide && [styles.side, { width: layout.sideWidth }],
+          layout.low && styles.low,
           ended && styles.result,
         ]}
       >
@@ -591,20 +616,20 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           <MatchEnd
             key={matchId}
             you={you}
-            wide={isWide}
+            wide={roomy}
             animate={reduceMotion === false}
             onRematch={online ? online.rematch : rematch}
             onHome={goHome}
           />
         ) : dice && isWide ? (
-          <RollPanel wide {...dice.panel} />
+          <RollPanel wide short={layout.low} {...dice.panel} />
         ) : dice ? (
           <View>
             {/* As above: the room the controls will take. */}
             <View
               aria-hidden
               importantForAccessibility="no-hide-descendants"
-              style={styles.later}
+              style={[styles.later, layout.low && styles.low]}
             >
               {controls}
             </View>
@@ -675,6 +700,7 @@ const styles = StyleSheet.create({
   hint: { flex: 1, fontSize: 15, lineHeight: 20 },
   hintRow: { alignItems: 'center', flexDirection: 'row', minHeight: 44 },
   later: { gap: 8, opacity: 0, pointerEvents: 'none' },
+  low: { gap: 4 },
   mode: { alignItems: 'center', justifyContent: 'center' },
   party: { ...StyleSheet.absoluteFill, pointerEvents: 'none', zIndex: 3 },
   result: { zIndex: 4 },

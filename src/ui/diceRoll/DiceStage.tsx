@@ -257,9 +257,9 @@ const styles = StyleSheet.create({
   nameLine: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 5,
+    gap: 3, // "Bot 2" just fits on a small phone
     maxWidth: '100%',
-    paddingHorizontal: 4,
+    paddingHorizontal: 1,
   },
   stage: { position: 'absolute' },
   who: {

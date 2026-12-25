@@ -1,5 +1,12 @@
 import React from 'react';
-import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { hapticPlace } from '../haptics';
 import { setSetting, useSettings } from '../settings';
 import { playPlace } from '../sfx';
@@ -56,9 +63,12 @@ const SettingRow: React.FC<{
   // react-native-web colours the "on" thumb through a prop of its own.
   const webThumb =
     Platform.OS === 'web' ? { activeThumbColor: PURE_WHITE } : null;
-  return (
+  // The whole row flips the switch, which is small on the web.
+  const row = (
     <View style={styles.row}>
-      <Text style={[styles.label, { color: pal.text }]}>{label}</Text>
+      <Text aria-hidden style={[styles.label, { color: pal.text }]}>
+        {label}
+      </Text>
       <Switch
         accessibilityLabel={label}
         value={value}
@@ -70,7 +80,21 @@ const SettingRow: React.FC<{
       />
     </View>
   );
+  return Platform.OS === 'web' ? (
+    <label style={LABEL}>{row}</label>
+  ) : (
+    // Screen readers get the switch alone.
+    <Pressable
+      accessible={false}
+      importantForAccessibility="no"
+      onPress={() => onChange(!value)}
+    >
+      {row}
+    </Pressable>
+  );
 };
+
+const LABEL = { cursor: 'pointer' };
 
 const styles = StyleSheet.create({
   label: { fontFamily: FONTS.heading, fontSize: 16 },

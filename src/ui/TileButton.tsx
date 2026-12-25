@@ -106,10 +106,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: RADIUS,
     flexDirection: 'row',
-    gap: 8,
+    // Little, so that "Rotate" fits beside its icon on a 360 px phone.
+    gap: 6,
     justifyContent: 'center',
     minHeight: 46,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
   focus: { outlineOffset: 3, outlineStyle: 'solid', outlineWidth: 3 },
   label: { flexShrink: 1, fontFamily: FONTS.heading, fontSize: 16 },
