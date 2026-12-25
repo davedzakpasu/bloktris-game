@@ -168,7 +168,10 @@ export const HomeScreen: React.FC<Props> = ({
   const width = area?.width ?? 0;
   const height = area?.height ?? 0;
   const wide = width >= 900 || (width >= 600 && width > height);
-  const short = !!area && height < (wide ? 560 : 640);
+  // A phone's own bars take their share, as does each tile beyond three.
+  const room = height - insets.top - insets.bottom;
+  const roomy = wide ? 560 : ROOMS_URL && canResume ? 724 : 640;
+  const short = !!area && room < roomy;
   const tiny = wide && height < 420;
   const logoSize = wide ? (tiny ? 76 : short ? 110 : 184) : short ? 84 : 124;
 
