@@ -46,8 +46,9 @@ const DOOR: RoomView = { at: 'door', busy: false };
 const PATIENCE_MS = 10_000;
 /** No answer to a ping for this long: the connection is dead. */
 const PONG_MS = 8000;
-/** Between attempts to come back: soon at first, then less and less often. */
-const RETRY_MS = [500, 1000, 2000, 4000, 8000];
+/** Between attempts to come back. They stay close together: a match is waiting,
+ *  and the player sees at once that the network is back. */
+const RETRY_MS = [500, 1000, 2000];
 
 const REASONS: Record<number, Problem> = {
   [CLOSE.replaced]: 'replaced',

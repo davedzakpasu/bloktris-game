@@ -159,6 +159,16 @@ describe('in a room', () => {
     expect(FakeSocket.last.sent[0].token).toBe('secret');
   });
 
+  it('never waits long between attempts, however long it is offline', async () => {
+    await joined();
+    for (let i = 0; i < 20; i++) {
+      const before = FakeSocket.all.length;
+      FakeSocket.last.ends(1006);
+      jest.advanceTimersByTime(2000);
+      expect(FakeSocket.all).toHaveLength(before + 1);
+    }
+  });
+
   it('tries at once when the app is in front again', async () => {
     const link = await joined();
     link.wake(); // nothing to do
