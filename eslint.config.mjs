@@ -15,6 +15,7 @@ export default tseslint.config(
       'dist/',
       'ios/',
       'res/',
+      'server/worker-configuration.d.ts',
       'coverage/',
     ],
   },

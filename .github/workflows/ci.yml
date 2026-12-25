@@ -53,6 +53,32 @@ jobs:
       - name: Test
         run: npx jest --ci
 
+  # The room server for online matches has packages of its own. It isn't
+  # deployed yet; its tests run in Cloudflare's runtime without an account.
+  server:
+    name: Room server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
   # Publishes the web build to EAS Hosting (https://bloktris.expo.app) after
   # the checks pass on master: on every merge, or by running the workflow by
   # hand. Needs the EXPO_TOKEN repository secret (an Expo access token).

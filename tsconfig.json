@@ -4,5 +4,7 @@
     "strict": true,
     // TypeScript 6 no longer loads every @types package by default.
     "types": ["jest"]
-  }
+  },
+  // The room server is type-checked on its own (server/tsconfig.json).
+  "exclude": ["node_modules", "server"]
 }

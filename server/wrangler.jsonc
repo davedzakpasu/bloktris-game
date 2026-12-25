@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bloktris-rooms",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+  },
+  // SQLite storage is the only kind on Cloudflare's free plan.
+  "exports": {
+    "Room": { "type": "durable-object", "storage": "sqlite" },
+  },
+}
