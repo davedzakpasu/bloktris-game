@@ -121,6 +121,22 @@ export const BotIcon: React.FC<{ size?: number; color?: string }> = ({
   </Svg>
 );
 
+export const GlobeIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 24,
+  color = 'currentColor',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* the outline, a meridian on each side, and the equator */}
+    <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={2} />
+    <Path
+      d="M12 3c-5 5.500-5 12.500 0 18M12 3c5 5.500 5 12.500 0 18M3 12h18"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const HelpIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 24,
   color = 'currentColor',

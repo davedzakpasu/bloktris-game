@@ -16,7 +16,7 @@ import {
 const NAMES = ['Ann', 'Bo', 'Cy', 'Di'];
 
 describe('starting', () => {
-  it('takes the host and four players', async () => {
+  it('takes the host and a second person', async () => {
     const code = await createRoom();
     const ann = await Client.join(code);
     expect(await ann.refused({ type: 'start' })).toBe('not-ready');
@@ -120,6 +120,7 @@ describe('playing', () => {
       { ...move, shape: [null] },
       { ...move, shape: [[2]] },
       { ...move, shape: [[1], [1, 1]] },
+      { type: 'start', botLevel: 'genius' },
       { type: 'join', v: 1, name: 'again' },
       { type: 'join', v: 1, name: 'x'.repeat(2000) },
     ]) {
@@ -152,6 +153,105 @@ describe('playing', () => {
   });
 });
 
+describe('bots', () => {
+  /** Ann, Bo and Cy, without Bo: seats 0 and 2, so there are gaps. */
+  async function pair() {
+    const code = await createRoom();
+    const [ann, bo, cy] = [
+      await Client.join(code, 'Ann'),
+      await Client.join(code, 'Bo'),
+      await Client.join(code, 'Cy'),
+    ];
+    bo.close();
+    await ann.next('room', (m) => m.seats[1]?.connected === false);
+    return { code, bo, clients: [ann, cy] };
+  }
+
+  /** The last of the states sent at once: where a person has to act. */
+  async function settled(clients: Client[]) {
+    let game = await everyone(clients);
+    while (
+      !game.state.winnerIds &&
+      !game.state.meta?.rollPending &&
+      game.state.players[game.state.current].isBot
+    ) {
+      game = await everyone(clients);
+    }
+    return game;
+  }
+
+  async function rolled(clients: Client[]) {
+    clients[0].send({ type: 'start', botLevel: 'easy' });
+    let game = await settled(clients);
+    while (game.state.meta?.rollPending) {
+      const seat = game.state.meta.rollQueue![0];
+      clients.find((c) => c.seat === seat)!.send({ type: 'roll' });
+      game = await settled(clients);
+    }
+    return game;
+  }
+
+  it('take the seats nobody is in, and those of people away', async () => {
+    const { code, bo, clients } = await pair();
+    clients[0].send({ type: 'start', botLevel: 'hard' });
+    const { state } = await everyone(clients);
+    expect(state.players.map((p) => p.isBot)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    expect(state.players.map((p) => p.name)).toEqual([
+      'Ann',
+      undefined,
+      'Cy',
+      undefined,
+    ]);
+    expect(state.meta?.botLevel).toBe('hard');
+    expect(state.meta?.rollQueue).toEqual([0, 2]);
+    const room = await clients[0].next('room', (m) => !m.seats[1]);
+    expect(room.seats.map((s) => s?.name)).toEqual([
+      'Ann',
+      undefined,
+      'Cy',
+      undefined,
+    ]);
+
+    const late = await Client.open(code);
+    expect(
+      await late.refused({ type: 'join', v: 1, name: '', token: bo.token }),
+    ).toBe('started');
+  });
+
+  it('play their turns right after a person, move by move', async () => {
+    const { clients } = await pair();
+    let game = await rolled(clients);
+    for (let i = 0; i < 6; i++) {
+      const before = game.state.history.length;
+      mover(clients, game).send(legalMove(game));
+      let next = await everyone(clients);
+      expect(next.state.history).toHaveLength(before + 1);
+      while (next.state.players[next.state.current].isBot) {
+        const moves = next.state.history.length;
+        next = await everyone(clients);
+        expect(next.state.history).toHaveLength(moves + 1);
+      }
+      game = next;
+    }
+  });
+
+  it('finish the match once the people are out', async () => {
+    const { clients } = await pair();
+    let game = await rolled(clients);
+    while (!game.state.winnerIds) {
+      mover(clients, game).send({ type: 'skip' });
+      game = await settled(clients);
+    }
+    const bots = game.state.players.filter((p) => p.isBot);
+    expect(bots.every((p) => p.hasPlayed && !p.active)).toBe(true);
+  });
+});
+
 describe('coming back', () => {
   it('gives the same seat back, with the match as it is now', async () => {
     const { code, clients, game } = await match();
@@ -169,7 +269,8 @@ describe('coming back', () => {
     const thief = await Client.open(code);
     expect(
       await thief.refused({ type: 'join', v: 1, name: '', token: 'guess' }),
-    ).toBe('full');
+    ).toBe('started');
+    expect(await thief.closed).toBe(CLOSE.started);
 
     const back = await Client.join(code, 'Other name', away.token);
     expect(back.seat).toBe(away.seat);

@@ -8,19 +8,26 @@ export function makeEmptyBoard() {
   return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
 }
 
-/** With `names` (seat by seat, '' for none given), people are called so. */
+/** Who the people are: one or four on this device, or the seats taken by
+ *  people in a room online. Bots play the other seats. */
+export type Humans = 1 | 4 | readonly PlayerId[];
+
+/** With `names` (seat by seat, '' for none given), people are called so,
+ *  except the one alone against bots on their device. */
 export function buildPlayers(
-  humans: 1 | 4,
+  humans: Humans,
   names?: readonly string[],
 ): PlayerState[] {
   const ids: PlayerId[] = [0, 1, 2, 3];
+  const people = humans === 1 ? [0] : humans === 4 ? ids : humans;
+  const isBot = (id: PlayerId) => !people.includes(id);
   return ids.map((id) => ({
     id,
     color: PLAYER_COLORS[id], // placeholder; will be reassigned after dice
     remaining: [...ALL_PIECE_IDS],
     hasPlayed: false,
-    isBot: humans === 1 ? id !== 0 : false, // seat 0 is human in 1vBots
-    ...(humans === 4 && names
+    isBot: isBot(id),
+    ...(humans !== 1 && !isBot(id) && names
       ? { name: cleanName(names[id]) || defaultName(id) }
       : {}),
     score: 0,

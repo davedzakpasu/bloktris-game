@@ -21,7 +21,12 @@ import {
   PlayerState,
   Shape,
 } from '../types';
-import { buildPlayers, makeEmptyBoard, withScores } from './helpers';
+import {
+  buildPlayers,
+  makeEmptyBoard,
+  withScores,
+  type Humans,
+} from './helpers';
 import { advanceRolls, rollValue, seatOrder } from './turnOrder';
 
 function makeMatchId() {
@@ -37,7 +42,7 @@ function makeMatchId() {
 const isSeat = (n: unknown): n is PlayerId =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 3;
 
-const isBotLevel = (v: unknown): v is BotLevel =>
+export const isBotLevel = (v: unknown): v is BotLevel =>
   v === 'easy' || v === 'normal' || v === 'hard';
 
 /** A non-empty rectangular grid of 0/1 cells. */
@@ -258,10 +263,10 @@ function sanitizeSavedState(raw: unknown): GameState | null {
 export type Action =
   | {
       type: 'START';
-      humans: 1 | 4;
+      humans: Humans;
       seed?: string;
       botLevel?: BotLevel;
-      /** Of 4 people, seat by seat; '' for one who gave none. */
+      /** Of several people, seat by seat; '' for one who gave none. */
       names?: readonly string[];
     }
   | { type: 'CANCEL_ROLL' } // back out before play starts
@@ -367,7 +372,9 @@ export function reducer(state: GameState, action: Action): GameState {
         meta: {
           matchId,
           rngSeed,
-          ...(humans === 1 ? { botLevel: action.botLevel ?? 'normal' } : {}),
+          ...(players.some((p) => p.isBot)
+            ? { botLevel: action.botLevel ?? 'normal' }
+            : {}),
           rollPending: true,
           rollQueue,
           rolls: players.map(() => []),

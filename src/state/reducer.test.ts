@@ -1,7 +1,7 @@
 import { ALL_PIECE_IDS, ORIENTATIONS } from '../pieces';
 import { PLAYER_COLORS } from '../rules';
 import { flipH, rotate90 } from '../shape';
-import type { GameState, PieceId, PlayerState } from '../types';
+import type { GameState, PieceId, PlayerId, PlayerState } from '../types';
 import {
   buildPlayers,
   makeEmptyBoard,
@@ -456,5 +456,32 @@ describe('CANCEL_ROLL', () => {
     const s = afterRoll(midGame());
     expect(s.meta?.previous).toBeUndefined();
     expect(reducer(s, { type: 'CANCEL_ROLL' })).toBe(s);
+  });
+});
+
+describe('START for a room online', () => {
+  const start = (humans: PlayerId[]) =>
+    reducer(initial, {
+      type: 'START',
+      humans,
+      seed: 'room',
+      names: ['Ama', 'gone', 'Kofi', 'Esi'],
+    });
+
+  it('puts bots in the seats nobody took', () => {
+    const { players, meta } = start([0, 2]);
+    expect(players.map((p) => p.isBot)).toEqual([false, true, false, true]);
+    expect(players.map((p) => p.name)).toEqual([
+      'Ama',
+      undefined,
+      'Kofi',
+      undefined,
+    ]);
+    expect(meta?.rollQueue).toEqual([0, 2]);
+    expect(meta?.botLevel).toBe('normal');
+  });
+
+  it('has no level without bots', () => {
+    expect(start([0, 1, 2, 3]).meta?.botLevel).toBeUndefined();
   });
 });

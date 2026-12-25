@@ -11,6 +11,8 @@ export type Settings = {
   botLevel: BotLevel;
   /** Who last played on this device, seat by seat; '' for no name. */
   playerNames: string[];
+  /** What this player is called online; '' for no name. */
+  onlineName: string;
 };
 
 export const SETTINGS_KEY = 'bloktris.settings.v1';
@@ -20,6 +22,7 @@ let settings: Settings = {
   vibration: true,
   botLevel: 'normal',
   playerNames: ['', '', '', ''],
+  onlineName: '',
 };
 let changed = false;
 const listeners = new Set<() => void>();
@@ -60,10 +63,8 @@ export async function loadSettings() {
     const saved: unknown = raw ? JSON.parse(raw) : null;
     // A switch flipped while this was loading wins.
     if (changed || !saved || typeof saved !== 'object') return;
-    const { sound, vibration, botLevel, playerNames } = saved as Record<
-      string,
-      unknown
-    >;
+    const { sound, vibration, botLevel, playerNames, onlineName } =
+      saved as Record<string, unknown>;
     const names: unknown[] = Array.isArray(playerNames) ? playerNames : [];
     update({
       sound: sound !== false,
@@ -71,6 +72,7 @@ export async function loadSettings() {
       botLevel:
         botLevel === 'easy' || botLevel === 'hard' ? botLevel : 'normal',
       playerNames: [0, 1, 2, 3].map((seat) => cleanName(names[seat])),
+      onlineName: cleanName(onlineName),
     });
   } catch (e) {
     console.debug('[settings] load failed:', e);
