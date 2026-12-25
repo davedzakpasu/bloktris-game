@@ -31,7 +31,7 @@ npm run deploy:web   # static web export to dist/, published to EAS Hosting (nee
   npx jest src/rules.test.ts      # one file
   npx jest -t "first move"        # one test by name
   ```
-  Components that animate (e.g. the dice) need `jest.useFakeTimers()` + `act(() => jest.runAllTimers())` to finish `Animated` callbacks; where each move starts from what the last one left, advance the clock in small `act` steps (`tests/DiceRoll.test.tsx`). `react-test-renderer` must stay pinned to the exact `react` version. Jest runs as iOS, so `useNativeDriver: true` animations never change JS-side styles: assert that `Animated.timing` was called rather than on opacity.
+  Components that animate (e.g. the dice) need `jest.useFakeTimers()` + `act(() => jest.runAllTimers())` to finish `Animated` callbacks; where each move starts from what the last one left, advance the clock in small `act` steps (`tests/DiceRoll.test.tsx`). `react-test-renderer` must stay pinned to the exact `react` version. Jest runs as iOS, so `useNativeDriver: true` animations never change JS-side styles: assert that `Animated.timing` was called rather than on opacity. In a file that renders `App` on real timers, don't switch to fake ones for a single test: on Node 22 (CI) the file then never finishes, though it passes on Node 24. Mock `isReduceMotionEnabled` to skip the waits instead.
 
 ## Architecture
 

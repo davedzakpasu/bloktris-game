@@ -1,14 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { Linking, Share } from 'react-native';
+import { AccessibilityInfo, Linking, Share } from 'react-native';
 import App from '../App';
 import { expo } from '../app.json';
 import { SITE_URL } from '../src/appInfo';
 import { forgetInvitation, inviteUrl } from '../src/online/invite';
 import type { SeatView } from '../src/online/protocol';
 import { roomLink, type RoomView } from '../src/online/roomLink';
+import { clearMatch, saveMatch } from '../src/persist';
 import { getSettings, setSetting } from '../src/settings';
+import { initial, reducer } from '../src/state/reducer';
 import { HomeScreen } from '../src/ui/home/HomeScreen';
 
 jest.mock(
@@ -279,17 +281,32 @@ describe('an invitation link', () => {
   });
 
   it('comes before a match on this device, which can be resumed', async () => {
-    jest.useFakeTimers();
-    try {
-      await openApp();
-      fireEvent.press(screen.getByText('Play vs 3 bots'));
-      act(() => jest.advanceTimersByTime(3000));
-      expect(screen.queryByText('Play online')).toBeNull();
-      tap('ACDEF');
-      expect(screen.getByText(/You’re invited to room/)).toBeOnTheScreen();
-    } finally {
-      jest.useRealTimers();
-    }
+    // The match opens at once. No fake timers here: on Node 22, followed by
+    // another test, they kept Jest from ever finishing this file.
+    jest
+      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+      .mockResolvedValue(true);
+    let match = reducer(initial, { type: 'START', humans: 4, seed: 'a' });
+    while (match.meta?.rollPending)
+      match = reducer(match, { type: 'HUMAN_ROLL' });
+    await saveMatch(reducer(match, { type: 'MARK_ROLL_SHOWN' }));
+    await openApp();
+    fireEvent.press(screen.getByText('Resume match'));
+    expect(screen.queryByText('Play online')).toBeNull();
+    tap('ACDEF');
+    expect(screen.getByText(/You’re invited to room/)).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.getByText('Resume match')).toBeOnTheScreen();
+
+    // A dice roll is given up.
+    await act(async () => {}); // whether motion is reduced
+    fireEvent.press(screen.getByText('Play vs 3 bots'));
+    fireEvent.press(screen.getByText('New game'));
+    expect(screen.getByText('Who goes first?')).toBeOnTheScreen();
+    tap('GHJKM');
+    expect(screen.getByText('GHJKM')).toBeOnTheScreen();
+    expect(screen.getByText('Resume match')).toBeOnTheScreen();
+    await clearMatch();
   });
 
   it('asks someone in another room first', async () => {
