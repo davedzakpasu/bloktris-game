@@ -18,20 +18,27 @@ export const Lobby: React.FC<{
 }> = ({ room }) => {
   const pal = usePalette();
   const { said, share } = useShare();
-  const { code, seat: mine, seats, host, connected } = room;
+  const { code, seat: mine, seats, host, tookOverFrom, connected } = room;
 
   const here = seats.filter((s) => s?.connected).length;
   const enough = here >= MIN_PEOPLE;
   const hosting = host === mine;
+  const became =
+    tookOverFrom &&
+    `${tookOverFrom.name} ${seats[tookOverFrom.seat] ? 'is away' : 'has left'}, so you’re the host now.`;
   const status = !connected
     ? 'Connection lost. Trying again…'
     : !enough
-      ? 'The match can start once someone joins.'
-      : hosting
-        ? here < seats.length
-          ? 'Start now, or wait for more people.'
-          : 'Everyone is here.'
-        : `Waiting for ${host === null ? 'the host' : seats[host]?.name} to start.`;
+      ? [became, 'The match can start once someone joins.']
+          .filter(Boolean)
+          .join(' ')
+      : became
+        ? `${became} Start when you’re ready.`
+        : hosting
+          ? here < seats.length
+            ? 'Start now, or wait for more people.'
+            : 'Everyone is here.'
+          : `Waiting for ${host === null ? 'the host' : seats[host]?.name} to start.`;
 
   return (
     <>

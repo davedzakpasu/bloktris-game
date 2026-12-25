@@ -31,6 +31,9 @@ export type RoomView =
       seat: Seat;
       seats: (SeatView | null)[];
       host: Seat | null;
+      /** Who was the host before the player became it, until they have started
+       *  a match: nobody else tells them. */
+      tookOverFrom?: { seat: Seat; name: string };
       /** False while the connection is lost; it is being tried again. */
       connected: boolean;
       /** The match and who each seat plays, as of the last message. */
@@ -113,7 +116,8 @@ export class RoomLink {
 
   /** Host only: bots of this level take the free seats. */
   start(botLevel: BotLevel) {
-    this.send({ type: 'start', botLevel });
+    if (this.send({ type: 'start', botLevel }) && this.view.at === 'room')
+      this.show({ ...this.view, tookOverFrom: undefined });
   }
 
   /** The player's part in a match; false when it can't be sent now. */
@@ -227,14 +231,28 @@ export class RoomLink {
           seat: msg.seat,
           seats: before?.seats ?? [null, null, null, null],
           host: before?.host ?? null,
+          tookOverFrom: before?.tookOverFrom,
           match: before?.match ?? null,
           connected: true,
         });
         return;
       }
       case 'room':
-        if (this.view.at === 'room')
-          this.show({ ...this.view, seats: msg.seats, host: msg.host });
+        if (this.view.at === 'room') {
+          const { seat, seats, host, tookOverFrom } = this.view;
+          const before = host !== null && host !== seat ? seats[host] : null;
+          this.show({
+            ...this.view,
+            seats: msg.seats,
+            host: msg.host,
+            tookOverFrom:
+              msg.host !== seat
+                ? undefined
+                : before
+                  ? { seat: host!, name: before.name }
+                  : tookOverFrom,
+          });
+        }
         return;
       case 'game':
         if (this.view.at === 'room') {

@@ -19,6 +19,8 @@ export type Online = {
   connected: boolean;
   /** Who can start another match: a name, 'you', or null for nobody. */
   host: string | null;
+  /** The player became the host, and hasn't started a match since. */
+  newHost: boolean;
   /** Enough people are there for another match. */
   enough: boolean;
   /** Another match would have bots. */

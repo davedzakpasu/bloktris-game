@@ -100,6 +100,7 @@ function describe(room: InRoom, state: GameState, replay: Replay): Online {
         : host === seat
           ? 'you'
           : (seats[host]?.name ?? null),
+    newHost: !!room.tookOverFrom,
     enough: here >= MIN_PEOPLE,
     bots: here < seats.length,
     hurry: () => replay.hurry(),

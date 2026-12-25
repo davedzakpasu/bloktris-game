@@ -243,6 +243,17 @@ describe('the end', () => {
     expect(roomLink.leave).not.toHaveBeenCalled();
   });
 
+  it('tells someone who became the host during the match', async () => {
+    const Esi: SeatView = { name: 'Esi', connected: true };
+    await open(over(), {
+      host: 1,
+      seats: [null, Kofi, Esi, null],
+      tookOverFrom: { seat: 0, name: 'Ama' },
+    });
+    expect(screen.getByText(/You’re the host now/)).toBeOnTheScreen();
+    expect(disabled('Rematch')).toBe(false);
+  });
+
   it('lets the host start another match, with someone there', async () => {
     await open(over(), { host: 1, seats: [null, Kofi, null, null] });
     expect(disabled('Rematch')).toBe(true);

@@ -184,6 +184,46 @@ describe('in a room', () => {
     expect(FakeSocket.all).toHaveLength(2);
   });
 
+  it('remembers whom the player took over from as host', async () => {
+    const link = await joined(); // in seat 1
+    const people = (ama: boolean | null, host: 0 | 1) =>
+      FakeSocket.last.says({
+        type: 'room',
+        seats: [
+          ama === null ? null : { name: 'Ama', connected: ama },
+          { name: 'Kofi', connected: true },
+          null,
+          null,
+        ],
+        host,
+      });
+    const from = () => {
+      const view = link.getView();
+      return view.at === 'room' ? view.tookOverFrom : null;
+    };
+    people(true, 0);
+    expect(from()).toBeUndefined();
+    people(false, 1);
+    expect(from()).toEqual({ seat: 0, name: 'Ama' });
+    people(null, 1); // still so, now that she has left
+    expect(from()).toEqual({ seat: 0, name: 'Ama' });
+    people(true, 0);
+    expect(from()).toBeUndefined();
+    people(false, 1);
+    link.start('normal');
+    expect(from()).toBeUndefined();
+  });
+
+  it('doesn’t take the first host for a new one', async () => {
+    const link = await joined();
+    FakeSocket.last.says({
+      type: 'room',
+      seats: [null, { name: 'Kofi', connected: true }, null, null],
+      host: 1,
+    });
+    expect(link.getView()).toMatchObject({ host: 1, tookOverFrom: undefined });
+  });
+
   it('says whether a move could be sent', async () => {
     const link = await joined();
     expect(link.place('P1', [[1]], { x: 0, y: 0 })).toBe(true);

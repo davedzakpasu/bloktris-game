@@ -75,7 +75,9 @@ export const MatchEnd: React.FC<{
       : !online.enough
         ? 'Everyone else has left the room.'
         : hosting
-          ? ''
+          ? online.newHost
+            ? 'You’re the host now: start a rematch when you’re ready.'
+            : ''
           : `${online.host} can start a rematch.`;
 
   return (
