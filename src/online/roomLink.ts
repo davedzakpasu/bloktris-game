@@ -69,8 +69,10 @@ export class RoomLink {
   private listeners = new Set<() => void>();
   private ws: WebSocket | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** The next ping, or the end of the wait for its answer. */
+  /** The next ping. */
   private beat: ReturnType<typeof setTimeout> | undefined;
+  /** The end of the wait for its answer. */
+  private deadline: ReturnType<typeof setTimeout> | undefined;
   private tries = 0;
   /** Changes when the player does something else: older answers are late. */
   private visit = 0;
@@ -177,6 +179,8 @@ export class RoomLink {
   private hangUp() {
     clearTimeout(this.timer);
     clearTimeout(this.beat);
+    clearTimeout(this.deadline);
+    this.beat = undefined;
     const { ws } = this;
     this.ws = null; // first, so that its last events are ignored
     ws?.close();
@@ -190,14 +194,17 @@ export class RoomLink {
 
   private ping() {
     clearTimeout(this.beat);
-    this.beat = setTimeout(() => this.lost(), PONG_MS);
+    clearTimeout(this.deadline);
+    this.beat = setTimeout(() => this.ping(), PING_MS);
+    this.deadline = setTimeout(() => this.lost(), PONG_MS);
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(PING);
   }
 
-  /** Something came through: all is well for a while. */
+  /** Something came through: all is well. The next ping is due all the same, as
+   *  the server knows by nothing else that the player is still there. */
   private heard() {
-    clearTimeout(this.beat);
-    this.beat = setTimeout(() => this.ping(), PING_MS);
+    clearTimeout(this.deadline);
+    this.beat ??= setTimeout(() => this.ping(), PING_MS);
   }
 
   private connect(code: string) {

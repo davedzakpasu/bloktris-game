@@ -201,6 +201,17 @@ describe('in a room', () => {
     expect(FakeSocket.all).toHaveLength(2);
   });
 
+  it('keeps saying it is there, however much the room has to say', async () => {
+    await joined();
+    const socket = FakeSocket.last;
+    // Pings are all the server goes by: a busy match must not silence them.
+    for (let i = 0; i < 20; i++) {
+      jest.advanceTimersByTime(PING_MS / 4);
+      socket.says({ type: 'room', seats: [null, null, null, null], host: 1 });
+    }
+    expect(socket.pings).toBe(5);
+  });
+
   it('remembers whom the player took over from as host', async () => {
     const link = await joined(); // in seat 1
     const people = (ama: boolean | null, host: 0 | 1) =>
