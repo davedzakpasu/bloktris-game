@@ -19,10 +19,21 @@ export const MatchHeader: React.FC<{
   mode?: React.ReactNode;
   wide: boolean;
   tight: boolean;
+  low?: boolean;
   onHelp: () => void;
   onSettings: () => void;
   onLeave: () => void;
-}> = ({ title, player, mode, wide, tight, onHelp, onSettings, onLeave }) => {
+}> = ({
+  title,
+  player,
+  mode,
+  wide,
+  tight,
+  low = false,
+  onHelp,
+  onSettings,
+  onLeave,
+}) => {
   const home = (
     <IconButton label="Leave game" onPress={onLeave}>
       {(color) => <HomeIcon size={23} color={color} />}
@@ -30,7 +41,7 @@ export const MatchHeader: React.FC<{
   );
   const pal = usePalette();
   return (
-    <View style={[styles.row, wide && styles.rowWide]}>
+    <View style={[styles.row, wide && !low && styles.rowWide]}>
       {!wide && home}
       <View style={[styles.titleRow, !wide && styles.titleNarrow]}>
         {player !== undefined && (
@@ -46,6 +57,7 @@ export const MatchHeader: React.FC<{
               wide && styles.titleWide,
               (tight || title.length > LONG_TITLE) &&
                 (wide ? styles.titleWideTight : styles.titleTight),
+              low && styles.titleLow,
               { color: pal.text },
             ]}
           >
@@ -70,6 +82,7 @@ const styles = StyleSheet.create({
   // Room for the mode too, so nothing moves when it comes in after the roll.
   rowWide: { minHeight: 56 },
   title: { fontFamily: FONTS.display, fontSize: 22, lineHeight: 26 },
+  titleLow: { lineHeight: 26 },
   titleNarrow: { gap: 7, marginLeft: 4 },
   titleRow: {
     alignItems: 'center',

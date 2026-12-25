@@ -4,15 +4,20 @@ import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
 describe('useKeyboardShortcuts', () => {
   const os = Platform.OS;
-  let press: (key: string) => { preventDefault: jest.Mock };
+  let press: (key: string, target?: unknown) => { preventDefault: jest.Mock };
+  let click: () => void;
 
   beforeEach(() => {
     Platform.OS = 'web';
     // Not there under Jest; the file has a window of its own.
     window.removeEventListener = jest.fn();
-    window.addEventListener = jest.fn((_type, listener) => {
-      press = (key) => {
-        const event = { key, target: null, preventDefault: jest.fn() };
+    window.addEventListener = jest.fn((type, listener) => {
+      if (type === 'pointerdown') {
+        click = listener as () => void;
+        return;
+      }
+      press = (key, target = null) => {
+        const event = { key, target, preventDefault: jest.fn() };
         (listener as (e: unknown) => void)(event);
         return event;
       };
@@ -49,6 +54,28 @@ describe('useKeyboardShortcuts', () => {
       [0, 1],
     ]);
     press('Enter');
+    expect(onPlace).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Enter and Space to the button the keyboard is on', () => {
+    const { onPlace, onMove } = setup(true);
+    const button = { blur: jest.fn(), closest: () => button };
+    press('Tab');
+    expect(press('Enter', button).preventDefault).not.toHaveBeenCalled();
+    expect(press(' ', button).preventDefault).not.toHaveBeenCalled();
+    expect(onPlace).not.toHaveBeenCalled();
+
+    // An arrow key goes back to the board.
+    press('ArrowUp', button);
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(button.blur).toHaveBeenCalled();
+  });
+
+  it('places the piece after a click on a button', () => {
+    const { onPlace } = setup(true);
+    const button = { blur: jest.fn(), closest: () => button };
+    click();
+    press('Enter', button);
     expect(onPlace).toHaveBeenCalledTimes(1);
   });
 

@@ -8,14 +8,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOARD_SIZE } from '../../constants';
 import { RIM_DEPTH } from '../Board';
 
-export const MIN_CELL = 14;
+export const MIN_CELL = 13;
 const MAX_CELL = 48;
 /** The board's rim on each side, in cells. */
 const RIM_WIDE = 0.7;
 const RIM_NARROW = 0.35;
 // Below these the match stops shrinking and the page scrolls instead.
-const MIN_H_WIDE = 440;
-const MIN_H_NARROW = 620;
+const MIN_H_WIDE = 340;
+const MIN_H_NARROW = 560;
+/** On a phone the result takes more room than the controls. */
+const MIN_H_RESULT = 645;
+// Below these everything around the board closes up.
+const LOW_WIDE = 480;
+const LOW_NARROW = 620;
 /** Between the board and the column beside it. */
 export const COLUMN_GAP = 36;
 
@@ -36,6 +41,8 @@ export function useBoardLayout() {
   const { width: vw, height: vh } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isWide = vw >= 760 && vw > vh;
+  const room = vh - insets.top - insets.bottom;
+  const low = room < (isWide ? LOW_WIDE : LOW_NARROW);
   const [area, setArea] = useState<Size | null>(null);
 
   const onBoardAreaLayout = useCallback((e: LayoutChangeEvent) => {
@@ -67,19 +74,22 @@ export function useBoardLayout() {
   return {
     isWide,
     /** Little height: the phone tray keeps to one row. */
-    short: vh - insets.top - insets.bottom < 700,
+    short: room < 700,
+    /** Even less: less air, and phone-sized parts beside the board. */
+    low,
     /** Little width for the title and the players' plates. */
     tight: isWide ? sideWidth < 400 : vw < 350,
     width: vw,
     cell,
     rim: Math.round(cell * rimCells),
     padding: {
-      paddingTop: insets.top + (isWide ? 14 : 4),
-      paddingBottom: insets.bottom + (isWide ? 22 : 10),
+      paddingTop: insets.top + (isWide ? (low ? 6 : 14) : 4),
+      paddingBottom: insets.bottom + (isWide ? (low ? 10 : 22) : low ? 4 : 10),
       paddingHorizontal: isWide ? Math.max(24, (vw - content) / 2) : 10,
     },
     sideWidth,
     hudHeight: Math.max(isWide ? MIN_H_WIDE : MIN_H_NARROW, vh),
+    resultHeight: Math.max(isWide ? MIN_H_WIDE : MIN_H_RESULT, vh),
     onBoardAreaLayout,
   };
 }
