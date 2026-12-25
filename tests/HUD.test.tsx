@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
-import { Share } from 'react-native';
+import { AccessibilityInfo, Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from '../src/GameProvider';
 import { hapticInvalid, hapticPlace } from '../src/haptics';
@@ -92,6 +92,29 @@ describe('HUD game over', () => {
     // The board stays; on a shared device there are no bots to choose.
     expect(screen.getByTestId('board-input')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Hard bots')).toBeNull();
+  });
+});
+
+describe('for screen readers', () => {
+  it('says what was played, but not the moves before', () => {
+    const say = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    say.mockClear(); // Jest's own mock, with the earlier tests' calls
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: lastMoveState() }));
+    expect(say).not.toHaveBeenCalled();
+    act(() =>
+      dispatch({
+        type: 'PLACE',
+        pid: 0,
+        pieceId: 'P1',
+        shape: [[1]],
+        at: { x: 0, y: 0 },
+      }),
+    );
+    expect(say.mock.calls).toEqual([['Blue placed 1 square, top left.']]);
+    say.mockRestore();
   });
 });
 

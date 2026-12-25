@@ -42,6 +42,8 @@ type Props = {
   heldId: PieceId | null;
   /** 'grid' wraps (beside the board); 1 or 2 are rows that scroll sideways. */
   layout: 'grid' | 1 | 2;
+  /** No air above and below the rows. */
+  low?: boolean;
   onPick: (id: PieceId, shape: Shape) => void;
   /** The empty place was tapped. */
   onPutBack: () => void;
@@ -58,6 +60,7 @@ const TrayBase: React.FC<Props> = ({
   stuck,
   heldId,
   layout,
+  low = false,
   onPick,
   onPutBack,
   onDrag,
@@ -149,7 +152,7 @@ const TrayBase: React.FC<Props> = ({
       style={[
         grid ? styles.grid : styles.tray,
         { backgroundColor: pal.tray },
-        !grid && { height: ROW * layout + 10 },
+        !grid && { height: ROW * layout + (low ? 0 : 10) },
         Platform.OS === 'web' && !grid && PAN_X,
       ]}
     >
@@ -157,7 +160,9 @@ const TrayBase: React.FC<Props> = ({
         horizontal={!grid}
         alwaysBounceVertical={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={grid ? styles.wrap : styles.rows}
+        contentContainerStyle={
+          grid ? styles.wrap : [styles.rows, low && styles.rowsLow]
+        }
       >
         {grid
           ? buttons(sorted)
@@ -246,6 +251,7 @@ const styles = StyleSheet.create({
   },
   row: { alignItems: 'center', flexDirection: 'row', gap: 4, height: ROW },
   rows: { flexDirection: 'column', paddingHorizontal: 10, paddingVertical: 5 },
+  rowsLow: { paddingVertical: 0 },
   stuck: { opacity: 0.28 },
   tray: { marginHorizontal: -10 }, // to the edges of the screen
   wrap: {
