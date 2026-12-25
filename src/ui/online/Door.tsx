@@ -13,6 +13,8 @@ import { Field } from './Field';
 const PROBLEMS: Record<Problem, string> = {
   offline:
     'Can’t reach the game server. Check your connection, then try again.',
+  'too-many':
+    'Too many new rooms from your network. Wait a minute, then try again.',
   'no-room': 'That room doesn’t exist, or it has closed. Check the code.',
   full: 'That room is full.',
   started: 'The match in that room has already started.',

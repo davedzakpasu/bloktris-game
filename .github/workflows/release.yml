@@ -45,6 +45,8 @@ jobs:
       - run: npm ci
 
       - name: Export the web build
+        env:
+          EXPO_PUBLIC_ROOMS_URL: ${{ vars.ROOMS_URL }}
         run: npm run build:web
 
       - name: Zip it

@@ -104,6 +104,13 @@ describe('getting into a room', () => {
     });
   });
 
+  it('says so when too many rooms were opened', async () => {
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: false, status: 429 });
+    const link = new RoomLink();
+    await link.create('');
+    expect(link.getView()).toMatchObject({ at: 'door', problem: 'too-many' });
+  });
+
   it('gives up on a room that never answers', async () => {
     const link = new RoomLink();
     void link.join('ACDEF', '');
