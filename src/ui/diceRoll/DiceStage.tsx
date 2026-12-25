@@ -191,7 +191,9 @@ export const DiceStage: React.FC<{
           >
             <View style={styles.nameLine}>
               {d.bot && (
-                <BotIcon size={cell > 24 ? 20 : 16} color={pal.quiet} />
+                <View style={styles.bot}>
+                  <BotIcon size={cell > 24 ? 20 : 16} color={pal.quiet} />
+                </View>
               )}
               <Text
                 numberOfLines={1}
@@ -241,6 +243,7 @@ export const DiceStage: React.FC<{
 };
 
 const styles = StyleSheet.create({
+  bot: { flexShrink: 0 }, // a long name gives way instead
   detail: { fontSize: 13, lineHeight: 17 },
   detailBig: { fontSize: 16, lineHeight: 21 },
   layer: { pointerEvents: 'none', position: 'absolute' },
