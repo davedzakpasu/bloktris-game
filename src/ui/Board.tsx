@@ -65,7 +65,7 @@ const BoardBase: React.FC<BoardProps> = ({
   onLand,
   winners,
 }) => {
-  const { state } = useGame();
+  const { state, online } = useGame();
   const pal = usePalette();
   const { history, board } = state;
   const size = BOARD_SIZE * CELL;
@@ -106,7 +106,11 @@ const BoardBase: React.FC<BoardProps> = ({
   }
   const last = history.length - 1;
   if (animate && last >= seen.current.count && !flights.has(last)) {
-    flights.set(last, newFlight(!state.players[history[last].player]?.isBot));
+    const { player } = history[last];
+    const byHand = online
+      ? player === online.you
+      : !state.players[player]?.isBot;
+    flights.set(last, newFlight(byHand));
   }
 
   /** Moves that have touched down. */

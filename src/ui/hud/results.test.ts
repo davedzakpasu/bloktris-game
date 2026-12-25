@@ -82,6 +82,13 @@ describe('best score', () => {
 });
 
 describe('resultMessage', () => {
+  it('tells an online match by its scores, not as one against bots', () => {
+    const state = over([], ['P1'], ['I5'], ['I5']);
+    expect(resultMessage(state, 0, true)).toBe(
+      'I won at Bloktris online! Blue +15, Yellow \u22121, Red \u22125, Green \u22125.',
+    );
+  });
+
   it('speaks for the player against bots', () => {
     const won = over([], ['P1'], ['I5'], ['I5']);
     const hard = {

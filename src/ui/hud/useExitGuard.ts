@@ -7,11 +7,17 @@ import type { GameState } from '../../types';
 /**
  * Guards leaving a match that is under way: Home asks for confirmation first,
  * so does Android's hardware Back, and on web the browser warns before a
- * reload or close. Leaving saves the match so it can be resumed.
+ * reload or close. Leaving saves the match so it can be resumed, except
+ * `online`, where a bot plays on.
  */
-export function useExitGuard(state: GameState, onExitHome?: () => void) {
-  // From the end of the dice roll on; the roll has its own way out.
-  const isMidGame = isResumable(state);
+export function useExitGuard(
+  state: GameState,
+  onExitHome?: () => void,
+  online = false,
+) {
+  // From the end of the dice roll on; the roll has its own way out. Online,
+  // others are waiting from the start.
+  const isMidGame = online ? !state.winnerIds : isResumable(state);
 
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
 
@@ -34,7 +40,7 @@ export function useExitGuard(state: GameState, onExitHome?: () => void) {
       const { onExitHome: exit, state: now } = latest.current;
       if (!exit) return;
       try {
-        saveMatch(now);
+        if (!online) saveMatch(now);
         exit();
       } catch (e) {
         console.error('onExitHome threw:', e);

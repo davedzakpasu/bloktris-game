@@ -1,8 +1,13 @@
-import { evictDurableObject } from 'cloudflare:test';
+import {
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { CLOSE } from '../../src/online/protocol';
+import { CLOSE, PING } from '../../src/online/protocol';
 import { rollValue } from '../../src/state/turnOrder';
+import { AWAY_MS, SILENT_MS, type Room } from '../src/room';
 import {
   Client,
   createRoom,
@@ -282,14 +287,6 @@ describe('coming back', () => {
     expect(await back.next('game')).toEqual(now);
   });
 
-  it('keeps the seat of someone who leaves during a match', async () => {
-    const { code, clients } = await match();
-    clients[3].send({ type: 'leave' });
-    await clients[3].closed;
-    const back = await Client.join(code, '', clients[3].token);
-    expect(back.seat).toBe(3);
-  });
-
   it('closes the older of two connections of a player', async () => {
     const { code, clients } = await match();
     const back = await Client.join(code, '', clients[1].token);
@@ -307,5 +304,156 @@ describe('coming back', () => {
     const next = await everyone(clients);
     expect(next.state.history).toHaveLength(1);
     expect(next.players).toEqual(game.players);
+  });
+});
+
+describe('people who go', () => {
+  type Inside = {
+    room: { away: (number | null)[] };
+    ctx: DurableObjectState;
+  };
+  const inside = <T>(code: string, fn: (room: Inside) => T) =>
+    runInDurableObject(env.ROOMS.getByName(code), (room: Room) =>
+      fn(room as unknown as Inside),
+    );
+  const alarm = (code: string) =>
+    runDurableObjectAlarm(env.ROOMS.getByName(code));
+  /** As if this seat had been away for so much longer. */
+  const pass = (code: string, seat: number, ms: number) =>
+    inside(code, ({ room }) => {
+      room.away[seat]! -= ms;
+    });
+  const isGone = (seat: number) => (m: { seats: unknown[] }) =>
+    (m.seats[seat] as { connected: boolean } | null)?.connected !== true;
+
+  it('are replaced by a bot at once when they leave', async () => {
+    const { code, clients, game } = await match();
+    const leaver = mover(clients, game);
+    const others = clients.filter((c) => c !== leaver);
+    leaver.send({ type: 'leave' });
+    const left = await everyone(others);
+    expect(left.state.history).toHaveLength(0);
+    const { isBot, name } = left.state.players[0];
+    expect([isBot, name]).toEqual([true, NAMES[leaver.seat]]);
+    // It was their turn: the bot plays it.
+    expect((await everyone(others)).state.history).toHaveLength(1);
+    // For good: the seat is not theirs any more.
+    const back = await Client.open(code);
+    expect(
+      await back.refused({ type: 'join', v: 1, name: '', token: leaver.token }),
+    ).toBe('started');
+  });
+
+  it('have their dice rolled', async () => {
+    const { clients } = await fullRoom();
+    clients[0].send({ type: 'start' });
+    await everyone(clients);
+    clients[0].send({ type: 'leave' });
+    const others = clients.slice(1);
+    await everyone(others);
+    const { state } = await everyone(others);
+    const { rngSeed, rolls, rollQueue } = state.meta!;
+    expect(rolls![0]).toEqual([rollValue(rngSeed, 0, false, 0)]);
+    expect(rollQueue).toEqual([1, 2, 3]);
+    // To the end, with someone else gone who isn't next to roll.
+    clients[2].send({ type: 'leave' });
+    const two = [clients[1], clients[3]];
+    let game = await everyone(two);
+    while (game.state.meta?.rollPending) {
+      const seat = game.state.meta.rollQueue![0];
+      if (!game.state.players[seat].isBot) clients[seat].send({ type: 'roll' });
+      game = await everyone(two);
+    }
+    expect(game.state.players[game.players[2]]).toMatchObject({
+      isBot: true,
+      name: 'Cy',
+    });
+  });
+
+  it('are waited for a while, then a bot plays until they are back', async () => {
+    const { code, clients, game } = await match();
+    const away = mover(clients, game);
+    const others = clients.filter((c) => c !== away);
+    const pid = game.players[away.seat];
+    away.close();
+    await others[0].next('room', isGone(away.seat));
+    await alarm(code);
+    expect((await others[0].unread()).filter((m) => m.type === 'game')).toEqual(
+      [],
+    );
+
+    await pass(code, away.seat, AWAY_MS);
+    await alarm(code);
+    await others[0].next('game', (m) => m.state.players[pid].isBot);
+    const played = await others[0].next('game');
+    expect(played.state.history).toHaveLength(1);
+
+    const back = await Client.join(code, '', away.token);
+    const now = await back.next('game');
+    expect(now.state.players[pid].isBot).toBe(false);
+    expect(now.state.history).toHaveLength(1);
+    expect(await others[0].next('game')).toEqual(now);
+  });
+
+  it('are not played for while nobody is there', async () => {
+    const { code, clients, game } = await match();
+    const [last, ...rest] = [...clients].reverse();
+    for (const c of rest) {
+      c.close();
+      await last.next('room', isGone(c.seat));
+    }
+    last.close();
+    const none = () => inside(code, ({ room }) => room.away.join() === ',,,');
+    await expect.poll(none).toBe(true);
+    await alarm(code);
+    // The first one back waits for the others from then on.
+    const back = await Client.join(code, '', last.token);
+    const { state } = await back.next('game');
+    expect(state.history).toEqual(game.state.history);
+    expect(state.players.some((p) => p.isBot)).toBe(false);
+    const away = await inside(code, ({ room }) => [...room.away]);
+    expect(away.filter((t) => t !== null)).toHaveLength(3);
+  });
+
+  it('leave a room that can be used again once all have left', async () => {
+    const { code, clients } = await match();
+    for (const c of clients) {
+      c.send({ type: 'leave' });
+      await c.closed;
+    }
+    expect((await Client.join(code, 'Ed')).seat).toBe(0);
+  });
+
+  it('are noticed when their connection falls silent', async () => {
+    const { code, clients, game } = await match();
+    const lost = mover(clients, game);
+    const other = clients.find((c) => c !== lost)!;
+    const pid = game.players[lost.seat];
+    for (const c of clients) c.send(PING); // answered without the room
+    await inside(code, ({ ctx }) => {
+      for (const ws of ctx.getWebSockets()) {
+        const joined = ws.deserializeAttachment() as { seat: number };
+        if (joined.seat !== lost.seat) continue;
+        ws.serializeAttachment({ ...joined, since: 0 });
+        const real = ctx.getWebSocketAutoResponseTimestamp.bind(ctx);
+        ctx.getWebSocketAutoResponseTimestamp = (w) =>
+          (w.deserializeAttachment() as typeof joined | null)?.seat ===
+          lost.seat
+            ? new Date(Date.now() - SILENT_MS)
+            : real(w);
+      }
+    });
+    await alarm(code);
+    await other.next('room', isGone(lost.seat));
+    await other.next('game', (m) => m.state.players[pid].isBot);
+    const after = await other.next('game');
+    expect(after.state.history).toHaveLength(1);
+    expect(after.state.players.filter((p) => p.isBot)).toHaveLength(1);
+  });
+
+  it('answers a ping', async () => {
+    const { clients } = await match();
+    clients[0].send(PING);
+    await expect.poll(() => clients[0].pongs).toBe(1);
   });
 });

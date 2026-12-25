@@ -18,15 +18,7 @@ export const Lobby: React.FC<{
 }> = ({ room }) => {
   const pal = usePalette();
   const { said, share } = useShare();
-  const { code, seat: mine, seats, host, connected, match } = room;
-
-  if (match && !match.state.winnerIds)
-    // The board for matches online comes with the next step.
-    return (
-      <Text style={[styles.text, { color: pal.text }]}>
-        The match has started. Playing it here is still being built.
-      </Text>
-    );
+  const { code, seat: mine, seats, host, connected } = room;
 
   const here = seats.filter((s) => s?.connected).length;
   const enough = here >= MIN_PEOPLE;

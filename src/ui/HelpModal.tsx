@@ -72,7 +72,7 @@ export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
           there, turned if it has to be.
         </Text>
         <Text style={text}>
-          • While the bots play, you can already line up your next piece.
+          • While the others play, you can already line up your next piece.
         </Text>
         <Text style={text}>• Faded pieces fit nowhere any more.</Text>
         {isWeb && (

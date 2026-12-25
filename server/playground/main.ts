@@ -4,6 +4,9 @@
  */
 import { botMove } from '../../src/bots';
 import {
+  PING,
+  PING_MS,
+  PONG,
   PROTOCOL_VERSION,
   type ClientMessage,
   type Seat,
@@ -41,8 +44,16 @@ function connect(token?: string) {
       name: field('name').value,
       token,
     });
-  socket.onmessage = (e) => receive(JSON.parse(e.data));
-  socket.onclose = (e) => log(`closed: ${e.code} ${e.reason}`);
+  socket.onmessage = (e) => {
+    if (e.data !== PONG) receive(JSON.parse(e.data));
+  };
+  const beat = setInterval(() => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(PING);
+  }, PING_MS);
+  socket.onclose = (e) => {
+    clearInterval(beat);
+    log(`closed: ${e.code} ${e.reason}`);
+  };
 }
 
 function receive(msg: ServerMessage) {

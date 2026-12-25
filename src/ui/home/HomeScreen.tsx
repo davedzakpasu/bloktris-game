@@ -32,6 +32,7 @@ import {
 import { LevelPicker } from '../LevelPicker';
 import { LinkButton } from '../LinkButton';
 import { OnlineModal } from '../online/OnlineModal';
+import { liveMatch, useRoom } from '../online/useRoom';
 import { Said } from '../Said';
 import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
@@ -59,6 +60,8 @@ type Props = {
   onResume: () => void;
   /** Start a new match with this many human players, and their names. */
   onNewGame: (humans: 1 | 4, names?: string[]) => void;
+  /** The match in the player's online room is on. */
+  onOnline?: () => void;
 };
 
 type Box = { y: number; width: number; height: number };
@@ -98,6 +101,7 @@ export const HomeScreen: React.FC<Props> = ({
   returning = false,
   onResume,
   onNewGame,
+  onOnline,
 }) => {
   const pal = usePalette();
   const insets = useSafeAreaInsets();
@@ -112,10 +116,14 @@ export const HomeScreen: React.FC<Props> = ({
   // A new game waits for a yes when it would replace the saved match.
   const [askNew, setAskNew] = useState(false);
   const [playersOpen, setPlayersOpen] = useState(false);
-  // An invitation, or a room the player is in, opens by itself.
-  const [onlineOpen, setOnlineOpen] = useState(
-    () => !!ROOMS_URL && (!!invitedTo() || roomLink.getView().at === 'room'),
-  );
+  // An invitation, a room the player is in or why they are out of it opens by
+  // itself.
+  const [onlineOpen, setOnlineOpen] = useState(() => {
+    const view = roomLink.getView();
+    return (
+      !!ROOMS_URL && (!!invitedTo() || view.at === 'room' || !!view.problem)
+    );
+  });
 
   const [intro] = useState(() => !introPlayed);
   useEffect(() => {
@@ -148,6 +156,13 @@ export const HomeScreen: React.FC<Props> = ({
     }).start();
     timer.current = setTimeout(open, CAMERA_MS);
   };
+  // The host has started, or the player comes back to a match after a reload.
+  const matchOn = !!liveMatch(useRoom());
+  useEffect(() => {
+    if (!matchOn || !onOnline || reduceMotion === null) return;
+    setOnlineOpen(false);
+    leave('clear', onOnline);
+  }, [matchOn, reduceMotion]);
   const startVsBots = () => leave('clear', () => onNewGame(1));
 
   const width = area?.width ?? 0;

@@ -7,13 +7,40 @@ import React, {
 } from 'react';
 import { loadMatch, saveMatch } from './persist';
 import { Action, inPreGame, initial, reducer } from './state/reducer';
-import { GameState } from './types';
+import { GameState, PlayerId } from './types';
 
-/** ---------- Context ---------- */
-const Ctx = createContext<{
+/** What a match in an online room has besides its state. */
+export type Online = {
+  /** The player at this device; by seat until the dice have settled. */
+  you: PlayerId;
+  /** People whose connection is lost. */
+  away: PlayerId[];
+  /** False while this device's own connection is lost. */
+  connected: boolean;
+  /** Who can start another match: a name, 'you', or null for nobody. */
+  host: string | null;
+  /** Enough people are there for another match. */
+  enough: boolean;
+  /** Another match would have bots. */
+  bots: boolean;
+  /** Shows what is left of the match quickly. */
+  hurry: () => void;
+  rematch: () => void;
+  /** Gives the seat up. */
+  leave: () => void;
+};
+
+type Game = {
   state: GameState;
   dispatch: React.Dispatch<Action>;
-} | null>(null);
+  /** For a match played in an online room. */
+  online?: Online;
+};
+
+/** ---------- Context ---------- */
+const Ctx = createContext<Game | null>(null);
+/** For a match that is kept elsewhere: on the room server. */
+export const GameContext = Ctx.Provider;
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({
   children,

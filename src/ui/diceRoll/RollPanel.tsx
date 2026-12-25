@@ -15,10 +15,24 @@ export const RollPanel: React.FC<
     /** Little height for it. */
     short?: boolean;
     leaving: boolean;
+    /** Someone else's turn to act: the button only keeps its room. */
+    waiting?: boolean;
     onPress?: () => void;
     onCancel?: () => void;
+    cancelLabel?: string;
   }
-> = ({ title, line, button, wide, short, leaving, onPress, onCancel }) => {
+> = ({
+  title,
+  line,
+  button,
+  wide,
+  short,
+  leaving,
+  waiting = false,
+  onPress,
+  onCancel,
+  cancelLabel = 'Back to menu',
+}) => {
   const pal = usePalette();
   const fade = useLeave(leaving);
   return (
@@ -50,7 +64,11 @@ export const RollPanel: React.FC<
         </Text>
       </View>
       <View>
-        <View style={styles.button}>
+        <View
+          aria-hidden={waiting}
+          importantForAccessibility={waiting ? 'no-hide-descendants' : 'auto'}
+          style={[styles.button, waiting && styles.waiting]}
+        >
           <TileButton
             primary
             label={button}
@@ -58,7 +76,7 @@ export const RollPanel: React.FC<
             onPress={() => onPress?.()}
           />
         </View>
-        {onCancel && <LinkButton label="Back to menu" onPress={onCancel} />}
+        {onCancel && <LinkButton label={cancelLabel} onPress={onCancel} />}
       </View>
     </Animated.View>
   );
@@ -74,5 +92,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: FONTS.display, fontSize: 24, lineHeight: 30 },
   titleShort: { fontSize: 20, lineHeight: 25 },
   titleWide: { fontSize: 32, lineHeight: 40 },
+  waiting: { opacity: 0 },
   wordsNarrow: { flex: 1, justifyContent: 'center' },
 });

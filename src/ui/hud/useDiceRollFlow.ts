@@ -23,6 +23,9 @@ import { usePalette } from '../theme';
 
 /** How long the dice lie there before the next step. */
 const READ_MS = 700;
+/** Online nobody waits for anybody once the order is known: the match starts by
+ *  itself after this. */
+const ONLINE_START_MS = 5000;
 /** Frames between the dice of one throw. */
 const STAGGER = 5;
 
@@ -51,6 +54,10 @@ type Move = Clip & { matchId?: string; done: () => void };
  * themselves. Then everyone's place shows, and starting the match dispatches
  * MARK_ROLL_SHOWN.
  *
+ * Online, a throw waits for the server to record it: then everyone sees it,
+ * the player who made it included. Dice that were thrown before this screen
+ * opened are thrown again here, to catch up.
+ *
  * The rolls are known before a throw (`rollValue`), so this keeps count of
  * the ones that have been seen. Returns what to draw, or null when there is
  * nothing to roll.
@@ -59,16 +66,18 @@ export function useDiceRollFlow({
   still,
   blocked,
   onStart,
-  onExitHome,
+  onLeave,
 }: {
   /** Reduced motion: the dice are just there. */
   still: boolean;
   /** A dialog is open: keys are not for the dice. */
   blocked: boolean;
   onStart: () => void;
-  onExitHome?: () => void;
+  /** Out of the match, once the roll is cancelled; online, the way out, which
+   *  asks first. */
+  onLeave?: () => void;
 }) {
-  const { state, dispatch } = useGame();
+  const { state, dispatch, online } = useGame();
   const pal = usePalette();
   const { meta, players } = state;
   const matchId = meta?.matchId;
@@ -101,13 +110,23 @@ export function useDiceRollFlow({
   const rolls = meta?.rolls ?? SEATS.map(() => []);
   const queue = meta?.rollQueue ?? [];
   const isBot = (seat: PlayerId) => !!players[seat]?.isBot;
-  const vsBots = players.some((p) => p.isBot);
-  const nameOf = (seat: PlayerId) =>
-    vsBots
-      ? isBot(seat)
-        ? `Bot ${seat}`
-        : 'You'
-      : (players[seat]?.name ?? defaultName(seat));
+  const vsBots = !online && players.some((p) => p.isBot);
+  /** The one person this screen is for; nobody on a shared device. */
+  const you = online
+    ? online.you
+    : vsBots
+      ? SEATS.find((s) => !isBot(s))
+      : undefined;
+  const nameOf = (seat: PlayerId) => {
+    if (seat === you) return 'You';
+    // A bot that stands in for someone keeps their name.
+    const { name } = players[seat] ?? {};
+    if (name || !isBot(seat)) return name ?? defaultName(seat);
+    const bots = SEATS.filter((s) => isBot(s) && !players[s].name);
+    return `Bot ${bots.indexOf(seat) + 1}`;
+  };
+  /** Inside a sentence. */
+  const inLine = (seat: PlayerId) => (seat === you ? 'you' : nameOf(seat));
 
   /** Has to be thrown (again). */
   const due = (seat: PlayerId) =>
@@ -116,22 +135,32 @@ export function useDiceRollFlow({
     (queue.includes(seat) && rolls[seat].length === thrown[seat]);
   const back = SEATS.filter((s) => due(s) && !front[s]);
   const botsDue = SEATS.filter((s) => isBot(s) && due(s));
+  /** Thrown without a tap here: tied bots and, online, all that is recorded. */
+  const byThemselves = online
+    ? SEATS.filter((s) => rolls[s].length > thrown[s])
+    : rolling
+      ? []
+      : botsDue;
   /** The next person to throw; not once they have, until that is recorded. */
   const roller =
     rolling && queue.length && due(queue[0]) ? queue[0] : undefined;
   const settled = up && !rolling && !clip && !SEATS.some(due);
-  const ready = up && roller !== undefined && !clip && !back.length;
+  const ready =
+    up &&
+    roller !== undefined &&
+    !clip &&
+    !back.length &&
+    (!online || (roller === you && online.connected && !byThemselves.length));
 
   // A throw is worked out before it is made, so a waiting die is its first
   // frame.
   const throws = useRef(new Map<string, DieThrow>()).current;
   const throwOf = (seat: PlayerId, round: number) => {
-    const key = `${matchId}-${seat}-${round}`;
+    const value =
+      rolls[seat][round] ?? rollValue(meta?.rngSeed, seat, isBot(seat), round);
+    const key = `${matchId}-${seat}-${round}-${value}`;
     let t = throws.get(key);
     if (!t) {
-      const value =
-        rolls[seat][round] ??
-        rollValue(meta?.rngSeed, seat, isBot(seat), round);
       t = throwDie(value, frontOf(seat), restOf(seat));
       throws.set(key, t);
     }
@@ -171,6 +200,10 @@ export function useDiceRollFlow({
     );
   const roll = () => {
     if (!ready) return;
+    if (online) {
+      dispatch({ type: 'HUMAN_ROLL' });
+      return;
+    }
     toss([roller, ...botsDue], () => {
       timer.current = setTimeout(
         () => dispatch({ type: 'HUMAN_ROLL' }),
@@ -178,7 +211,7 @@ export function useDiceRollFlow({
       );
     });
   };
-  // Tied dice go back to their players, and tied bots throw by themselves.
+  // Tied dice go back to their players, and some are thrown by themselves.
   useEffect(() => {
     if (!up || clip) return;
     if (back.length) {
@@ -201,11 +234,15 @@ export function useDiceRollFlow({
       );
       return () => clearTimeout(t);
     }
-    if (!rolling && botsDue.length) {
-      const t = setTimeout(() => toss(botsDue), READ_MS);
+    if (byThemselves.length) {
+      const again = byThemselves.some((s) => thrown[s] > 0);
+      const t = setTimeout(
+        () => toss(byThemselves),
+        online && !again ? 0 : READ_MS,
+      );
       return () => clearTimeout(t);
     }
-  }, [up, clip, back.join(), rolling, botsDue.join(), kept]);
+  }, [up, clip, back.join(), byThemselves.join(), kept]);
 
   const start = () => {
     if (!settled || leaving) return;
@@ -218,12 +255,19 @@ export function useDiceRollFlow({
     setLeft(matchId);
     timer.current = setTimeout(go, LEAVE_MS);
   };
-  const cancel =
-    onExitHome &&
-    (() => {
-      dispatch({ type: 'CANCEL_ROLL' });
-      onExitHome();
-    });
+  const waits = !!online && settled && !leaving;
+  useEffect(() => {
+    if (!waits) return;
+    const t = setTimeout(start, ONLINE_START_MS);
+    return () => clearTimeout(t);
+  }, [waits, matchId]);
+  const cancel = online
+    ? onLeave
+    : onLeave &&
+      (() => {
+        dispatch({ type: 'CANCEL_ROLL' });
+        onLeave();
+      });
   const next = ready ? roll : settled && !leaving ? start : undefined;
 
   // ---------- keys and Android's Back ----------
@@ -262,9 +306,10 @@ export function useDiceRollFlow({
   // ---------- words ----------
   const words = (): RollWords => {
     const button = vsBots ? 'Roll the dice' : 'Roll the die';
+    const rule =
+      'The highest plays Blue and goes first, then Yellow, Red and Green.';
     const [first, ...others] = meta.order ?? [];
     if (settled && first !== undefined) {
-      const you = vsBots ? SEATS.find((s) => !isBot(s)) : undefined;
       const place = you === undefined ? 0 : meta.order!.indexOf(you);
       const color = colorName(meta.lastRoll![place].color);
       return {
@@ -275,35 +320,64 @@ export function useDiceRollFlow({
         line:
           you === undefined
             ? `Then ${list(others.map(nameOf))}.`
-            : `You start in the ${CORNERS[place]} corner.`,
+            : `You start in the ${CORNERS[place]} corner.${online ? ' The match starts in a moment.' : ''}`,
         button: 'Start game',
       };
     }
-    if (clip?.parts[0].hits.length)
-      return { title: 'Rolling…', line: '', button };
+    if (online && !online.connected)
+      return {
+        title: 'Connection lost',
+        line: 'Trying again. Your seat is kept.',
+        button,
+      };
+    if (clip?.parts[0].hits.length) {
+      const by = clip.parts[0].seat as PlayerId;
+      return {
+        title: online && by !== you ? `${nameOf(by)} rolls…` : 'Rolling…',
+        line: '',
+        button,
+      };
+    }
     if (roller !== undefined) {
       const who = nameOf(roller);
+      const gone = online?.away.includes(roller)
+        ? `${who} is away. A bot steps in if they don’t come back.`
+        : undefined;
       const tied = thrown[roller]
         ? meta.ties?.find((g) => g.includes(roller))
         : undefined;
       if (tied) {
-        const others = list(tied.filter((s) => s !== roller).map(nameOf));
+        const others = list(tied.filter((s) => s !== roller).map(inLine));
         const value = rolls[roller][thrown[roller] - 1];
+        if (online && roller !== you)
+          return {
+            title: `${who} rolls again`,
+            line:
+              gone ??
+              `Tied on ${value} with ${others}. The higher one goes ahead.`,
+            button,
+          };
         return {
-          title: vsBots ? `You tied with ${others}` : `${who}, roll again`,
-          line: vsBots
-            ? `You each rolled a ${value}. Roll again: the higher one goes ahead.`
-            : `You tied on ${value} with ${others}. The higher one goes ahead.`,
+          title:
+            you !== undefined
+              ? `You tied with ${others}`
+              : `${who}, roll again`,
+          line:
+            you !== undefined
+              ? `You each rolled a ${value}. Roll again: the higher one goes ahead.`
+              : `You tied on ${value} with ${others}. The higher one goes ahead.`,
           button: 'Roll again',
         };
       }
+      if (online && roller !== you)
+        return { title: `${who} rolls next`, line: gone ?? rule, button };
       return {
-        title: vsBots ? 'Roll for your turn' : `${who}, your roll`,
-        line: 'The highest plays Blue and goes first, then Yellow, Red and Green.',
+        title: you !== undefined ? 'Roll for your turn' : `${who}, your roll`,
+        line: rule,
         button,
       };
     }
-    if (!rolling && botsDue.length)
+    if (!rolling && botsDue.length && botsDue.every((s) => thrown[s]))
       return {
         title: `${list(botsDue.map(nameOf))} tied`,
         line: 'They roll again.',
@@ -364,7 +438,18 @@ export function useDiceRollFlow({
       onClipEnd: () => clip?.done(),
       onPress: ready ? roll : undefined,
     },
-    panel: { ...words(), leaving, onPress: next, onCancel: cancel },
+    panel: {
+      ...words(),
+      leaving,
+      waiting:
+        !!online &&
+        !next &&
+        !leaving &&
+        !clip?.parts.some((p) => p.seat === you),
+      onPress: next,
+      onCancel: cancel,
+      cancelLabel: online ? 'Leave the match' : undefined,
+    },
     cancel,
   };
 }

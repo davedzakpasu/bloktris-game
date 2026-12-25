@@ -33,7 +33,8 @@ function useCount(run: boolean) {
 
 /**
  * The end of a match, where the pieces were: the board stays in view. Against
- * bots it also tells the player's best score and offers another level. The
+ * bots it also tells the player's best score and offers another level. Online,
+ * the room's host starts the next match, and the others wait. The
  * crown marks who won, the outline which row is the player's.
  */
 export const MatchEnd: React.FC<{
@@ -43,7 +44,7 @@ export const MatchEnd: React.FC<{
   onRematch: () => void;
   onHome?: () => void;
 }> = ({ you, wide, animate, onRematch, onHome }) => {
-  const { state } = useGame();
+  const { state, online } = useGame();
   const pal = usePalette();
   const { ranked, title, line } = useMemo(
     () => describeResult(state, you),
@@ -54,7 +55,7 @@ export const MatchEnd: React.FC<{
 
   const [best, setBest] = useState('');
   useEffect(() => {
-    if (you === null) return;
+    if (you === null || online) return; // a record is against 3 bots
     let gone = false;
     const level = state.meta?.botLevel ?? 'normal';
     const { score } = state.players[you];
@@ -65,6 +66,17 @@ export const MatchEnd: React.FC<{
       gone = true;
     };
   }, []);
+
+  const hosting = !online || online.host === 'you';
+  const waiting = !online
+    ? ''
+    : !online.connected
+      ? 'Connection lost. Trying again…'
+      : !online.enough
+        ? 'Everyone else has left the room.'
+        : hosting
+          ? ''
+          : `${online.host} can start a rematch.`;
 
   return (
     <View style={[styles.end, wide && styles.endWide]}>
@@ -77,7 +89,7 @@ export const MatchEnd: React.FC<{
           {title}
         </Text>
         <Text style={[styles.line, { color: pal.quiet }]}>
-          {[line, best].filter(Boolean).join(' ')}
+          {[line, best, waiting].filter(Boolean).join(' ')}
         </Text>
       </View>
       <View style={[styles.rows, !wide && styles.rowsTwo]}>
@@ -132,19 +144,34 @@ export const MatchEnd: React.FC<{
           </View>
         ))}
       </View>
-      {you !== null && <LevelPicker />}
+      {you !== null &&
+        hosting &&
+        (!online || (online.enough && online.bots)) && <LevelPicker />}
       <View style={styles.buttons}>
-        <TileButton primary label="Rematch" grow={1.4} onPress={onRematch} />
+        {hosting && (
+          <TileButton
+            primary
+            label="Rematch"
+            grow={1.4}
+            disabled={!!online && !(online.enough && online.connected)}
+            onPress={onRematch}
+          />
+        )}
         <View>
           <TileButton
             square
             label="Share result"
             icon={(color) => <ShareIcon size={22} color={color} />}
-            onPress={() => void share(resultMessage(state, you))}
+            onPress={() => void share(resultMessage(state, you, !!online))}
           />
           <Said words={said} />
         </View>
-        {onHome && <TileButton label="Home" onPress={onHome} />}
+        {onHome && (
+          <TileButton
+            label={!online ? 'Home' : hosting ? 'Room' : 'Back to the room'}
+            onPress={onHome}
+          />
+        )}
       </View>
     </View>
   );

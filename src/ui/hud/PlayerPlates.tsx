@@ -21,15 +21,27 @@ const CROWN_FROM = 8;
 export const PlayerPlates: React.FC<{
   /** The match as it looks on the board: a piece in the air isn't in yet. */
   state: GameState;
+  /** The player at this device; null on a shared one. */
+  you: PlayerId | null;
+  /** People online whose connection is lost. */
+  away?: PlayerId[];
   /** Who is playing, or null when nobody is. */
   turn: PlayerId | null;
   wide: boolean;
   tight?: boolean;
   hidden?: boolean;
   deal: Animated.Value;
-}> = ({ state, turn: playing, wide, tight = false, hidden = false, deal }) => {
+}> = ({
+  state,
+  you,
+  away = [],
+  turn: playing,
+  wide,
+  tight = false,
+  hidden = false,
+  deal,
+}) => {
   const pal = usePalette();
-  const vsBots = state.players.some((p) => p.isBot);
   const best = Math.max(...state.players.map((p) => p.score));
   const leaders = state.players.filter((p) => p.score === best);
   const crowned = state.history.length >= CROWN_FROM && leaders.length < 3;
@@ -48,8 +60,20 @@ export const PlayerPlates: React.FC<{
         const left = scoreForRemaining(p.remaining);
         const turn = p.id === playing;
         const leads = crowned && p.score === best;
-        const who = vsBots ? (p.isBot ? ', bot' : ', you') : '';
-        const count = (
+        const gone = away.includes(p.id) && !p.isBot;
+        const who = p.isBot
+          ? ', bot'
+          : p.id === you
+            ? ', you'
+            : gone
+              ? ', away'
+              : '';
+        // For a moment only: then they are back, or a bot plays.
+        const count = gone ? (
+          <Text numberOfLines={1} style={[styles.count, { color: pal.text }]}>
+            Away
+          </Text>
+        ) : (
           <Text numberOfLines={1} style={[styles.count, { color: pal.quiet }]}>
             <Text
               style={[
@@ -91,10 +115,10 @@ export const PlayerPlates: React.FC<{
                   styles.name,
                   wide && styles.nameWide,
                   tight && styles.nameTight,
-                  { color: p.active ? pal.text : pal.quiet },
+                  { color: p.active && !gone ? pal.text : pal.quiet },
                 ]}
               >
-                {vsBots && !p.isBot ? 'You' : playerName(p)}
+                {p.id === you ? 'You' : playerName(p)}
               </Text>
               {p.isBot && (
                 <View aria-hidden>

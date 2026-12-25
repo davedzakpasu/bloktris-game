@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CLOSE, type ServerMessage } from './protocol';
+import { CLOSE, PING, PING_MS, PONG, type ServerMessage } from './protocol';
 import { RoomLink } from './roomLink';
 
 /** The server's end, by hand. */
@@ -17,7 +17,12 @@ class FakeSocket {
   constructor(readonly url: string) {
     FakeSocket.all.push(this);
   }
+  pings = 0;
   send(text: string) {
+    if (text === PING) {
+      this.pings++;
+      return;
+    }
     this.sent.push(JSON.parse(text));
   }
   close() {
@@ -161,6 +166,30 @@ describe('in a room', () => {
     FakeSocket.last.ends(1006);
     link.wake();
     expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('notices a connection that has died without a word', async () => {
+    const link = await joined();
+    const socket = FakeSocket.last;
+    jest.advanceTimersByTime(PING_MS);
+    expect(socket.pings).toBe(1);
+    socket.onmessage?.({ data: PONG });
+    jest.advanceTimersByTime(PING_MS);
+    expect(socket.pings).toBe(2);
+    expect(link.getView()).toMatchObject({ connected: true });
+    // No answer this time.
+    jest.advanceTimersByTime(8000);
+    expect(link.getView()).toMatchObject({ at: 'room', connected: false });
+    jest.advanceTimersByTime(500);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('says whether a move could be sent', async () => {
+    const link = await joined();
+    expect(link.place('P1', [[1]], { x: 0, y: 0 })).toBe(true);
+    expect(FakeSocket.last.sent[1]).toMatchObject({ type: 'place' });
+    FakeSocket.last.ends(1006);
+    expect(link.skip()).toBe(false);
   });
 
   it('takes the seat back after a restart, in that room only', async () => {

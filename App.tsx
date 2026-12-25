@@ -10,11 +10,12 @@ import { HUD } from './src/ui/HUD';
 import { useAppFonts } from './src/ui/fonts';
 import { HomeScreen } from './src/ui/home/HomeScreen';
 import { matchSummary } from './src/ui/home/matchSummary';
+import { OnlineMatch } from './src/ui/online/OnlineMatch';
 import { usePalette } from './src/ui/theme';
 
 const Home: React.FC = () => {
   const { state, dispatch } = useGame();
-  const [screen, setScreen] = useState<'home' | 'game'>('home');
+  const [screen, setScreen] = useState<'home' | 'game' | 'online'>('home');
 
   // Coming back from a match, the camera swings back from the board.
   const played = useRef(false);
@@ -45,23 +46,29 @@ const Home: React.FC = () => {
           });
           setScreen('game');
         }}
+        onOnline={() => setScreen('online')}
       />
     );
   }
 
   // Game
-  return (
+  const goHome = () => {
+    played.current = true;
+    setScreen('home');
+  };
+  const match = (
     <FadeIn>
       {/* Scrolls only in windows too low for the board. */}
       <ScrollView alwaysBounceVertical={false}>
-        <HUD
-          onExitHome={() => {
-            played.current = true;
-            setScreen('home');
-          }}
-        />
+        <HUD onExitHome={goHome} />
       </ScrollView>
     </FadeIn>
+  );
+  return screen === 'online' ? (
+    // Its own state: the match saved on this device stays as it is.
+    <OnlineMatch onGone={goHome}>{match}</OnlineMatch>
+  ) : (
+    match
   );
 };
 
