@@ -13,7 +13,7 @@ const MAX_CELL = 48;
 /** The board's rim on each side, in cells. */
 const RIM_WIDE = 0.7;
 const RIM_NARROW = 0.35;
-// Below these the match stops shrinking and the page scrolls instead.
+// Without the phone's own bars. Below these the match stops shrinking and the page scrolls instead.
 const MIN_H_WIDE = 340;
 const MIN_H_NARROW = 560;
 /** On a phone the result takes more room than the controls. */
@@ -41,7 +41,8 @@ export function useBoardLayout() {
   const { width: vw, height: vh } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isWide = vw >= 760 && vw > vh;
-  const room = vh - insets.top - insets.bottom;
+  const bars = insets.top + insets.bottom;
+  const room = vh - bars;
   const low = room < (isWide ? LOW_WIDE : LOW_NARROW);
   const [area, setArea] = useState<Size | null>(null);
 
@@ -88,8 +89,8 @@ export function useBoardLayout() {
       paddingHorizontal: isWide ? Math.max(24, (vw - content) / 2) : 10,
     },
     sideWidth,
-    hudHeight: Math.max(isWide ? MIN_H_WIDE : MIN_H_NARROW, vh),
-    resultHeight: Math.max(isWide ? MIN_H_WIDE : MIN_H_RESULT, vh),
+    hudHeight: Math.max((isWide ? MIN_H_WIDE : MIN_H_NARROW) + bars, vh),
+    resultHeight: Math.max((isWide ? MIN_H_WIDE : MIN_H_RESULT) + bars, vh),
     onBoardAreaLayout,
   };
 }

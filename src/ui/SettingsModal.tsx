@@ -66,7 +66,9 @@ const SettingRow: React.FC<{
   // The whole row flips the switch, which is small on the web.
   const row = (
     <View style={styles.row}>
-      <Text style={[styles.label, { color: pal.text }]}>{label}</Text>
+      <Text aria-hidden style={[styles.label, { color: pal.text }]}>
+        {label}
+      </Text>
       <Switch
         accessibilityLabel={label}
         value={value}
@@ -81,7 +83,12 @@ const SettingRow: React.FC<{
   return Platform.OS === 'web' ? (
     <label style={LABEL}>{row}</label>
   ) : (
-    <Pressable accessible={false} onPress={() => onChange(!value)}>
+    // Screen readers get the switch alone.
+    <Pressable
+      accessible={false}
+      importantForAccessibility="no"
+      onPress={() => onChange(!value)}
+    >
       {row}
     </Pressable>
   );
