@@ -1,5 +1,4 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import React, { useEffect, useState } from 'react';
 import { invitedTo, showInAddress } from '../../online/invite';
 import { roomLink } from '../../online/roomLink';
 import { loadSeat } from '../../online/savedSeat';
@@ -8,6 +7,7 @@ import { ConfirmModal } from '../hud/ConfirmModal';
 import { InfoModal } from '../InfoModal';
 import { Door } from './Door';
 import { Lobby } from './Lobby';
+import { useRoom, useWakeRoom } from './useRoom';
 
 /**
  * Playing online: the door, where a room is opened or joined, then the lobby.
@@ -18,11 +18,8 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
   onClose,
 }) => {
-  const view = useSyncExternalStore(
-    roomLink.subscribe,
-    roomLink.getView,
-    roomLink.getView,
-  );
+  const view = useRoom();
+  useWakeRoom(open);
   const [asking, setAsking] = useState(false);
   const [invited, setInvited] = useState(invitedTo);
   const code = view.at === 'room' ? view.code : null;
@@ -43,14 +40,6 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   useEffect(() => {
     if (code) showInAddress(code);
   }, [code]);
-
-  useEffect(() => {
-    if (!open) return;
-    const sub = AppState.addEventListener('change', (now) => {
-      if (now === 'active') roomLink.wake();
-    });
-    return () => sub.remove();
-  }, [open]);
 
   const forgetInvitation = () => {
     setInvited(null);

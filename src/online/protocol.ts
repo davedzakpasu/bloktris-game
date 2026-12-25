@@ -32,8 +32,18 @@ export type ClientMessage =
       at: { x: number; y: number };
     }
   | { type: 'skip' }
-  /** Gives the seat up between matches; during one, it stays theirs. */
+  /** Gives the seat up for good; during a match, a bot plays on. */
   | { type: 'leave' };
+
+/**
+ * Besides the messages: sent now and then, and answered without waking the
+ * room. It tells both ends that the connection still works.
+ */
+export const PING = 'ping';
+export const PONG = 'pong';
+/** Between two of them. Browsers slow this down to once a minute in a tab out
+ *  of sight, so only a longer silence means anything. */
+export const PING_MS = 20_000;
 
 export type SeatView = { name: string; connected: boolean };
 
@@ -50,8 +60,10 @@ export type ServerMessage =
   /**
    * The whole match, to everyone after each accepted action, then after each
    * bot's move that follows it (all at once: showing them one by one is for
-   * the app), and to anyone who comes back. `players[seat]` is who that seat plays as in `state.players`:
-   * its own number until the dice have settled the order.
+   * the app), and to anyone who comes back. `players[seat]` is who that seat
+   * plays as in `state.players`: its own number until the dice have settled
+   * the order. A bot plays for people who have left or stay away: they keep
+   * their name, with `isBot` set, until they are back.
    */
   | { type: 'game'; state: GameState; players: PlayerId[] }
   /** To the sender only; nothing has changed. */

@@ -1,6 +1,7 @@
 import { exports } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import {
+  PONG,
   PROTOCOL_VERSION,
   type ErrorCode,
   type Seat,
@@ -23,6 +24,7 @@ export async function createRoom(): Promise<string> {
 export class Client {
   seat!: Seat;
   token!: string;
+  pongs = 0;
   /** Close code, once the server has closed the connection. */
   readonly closed: Promise<number>;
   private inbox: ServerMessage[] = [];
@@ -30,6 +32,10 @@ export class Client {
 
   private constructor(private ws: WebSocket) {
     ws.addEventListener('message', (e) => {
+      if (e.data === PONG) {
+        this.pongs++;
+        return;
+      }
       this.inbox.push(JSON.parse(e.data as string));
       this.wake();
     });

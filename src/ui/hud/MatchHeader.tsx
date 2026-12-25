@@ -23,6 +23,7 @@ export const MatchHeader: React.FC<{
   onHelp: () => void;
   onSettings: () => void;
   onLeave: () => void;
+  leaveLabel?: string;
 }> = ({
   title,
   player,
@@ -33,9 +34,10 @@ export const MatchHeader: React.FC<{
   onHelp,
   onSettings,
   onLeave,
+  leaveLabel = 'Leave game',
 }) => {
   const home = (
-    <IconButton label="Leave game" onPress={onLeave}>
+    <IconButton label={leaveLabel} onPress={onLeave}>
       {(color) => <HomeIcon size={23} color={color} />}
     </IconButton>
   );

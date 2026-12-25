@@ -73,7 +73,7 @@ const NO_PIECES: PieceId[] = [];
  * shortcuts live in hooks under ./hud.
  */
 export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
-  const { state, dispatch } = useGame();
+  const { state, dispatch, online } = useGame();
   const pal = usePalette();
   const reduceMotion = useReducedMotion();
   const matchId = state.meta?.matchId;
@@ -93,15 +93,15 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   /** Room beside the board for the large plates and result. */
   const roomy = isWide && !layout.low;
 
+  const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
+    useExitGuard(state, online ? online.leave : onExitHome, !!online);
   const dice = useDiceRollFlow({
     still: !!reduceMotion,
-    blocked: reading,
+    blocked: reading || confirmExitOpen,
     onStart: playStart,
-    onExitHome,
+    onLeave: online ? requestExit : onExitHome,
   });
   const { deal, dealing } = useDeal(!!dice, !!reduceMotion);
-  const { confirmExitOpen, requestExit, confirmExit, cancelExit } =
-    useExitGuard(state, onExitHome);
 
   // A match under way eases in when it opens. A new one is there at once: the
   // empty board the home camera moved over, with the dice on it.
@@ -117,26 +117,30 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
   // ---------- who plays ----------
   const cur = state.players[state.current];
-  const isVsBots = state.players.some((p) => p.isBot);
-  /** The one human against bots; nobody in particular on a shared device. */
-  const you: PlayerId | null = isVsBots
-    ? (state.players.find((p) => !p.isBot)?.id ?? null)
-    : null;
+  const isVsBots = !online && state.players.some((p) => p.isBot);
+  /** The one person at this device; nobody in particular on a shared one. */
+  const you: PlayerId | null = online
+    ? online.you
+    : isVsBots
+      ? (state.players.find((p) => !p.isBot)?.id ?? null)
+      : null;
+  /** Their pieces come from their corner, not from a hand at this device. */
+  const isRemote = (id: PlayerId) =>
+    online ? id !== online.you : !!state.players[id]?.isBot;
   /** Whose pieces are in the tray. */
   const me = you ?? state.current;
   const mine = state.players[me];
   const live = !dice && !state.winnerIds;
   const playing = live && !!mine?.active;
   const myTurn = playing && state.current === me;
+  const cutOff = !!online && !online.connected;
   const animate = reduceMotion === false && !skipping;
 
-  // Until a bot's piece is down it is still their turn on screen.
+  // Until a piece from elsewhere is down it is still their turn on screen.
   const [landed, setLanded] = useState(state.history.length);
   const last = state.history[state.history.length - 1];
   const inAir =
-    animate &&
-    state.history.length > landed &&
-    state.players[last.player]?.isBot
+    animate && state.history.length > landed && isRemote(last.player)
       ? last.player
       : null;
   const shown = inAir ?? state.current;
@@ -148,7 +152,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   useBotTurns(state, dispatch, {
     fast: skipping,
     calling,
-    paused: reading || dealing,
+    paused: reading || dealing || !!online, // online, the server plays them
   });
   useEffect(() => {
     setSkipping(false);
@@ -176,7 +180,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const hints = held || myTurn ? corners : undefined;
 
   const place = () => {
-    if (!held || (legal && !myTurn)) return; // lined up for the next turn
+    // Lined up for the next turn, or nowhere to send it.
+    if (!held || (legal && (!myTurn || cutOff))) return;
     if (!legal) {
       playInvalid();
       hapticInvalid();
@@ -254,16 +259,16 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     setLanded(latest.current.moves);
     if (latest.current.skipping) return;
     playPlace();
-    if (!playersRef.current[move.player]?.isBot) hapticPlace();
+    if (!isRemoteRef.current(move.player)) hapticPlace();
   }, []);
-  const playersRef = useRef(state.players);
-  playersRef.current = state.players;
+  const isRemoteRef = useRef(isRemote);
+  isRemoteRef.current = isRemote;
 
-  // A chime when the bots are done.
+  // A chime when the others are done.
   const called = myTurn && inAir === null;
   const wasMyTurn = useRef(called);
   useEffect(() => {
-    if (called && !wasMyTurn.current && isVsBots && state.history.length)
+    if (called && !wasMyTurn.current && you !== null && state.history.length)
       playTurn();
     wasMyTurn.current = called;
   }, [called]);
@@ -284,7 +289,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   // asks first.
   const confirmPass = () => {
     setConfirmPassOpen(false);
-    if (!myTurn) return;
+    if (!myTurn || cutOff) return;
     drop();
     dispatch({ type: 'SKIP', pid: me });
   };
@@ -325,12 +330,15 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       names: state.players.map((p) => p.name ?? ''),
     });
   };
-  const goHome = onExitHome
-    ? async () => {
-        await forget();
-        onExitHome();
-      }
-    : undefined;
+  // Online that is the room, for another match or more people.
+  const goHome = online
+    ? onExitHome
+    : onExitHome
+      ? async () => {
+          await forget();
+          onExitHome();
+        }
+      : undefined;
 
   // Web: stop the page scrolling behind overlays.
   const anyOverlayUp = confirmExitOpen || confirmPassOpen;
@@ -361,7 +369,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           : `${playerName(state.players[shown])}’s turn`;
   const hint = () => {
     if (!live) return '';
-    if (!mine?.active) return 'You are out. The bots play on.';
+    if (cutOff) return 'Connection lost. Trying again…';
+    if (online?.away.includes(shown) && !state.players[shown].isBot)
+      return `${playerName(state.players[shown])} is away. A bot steps in if they don’t come back.`;
+    if (!mine?.active)
+      return !onlyBots
+        ? 'You are out. The others play on.'
+        : 'You are out. The bots play on.';
     if (held) {
       if (legal)
         return myTurn
@@ -391,18 +405,28 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     ],
   };
 
-  const botLevel = isVsBots ? (state.meta?.botLevel ?? 'normal') : null;
+  const botLevel = state.players.some((p) => p.isBot)
+    ? (state.meta?.botLevel ?? 'normal')
+    : null;
+  // A bot may have ended the match for the player, while they were away.
+  const people =
+    online &&
+    state.players.filter((p) => !p.isBot || p.id === online.you).length;
+  const mode = { botLevel, people };
+  /** Nobody else is left to watch, so what remains can go quickly. */
+  const onlyBots = state.players.every((p) => p.isBot || !p.active);
   const top = (
     <>
       <MatchHeader
         title={title}
         player={live ? shown : undefined}
-        mode={!dice && <MatchMode small botLevel={botLevel} />}
+        mode={!dice && <MatchMode small {...mode} />}
         wide={isWide}
         tight={layout.tight}
         low={layout.low}
         onHelp={() => setHelpOpen(true)}
         onSettings={() => setSettingsOpen(true)}
+        leaveLabel={online && ended ? 'Back to the room' : undefined}
         onLeave={dice?.cancel ?? (ended && goHome ? goHome : requestExit)}
       />
       {/* Phones keep the room for them, so the board stays where it is. */}
@@ -410,6 +434,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         <View>
           <PlayerPlates
             state={seen.current}
+            you={you}
+            away={online?.away}
             turn={live && !dealing ? shown : null}
             wide={roomy}
             tight={!roomy && layout.tight}
@@ -418,12 +444,12 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           />
           {dice && (
             <View style={[StyleSheet.absoluteFill, styles.mode]}>
-              <MatchMode botLevel={botLevel} />
+              <MatchMode {...mode} />
             </View>
           )}
         </View>
       )}
-      {dice && isWide && <MatchMode botLevel={botLevel} />}
+      {dice && isWide && <MatchMode {...mode} />}
     </>
   );
   const controls = (
@@ -438,7 +464,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         {held ? (
           <LinkButton label="Put it back" onPress={drop} />
         ) : (
-          myTurn && (
+          myTurn &&
+          !cutOff && (
             <LinkButton
               label="Pass"
               hint="Sit out the rest of the match"
@@ -465,11 +492,16 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         />
       </Animated.View>
       <Animated.View style={[styles.buttons, buttonsArrive(deal, isWide)]}>
-        {live && !mine?.active ? (
+        {live && !mine?.active && !onlyBots ? (
+          <TileButton label="Leave the match" onPress={requestExit} />
+        ) : live && !mine?.active ? (
           <TileButton
             label={skipping ? 'Playing it out…' : 'Skip to the result'}
             disabled={skipping}
-            onPress={() => setSkipping(true)}
+            onPress={() => {
+              setSkipping(true);
+              online?.hurry();
+            }}
           />
         ) : (
           <>
@@ -497,7 +529,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
               primary
               grow={1.35}
               label="Place"
-              disabled={!legal || !myTurn}
+              disabled={!legal || !myTurn || cutOff}
               onPress={place}
             />
           </>
@@ -589,7 +621,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             you={you}
             wide={roomy}
             animate={reduceMotion === false}
-            onRematch={rematch}
+            onRematch={online ? online.rematch : rematch}
             onHome={goHome}
           />
         ) : dice && isWide ? (
@@ -625,10 +657,14 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
       <ConfirmModal
         open={confirmExitOpen}
-        title="Leave this game?"
-        message="Your match is saved. Resume it from the home screen."
+        title={online ? 'Leave this match?' : 'Leave this game?'}
+        message={
+          online
+            ? 'A bot plays on for you, and you can’t come back to this match.'
+            : 'Your match is saved. Resume it from the home screen.'
+        }
         cancelLabel="Stay"
-        confirmLabel="Leave game"
+        confirmLabel={online ? 'Leave match' : 'Leave game'}
         onCancel={cancelExit}
         onConfirm={confirmExit}
       />

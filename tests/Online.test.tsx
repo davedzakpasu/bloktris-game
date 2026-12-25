@@ -148,6 +148,34 @@ describe('the lobby', () => {
     expect(screen.queryByLabelText('Start the match')).toBeNull();
   });
 
+  it('tells someone that they are the host now, and why', () => {
+    const tookOverFrom = { seat: 0 as const, name: 'Ama' };
+    const esi = person('Esi');
+    view = room([person('Ama', false), person('Kofi'), esi, null], {
+      seat: 1,
+      host: 1,
+      tookOverFrom,
+    });
+    renderHome();
+    expect(
+      screen.getByText(
+        'Ama is away, so you’re the host now. Start when you’re ready.',
+      ),
+    ).toBeOnTheScreen();
+    show(
+      room([null, person('Kofi'), null, null], {
+        seat: 1,
+        host: 1,
+        tookOverFrom,
+      }),
+    );
+    expect(
+      screen.getByText(
+        'Ama has left, so you’re the host now. The match can start once someone joins.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('doesn’t count people who are away, and says when it is cut off', () => {
     view = room([person('Ama'), person('Kofi', false), null, null]);
     renderHome();

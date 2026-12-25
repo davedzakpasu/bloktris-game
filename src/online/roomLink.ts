@@ -1,7 +1,10 @@
-import type { BotLevel, GameState, PlayerId } from '../types';
+import type { BotLevel, Coord, GameState, PlayerId, Shape } from '../types';
 import { ROOMS_URL } from './config';
 import {
   CLOSE,
+  PING,
+  PING_MS,
+  PONG,
   PROTOCOL_VERSION,
   type ClientMessage,
   type Seat,
@@ -28,6 +31,9 @@ export type RoomView =
       seat: Seat;
       seats: (SeatView | null)[];
       host: Seat | null;
+      /** Who was the host before the player became it, until they have started
+       *  a match: nobody else tells them. */
+      tookOverFrom?: { seat: Seat; name: string };
       /** False while the connection is lost; it is being tried again. */
       connected: boolean;
       /** The match and who each seat plays, as of the last message. */
@@ -38,8 +44,11 @@ const DOOR: RoomView = { at: 'door', busy: false };
 
 /** Longer than a phone on a slow network needs. */
 const PATIENCE_MS = 10_000;
-/** Between attempts to come back: soon at first, then less and less often. */
-const RETRY_MS = [500, 1000, 2000, 4000, 8000];
+/** No answer to a ping for this long: the connection is dead. */
+const PONG_MS = 8000;
+/** Between attempts to come back. They stay close together: a match is waiting,
+ *  and the player sees at once that the network is back. */
+const RETRY_MS = [500, 1000, 2000];
 
 const REASONS: Record<number, Problem> = {
   [CLOSE.replaced]: 'replaced',
@@ -59,6 +68,8 @@ export class RoomLink {
   private listeners = new Set<() => void>();
   private ws: WebSocket | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The next ping, or the end of the wait for its answer. */
+  private beat: ReturnType<typeof setTimeout> | undefined;
   private tries = 0;
   /** Changes when the player does something else: older answers are late. */
   private visit = 0;
@@ -106,7 +117,19 @@ export class RoomLink {
 
   /** Host only: bots of this level take the free seats. */
   start(botLevel: BotLevel) {
-    this.send({ type: 'start', botLevel });
+    if (this.send({ type: 'start', botLevel }) && this.view.at === 'room')
+      this.show({ ...this.view, tookOverFrom: undefined });
+  }
+
+  /** The player's part in a match; false when it can't be sent now. */
+  roll() {
+    return this.send({ type: 'roll' });
+  }
+  place(pieceId: string, shape: Shape, at: Coord) {
+    return this.send({ type: 'place', pieceId, shape, at });
+  }
+  skip() {
+    return this.send({ type: 'skip' });
   }
 
   /** Gives the seat up, or stops getting into a room. */
@@ -116,12 +139,14 @@ export class RoomLink {
     this.toDoor();
   }
 
-  /** The app is in front again: no need to wait for the next attempt. */
+  /** The app is in front again: no need to wait for the next attempt, and the
+   *  connection may have died meanwhile. */
   wake() {
-    if (this.view.at === 'room' && !this.ws) {
+    if (this.view.at !== 'room') return;
+    if (!this.ws) {
       this.tries = 0;
       this.connect(this.view.code);
-    }
+    } else if (this.view.connected) this.ping();
   }
 
   private show(view: RoomView) {
@@ -146,14 +171,28 @@ export class RoomLink {
 
   private hangUp() {
     clearTimeout(this.timer);
+    clearTimeout(this.beat);
     const { ws } = this;
     this.ws = null; // first, so that its last events are ignored
     ws?.close();
   }
 
   private send(msg: ClientMessage) {
-    if (this.ws?.readyState === WebSocket.OPEN)
-      this.ws.send(JSON.stringify(msg));
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
+  }
+
+  private ping() {
+    clearTimeout(this.beat);
+    this.beat = setTimeout(() => this.lost(), PONG_MS);
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(PING);
+  }
+
+  /** Something came through: all is well for a while. */
+  private heard() {
+    clearTimeout(this.beat);
+    this.beat = setTimeout(() => this.ping(), PING_MS);
   }
 
   private connect(code: string) {
@@ -168,7 +207,9 @@ export class RoomLink {
         this.send({ type: 'join', v: PROTOCOL_VERSION, name, token });
     };
     ws.onmessage = (e) => {
-      if (ws === this.ws) this.receive(JSON.parse(e.data as string));
+      if (ws !== this.ws) return;
+      this.heard();
+      if (e.data !== PONG) this.receive(JSON.parse(e.data as string));
     };
     ws.onclose = (e) => {
       if (ws === this.ws) this.lost(e.code);
@@ -191,14 +232,28 @@ export class RoomLink {
           seat: msg.seat,
           seats: before?.seats ?? [null, null, null, null],
           host: before?.host ?? null,
+          tookOverFrom: before?.tookOverFrom,
           match: before?.match ?? null,
           connected: true,
         });
         return;
       }
       case 'room':
-        if (this.view.at === 'room')
-          this.show({ ...this.view, seats: msg.seats, host: msg.host });
+        if (this.view.at === 'room') {
+          const { seat, seats, host, tookOverFrom } = this.view;
+          const before = host !== null && host !== seat ? seats[host] : null;
+          this.show({
+            ...this.view,
+            seats: msg.seats,
+            host: msg.host,
+            tookOverFrom:
+              msg.host !== seat
+                ? undefined
+                : before
+                  ? { seat: host!, name: before.name }
+                  : tookOverFrom,
+          });
+        }
         return;
       case 'game':
         if (this.view.at === 'room') {
@@ -209,6 +264,10 @@ export class RoomLink {
       case 'error':
         // Those that end the visit come again as the reason of the close.
         console.debug('[online] refused:', msg.code);
+        // A move that was already shown has to be taken back: here is the
+        // match again, as it is.
+        if (this.view.at === 'room' && this.view.match)
+          this.show({ ...this.view, match: { ...this.view.match } });
     }
   }
 

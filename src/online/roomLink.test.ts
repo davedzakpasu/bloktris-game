@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CLOSE, type ServerMessage } from './protocol';
+import { CLOSE, PING, PING_MS, PONG, type ServerMessage } from './protocol';
 import { RoomLink } from './roomLink';
 
 /** The server's end, by hand. */
@@ -17,7 +17,12 @@ class FakeSocket {
   constructor(readonly url: string) {
     FakeSocket.all.push(this);
   }
+  pings = 0;
   send(text: string) {
+    if (text === PING) {
+      this.pings++;
+      return;
+    }
     this.sent.push(JSON.parse(text));
   }
   close() {
@@ -154,6 +159,16 @@ describe('in a room', () => {
     expect(FakeSocket.last.sent[0].token).toBe('secret');
   });
 
+  it('never waits long between attempts, however long it is offline', async () => {
+    await joined();
+    for (let i = 0; i < 20; i++) {
+      const before = FakeSocket.all.length;
+      FakeSocket.last.ends(1006);
+      jest.advanceTimersByTime(2000);
+      expect(FakeSocket.all).toHaveLength(before + 1);
+    }
+  });
+
   it('tries at once when the app is in front again', async () => {
     const link = await joined();
     link.wake(); // nothing to do
@@ -161,6 +176,70 @@ describe('in a room', () => {
     FakeSocket.last.ends(1006);
     link.wake();
     expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('notices a connection that has died without a word', async () => {
+    const link = await joined();
+    const socket = FakeSocket.last;
+    jest.advanceTimersByTime(PING_MS);
+    expect(socket.pings).toBe(1);
+    socket.onmessage?.({ data: PONG });
+    jest.advanceTimersByTime(PING_MS);
+    expect(socket.pings).toBe(2);
+    expect(link.getView()).toMatchObject({ connected: true });
+    // No answer this time.
+    jest.advanceTimersByTime(8000);
+    expect(link.getView()).toMatchObject({ at: 'room', connected: false });
+    jest.advanceTimersByTime(500);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('remembers whom the player took over from as host', async () => {
+    const link = await joined(); // in seat 1
+    const people = (ama: boolean | null, host: 0 | 1) =>
+      FakeSocket.last.says({
+        type: 'room',
+        seats: [
+          ama === null ? null : { name: 'Ama', connected: ama },
+          { name: 'Kofi', connected: true },
+          null,
+          null,
+        ],
+        host,
+      });
+    const from = () => {
+      const view = link.getView();
+      return view.at === 'room' ? view.tookOverFrom : null;
+    };
+    people(true, 0);
+    expect(from()).toBeUndefined();
+    people(false, 1);
+    expect(from()).toEqual({ seat: 0, name: 'Ama' });
+    people(null, 1); // still so, now that she has left
+    expect(from()).toEqual({ seat: 0, name: 'Ama' });
+    people(true, 0);
+    expect(from()).toBeUndefined();
+    people(false, 1);
+    link.start('normal');
+    expect(from()).toBeUndefined();
+  });
+
+  it('doesn’t take the first host for a new one', async () => {
+    const link = await joined();
+    FakeSocket.last.says({
+      type: 'room',
+      seats: [null, { name: 'Kofi', connected: true }, null, null],
+      host: 1,
+    });
+    expect(link.getView()).toMatchObject({ host: 1, tookOverFrom: undefined });
+  });
+
+  it('says whether a move could be sent', async () => {
+    const link = await joined();
+    expect(link.place('P1', [[1]], { x: 0, y: 0 })).toBe(true);
+    expect(FakeSocket.last.sent[1]).toMatchObject({ type: 'place' });
+    FakeSocket.last.ends(1006);
+    expect(link.skip()).toBe(false);
   });
 
   it('takes the seat back after a restart, in that room only', async () => {
