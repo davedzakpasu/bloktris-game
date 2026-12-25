@@ -5,7 +5,8 @@
  * Every message is one JSON object. The server never trusts a player to say
  * who they are: that comes from their connection.
  */
-import type { GameState, PlayerId, Shape } from '../types';
+import { isBotLevel } from '../state/reducer';
+import type { BotLevel, GameState, PlayerId, Shape } from '../types';
 
 /** Raise it when older apps could no longer play with newer ones. */
 export const PROTOCOL_VERSION = 1;
@@ -14,11 +15,15 @@ export const PROTOCOL_VERSION = 1;
  *  the dice roll decides that anew for each match (`players` in `game`). */
 export type Seat = 0 | 1 | 2 | 3;
 
+/** With fewer, it would be a match against bots only. */
+export const MIN_PEOPLE = 2;
+
 export type ClientMessage =
   /** First message of every connection. `token` takes one's seat back. */
   | { type: 'join'; v: number; name: string; token?: string }
-  /** The host only, with four people seated: a match, or another one. */
-  | { type: 'start' }
+  /** The host only, with two people or more there: a match, or another one.
+   *  Bots of this level (normal by default) play the other seats. */
+  | { type: 'start'; botLevel?: BotLevel }
   | { type: 'roll' }
   | {
       type: 'place';
@@ -36,10 +41,16 @@ export type ServerMessage =
   /** To the one who joined. Keep `token` (secret) to come back later. */
   | { type: 'welcome'; code: string; seat: Seat; token: string }
   /** Who is there, seat by seat; to everyone whenever it changes. */
-  | { type: 'room'; seats: (SeatView | null)[]; host: Seat | null }
+  | {
+      type: 'room';
+      /** null for a free seat; during a match, a bot plays it. */
+      seats: (SeatView | null)[];
+      host: Seat | null;
+    }
   /**
-   * The whole match, to everyone after each accepted action and to anyone who
-   * comes back. `players[seat]` is who that seat plays as in `state.players`:
+   * The whole match, to everyone after each accepted action, then after each
+   * bot's move that follows it (all at once: showing them one by one is for
+   * the app), and to anyone who comes back. `players[seat]` is who that seat plays as in `state.players`:
    * its own number until the dice have settled the order.
    */
   | { type: 'game'; state: GameState; players: PlayerId[] }
@@ -51,6 +62,7 @@ export type ErrorCode =
   | 'old-version'
   | 'no-room'
   | 'full'
+  | 'started'
   | 'not-joined'
   | 'not-host'
   | 'not-ready'
@@ -65,6 +77,8 @@ export const CLOSE = {
   oldVersion: 4002,
   full: 4003,
   noRoom: 4004,
+  /** A match is on, without this player. */
+  started: 4005,
 } as const;
 
 /** ---------- Room codes ---------- */
@@ -135,7 +149,11 @@ export function readClientMessage(raw: unknown): ClientMessage | null {
         at: { x: x as number, y: y as number },
       };
     }
-    case 'start':
+    case 'start': {
+      const { botLevel } = msg;
+      if (botLevel === undefined) return { type: 'start' };
+      return isBotLevel(botLevel) ? { type: 'start', botLevel } : null;
+    }
     case 'roll':
     case 'skip':
     case 'leave':

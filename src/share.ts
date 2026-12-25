@@ -5,11 +5,14 @@ import { SITE_URL } from './appInfo';
 export type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed';
 
 /**
- * Hands a message and the game's address to the system's share sheet. Browsers
+ * Hands a message and an address (the game's, or a room's) to the system's share sheet. Browsers
  * without one get both copied instead.
  */
-export async function shareGame(message: string): Promise<ShareOutcome> {
-  const both = `${message}\n${SITE_URL}`;
+export async function shareGame(
+  message: string,
+  url = SITE_URL,
+): Promise<ShareOutcome> {
+  const both = `${message}\n${url}`;
   if (Platform.OS !== 'web') {
     try {
       // Android has no field for the address, so it goes in the message.
@@ -24,7 +27,7 @@ export async function shareGame(message: string): Promise<ShareOutcome> {
       await navigator.share({
         title: 'Bloktris',
         text: message,
-        url: SITE_URL,
+        url,
       });
       return 'shared';
     } catch (e) {
@@ -56,10 +59,10 @@ export function useShare() {
     };
   }, []);
 
-  const share = async (message: string) => {
+  const share = async (message: string, url?: string) => {
     if (busy.current) return;
     busy.current = true;
-    const outcome = await shareGame(message);
+    const outcome = await shareGame(message, url);
     busy.current = false;
     if (!mounted.current) return;
     if (timer.current !== null) clearTimeout(timer.current);

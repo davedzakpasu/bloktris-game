@@ -23,8 +23,20 @@ export const InfoModal: React.FC<{
   title: string;
   onClose: () => void;
   maxWidth?: number;
+  /** What the X does, where it does more than close. */
+  closeLabel?: string;
+  /** Whether a tap outside closes it too. */
+  closeOutside?: boolean;
   children: React.ReactNode;
-}> = ({ open, title, onClose, maxWidth = 340, children }) => {
+}> = ({
+  open,
+  title,
+  onClose,
+  maxWidth = 340,
+  closeLabel = 'Close',
+  closeOutside = true,
+  children,
+}) => {
   const pal = usePalette();
 
   return (
@@ -41,7 +53,7 @@ export const InfoModal: React.FC<{
             Pressable, which would take the dialog's first focus on web. */}
           <View
             aria-hidden
-            onResponderRelease={onClose}
+            onResponderRelease={closeOutside ? onClose : undefined}
             onStartShouldSetResponder={() => true}
             style={[styles.backdrop, { backgroundColor: pal.backdrop }]}
             testID="modal-backdrop"
@@ -62,7 +74,7 @@ export const InfoModal: React.FC<{
                 {title}
               </Text>
               <Pressable
-                accessibilityLabel="Close"
+                accessibilityLabel={closeLabel}
                 accessibilityRole="button"
                 onPress={onClose}
                 style={styles.close}

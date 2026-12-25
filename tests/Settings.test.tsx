@@ -85,6 +85,7 @@ describe('settings', () => {
       vibration: true,
       botLevel: 'normal',
       playerNames: ['', '', '', ''],
+      onlineName: '',
     });
   });
 
@@ -107,6 +108,7 @@ describe('settings', () => {
         vibration: true,
         botLevel: 'normal',
         playerNames: ['', '', '', ''],
+        onlineName: '',
       });
     }
   });
@@ -143,6 +145,7 @@ describe('Settings dialog', () => {
       vibration: true,
       botLevel: 'normal',
       playerNames: ['', '', '', ''],
+      onlineName: '',
     });
 
     fireEvent.press(screen.getByLabelText('Close'));

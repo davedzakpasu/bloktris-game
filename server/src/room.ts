@@ -1,7 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
+import { botMove } from '../../src/bots';
 import { cleanName, defaultName } from '../../src/names';
 import {
   CLOSE,
+  MIN_PEOPLE,
   PROTOCOL_VERSION,
   readClientMessage,
   type ClientMessage,
@@ -10,7 +12,7 @@ import {
   type ServerMessage,
 } from '../../src/online/protocol';
 import { initial, inPreGame, reducer } from '../../src/state/reducer';
-import type { GameState, PlayerId } from '../../src/types';
+import type { BotLevel, GameState, PlayerId } from '../../src/types';
 
 /** A room nobody has used for this long is deleted. */
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -23,7 +25,7 @@ type Guest = { token: string; name: string };
  *  connections but nothing in memory. */
 type RoomData = {
   code: string;
-  /** By `Seat`. */
+  /** By `Seat`; during a match, bots play the empty ones. */
   guests: (Guest | null)[];
   game: GameState | null;
   /** Who each seat plays as in `game.players`. */
@@ -93,7 +95,7 @@ export class Room extends DurableObject<Env> {
 
     switch (msg.type) {
       case 'start':
-        return this.start(room, ws, seat);
+        return this.start(room, ws, seat, msg.botLevel);
       case 'leave':
         return this.leave(room, ws, seat);
       default:
@@ -121,7 +123,11 @@ export class Room extends DurableObject<Env> {
     }
     const back = SEATS.find((s) => token && room.guests[s]?.token === token);
     const seat = back ?? this.freeSeat(room);
-    if (seat === undefined) return this.turnAway(ws, 'full', CLOSE.full);
+    if (seat === undefined) {
+      return isPlaying(room)
+        ? this.turnAway(ws, 'started', CLOSE.started)
+        : this.turnAway(ws, 'full', CLOSE.full);
+    }
 
     if (back !== undefined) {
       // One connection per seat: the newest, as the old one may be dead.
@@ -151,19 +157,31 @@ export class Room extends DurableObject<Env> {
     );
   }
 
-  private start(room: RoomData, ws: WebSocket, seat: Seat) {
+  /** Bots take the free seats, and those of people who aren't there. */
+  private start(
+    room: RoomData,
+    ws: WebSocket,
+    seat: Seat,
+    botLevel?: BotLevel,
+  ) {
     if (seat !== this.host(room)) return this.refuse(ws, 'not-host');
-    if (isPlaying(room) || !SEATS.every((s) => this.at(s).length)) {
+    const here = SEATS.filter((s) => this.at(s).length);
+    if (isPlaying(room) || here.length < MIN_PEOPLE) {
       return this.refuse(ws, 'not-ready');
     }
+    const guests = room.guests.map((g, s) =>
+      here.includes(s as Seat) ? g : null,
+    );
     const game = reducer(initial, {
       type: 'START',
-      humans: 4,
+      humans: here,
+      botLevel,
       seed: crypto.randomUUID(),
-      names: room.guests.map((g) => g?.name ?? ''),
+      names: guests.map((g) => g?.name ?? ''),
     });
     // Until the dice have settled the order, seat n is player n.
-    this.update(room, game, [...SEATS]);
+    this.update({ ...room, guests }, game, [...SEATS]);
+    this.tellRoom();
   }
 
   private play(
@@ -229,9 +247,12 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.kv.put('room', this.room);
   }
 
+  /** Keeps and tells what was just done, and what the bots do next. They
+   *  don't wait between moves, as a timer would keep the room awake. */
   private update(room: RoomData, game: GameState, players: PlayerId[]) {
-    this.save({ ...room, game, players });
-    this.broadcast(gameMessage(game, players));
+    const states = [game, ...botTurns(game)];
+    this.save({ ...room, game: states[states.length - 1], players });
+    for (const state of states) this.broadcast(gameMessage(state, players));
   }
 
   private gone(ws: WebSocket) {
@@ -290,6 +311,22 @@ export class Room extends DurableObject<Env> {
 }
 
 const isPlaying = ({ game }: RoomData) => !!game && !game.winnerIds;
+
+/** The match after each move of the bots, up to a person's turn or the end. */
+function* botTurns(game: GameState) {
+  let now = game;
+  while (!inPreGame(now) && !now.winnerIds && now.players[now.current].isBot) {
+    const pid = now.current;
+    const move = botMove(now, pid);
+    const next = reducer(
+      now,
+      move ? { type: 'PLACE', pid, ...move } : { type: 'SKIP', pid },
+    );
+    if (next === now) throw new Error('a bot made a move the rules refuse');
+    yield next;
+    now = next;
+  }
+}
 
 const gameMessage = (state: GameState, players: PlayerId[]) =>
   ({ type: 'game', state, players }) satisfies ServerMessage;

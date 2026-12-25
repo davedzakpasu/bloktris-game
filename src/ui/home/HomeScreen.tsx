@@ -11,6 +11,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
 import { SHARE_TEXT } from '../../appInfo';
+import { ROOMS_URL } from '../../online/config';
+import { invitedTo } from '../../online/invite';
+import { roomLink } from '../../online/roomLink';
 import { useShare } from '../../share';
 import type { BotLevel, PlacedPiece } from '../../types';
 import { AppLogo } from '../AppLogo';
@@ -20,6 +23,7 @@ import { markHelpSeen } from '../hud/useFirstRunHelp';
 import { IconButton } from '../IconButton';
 import {
   BotIcon,
+  GlobeIcon,
   PauseIcon,
   PlayIcon,
   SettingsIcon,
@@ -27,6 +31,7 @@ import {
 } from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
 import { LinkButton } from '../LinkButton';
+import { OnlineModal } from '../online/OnlineModal';
 import { Said } from '../Said';
 import { SettingsModal } from '../SettingsModal';
 import { usePalette } from '../theme';
@@ -107,6 +112,10 @@ export const HomeScreen: React.FC<Props> = ({
   // A new game waits for a yes when it would replace the saved match.
   const [askNew, setAskNew] = useState(false);
   const [playersOpen, setPlayersOpen] = useState(false);
+  // An invitation, or a room the player is in, opens by itself.
+  const [onlineOpen, setOnlineOpen] = useState(
+    () => !!ROOMS_URL && (!!invitedTo() || roomLink.getView().at === 'room'),
+  );
 
   const [intro] = useState(() => !introPlayed);
   useEffect(() => {
@@ -274,6 +283,14 @@ export const HomeScreen: React.FC<Props> = ({
             />
             <LevelPicker />
           </View>
+          {!!ROOMS_URL && (
+            <MenuTile
+              dense={short}
+              label="Play online"
+              icon={<GlobeIcon size={34} color={pal.btnText} />}
+              onPress={() => setOnlineOpen(true)}
+            />
+          )}
           <MenuTile
             dense={short}
             label="4 players on one device"
@@ -342,6 +359,9 @@ export const HomeScreen: React.FC<Props> = ({
           leave('clear', () => onNewGame(4, names));
         }}
       />
+      {!!ROOMS_URL && (
+        <OnlineModal open={onlineOpen} onClose={() => setOnlineOpen(false)} />
+      )}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

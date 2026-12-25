@@ -1,0 +1,233 @@
+import type { BotLevel, GameState, PlayerId } from '../types';
+import { ROOMS_URL } from './config';
+import {
+  CLOSE,
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type Seat,
+  type SeatView,
+  type ServerMessage,
+} from './protocol';
+import { loadSeat, saveSeat } from './savedSeat';
+
+export type Problem =
+  | 'offline'
+  | 'no-room'
+  | 'full'
+  | 'started'
+  | 'old-version'
+  | 'replaced';
+
+export type RoomView =
+  /** Not in a room: `busy` while getting into one. */
+  | { at: 'door'; busy: boolean; problem?: Problem }
+  | {
+      at: 'room';
+      code: string;
+      /** The player's own seat. */
+      seat: Seat;
+      seats: (SeatView | null)[];
+      host: Seat | null;
+      /** False while the connection is lost; it is being tried again. */
+      connected: boolean;
+      /** The match and who each seat plays, as of the last message. */
+      match: { state: GameState; players: PlayerId[] } | null;
+    };
+
+const DOOR: RoomView = { at: 'door', busy: false };
+
+/** Longer than a phone on a slow network needs. */
+const PATIENCE_MS = 10_000;
+/** Between attempts to come back: soon at first, then less and less often. */
+const RETRY_MS = [500, 1000, 2000, 4000, 8000];
+
+const REASONS: Record<number, Problem> = {
+  [CLOSE.replaced]: 'replaced',
+  [CLOSE.oldVersion]: 'old-version',
+  [CLOSE.full]: 'full',
+  [CLOSE.noRoom]: 'no-room',
+  [CLOSE.started]: 'started',
+};
+
+/**
+ * The player's connection to a room. It outlives any screen, and comes back by
+ * itself to the same seat when the network drops (on phones, that is each time
+ * the player leaves the app to send the invitation).
+ */
+export class RoomLink {
+  private view: RoomView = DOOR;
+  private listeners = new Set<() => void>();
+  private ws: WebSocket | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private tries = 0;
+  /** Changes when the player does something else: older answers are late. */
+  private visit = 0;
+  private name = '';
+  private token: string | undefined;
+
+  readonly getView = () => this.view;
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** Opens a new room and takes the first seat. */
+  async create(name: string) {
+    const visit = this.enter(name);
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), PATIENCE_MS);
+    try {
+      const res = await fetch(`${ROOMS_URL}/rooms`, {
+        method: 'POST',
+        signal: giveUp.signal,
+      });
+      if (!res.ok) throw new Error(`status ${res.status}`);
+      const { code } = (await res.json()) as { code: string };
+      if (visit === this.visit) this.connect(code);
+    } catch (e) {
+      console.debug('[online] no room:', e);
+      if (visit === this.visit) this.toDoor('offline');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Joins a room, in the seat the player had there if any. */
+  async join(code: string, name: string) {
+    const visit = this.enter(name);
+    const saved = await loadSeat();
+    if (visit !== this.visit) return;
+    this.token = saved?.code === code ? saved.token : undefined;
+    this.connect(code);
+  }
+
+  /** Host only: bots of this level take the free seats. */
+  start(botLevel: BotLevel) {
+    this.send({ type: 'start', botLevel });
+  }
+
+  /** Gives the seat up, or stops getting into a room. */
+  leave() {
+    this.send({ type: 'leave' });
+    if (this.view.at === 'room') void saveSeat(null);
+    this.toDoor();
+  }
+
+  /** The app is in front again: no need to wait for the next attempt. */
+  wake() {
+    if (this.view.at === 'room' && !this.ws) {
+      this.tries = 0;
+      this.connect(this.view.code);
+    }
+  }
+
+  private show(view: RoomView) {
+    this.view = view;
+    this.listeners.forEach((notify) => notify());
+  }
+
+  private enter(name: string) {
+    this.hangUp();
+    this.name = name;
+    this.token = undefined;
+    this.tries = 0;
+    this.show({ at: 'door', busy: true });
+    return ++this.visit;
+  }
+
+  private toDoor(problem?: Problem) {
+    this.hangUp();
+    this.visit++;
+    this.show(problem ? { at: 'door', busy: false, problem } : DOOR);
+  }
+
+  private hangUp() {
+    clearTimeout(this.timer);
+    const { ws } = this;
+    this.ws = null; // first, so that its last events are ignored
+    ws?.close();
+  }
+
+  private send(msg: ClientMessage) {
+    if (this.ws?.readyState === WebSocket.OPEN)
+      this.ws.send(JSON.stringify(msg));
+  }
+
+  private connect(code: string) {
+    this.hangUp();
+    const ws = new WebSocket(
+      `${ROOMS_URL.replace(/^http/, 'ws')}/rooms/${code}/ws`,
+    );
+    this.ws = ws;
+    const { name, token } = this;
+    ws.onopen = () => {
+      if (ws === this.ws)
+        this.send({ type: 'join', v: PROTOCOL_VERSION, name, token });
+    };
+    ws.onmessage = (e) => {
+      if (ws === this.ws) this.receive(JSON.parse(e.data as string));
+    };
+    ws.onclose = (e) => {
+      if (ws === this.ws) this.lost(e.code);
+    };
+    // No word from the room is as good as no connection.
+    this.timer = setTimeout(() => this.lost(), PATIENCE_MS);
+  }
+
+  private receive(msg: ServerMessage) {
+    switch (msg.type) {
+      case 'welcome': {
+        clearTimeout(this.timer);
+        this.tries = 0;
+        this.token = msg.token;
+        void saveSeat({ code: msg.code, token: msg.token });
+        const before = this.view.at === 'room' ? this.view : null;
+        this.show({
+          at: 'room',
+          code: msg.code,
+          seat: msg.seat,
+          seats: before?.seats ?? [null, null, null, null],
+          host: before?.host ?? null,
+          match: before?.match ?? null,
+          connected: true,
+        });
+        return;
+      }
+      case 'room':
+        if (this.view.at === 'room')
+          this.show({ ...this.view, seats: msg.seats, host: msg.host });
+        return;
+      case 'game':
+        if (this.view.at === 'room') {
+          const { state, players } = msg;
+          this.show({ ...this.view, match: { state, players } });
+        }
+        return;
+      case 'error':
+        // Those that end the visit come again as the reason of the close.
+        console.debug('[online] refused:', msg.code);
+    }
+  }
+
+  private lost(closeCode?: number) {
+    const problem = closeCode === undefined ? undefined : REASONS[closeCode];
+    if (problem || this.view.at === 'door') {
+      // Forgets the seat that is lost, not one kept in another room, nor one
+      // that another tab or device has now.
+      if (problem && problem !== 'replaced' && this.token) void saveSeat(null);
+      this.toDoor(problem ?? 'offline');
+      return;
+    }
+    this.hangUp();
+    const { code } = this.view;
+    if (this.view.connected) this.show({ ...this.view, connected: false });
+    const wait = RETRY_MS[Math.min(this.tries++, RETRY_MS.length - 1)];
+    this.timer = setTimeout(() => this.connect(code), wait);
+  }
+}
+
+/** The app's one connection. */
+export const roomLink = new RoomLink();
