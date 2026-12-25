@@ -3,8 +3,8 @@
 A Cloudflare Worker with one Durable Object per room: two to four people join
 by code and play a match, with bots in the free seats, that the server referees
 with the app's own rules (`../src`). A bot plays on for anyone who leaves or stays
-away. Not deployed yet, so the app offers it in development only: see
-**Going live**.
+away. It runs at https://rooms.daved7.workers.dev, but the app offers
+it in development only until the last steps of **Going live** are done.
 
 ```powershell
 npm ci               # in this folder: it has its own packages
@@ -40,18 +40,19 @@ happens by itself: online play stays hidden until step 5.
 
    ```powershell
    npm ci
-   npx wrangler login     # opens the browser
+   npx wrangler login     # opens the browser; --device gives a code for a phone
    npm run deploy
    ```
 
    It asks for a `workers.dev` name the first time; players' apps will use it, so
    pick one you like. It ends with the server's address, such as
-   `https://bloktris-rooms.NAME.workers.dev`.
+   `https://rooms.NAME.workers.dev`. A new name can take a few minutes to answer
+   ("handshake failure" until then).
 
 3. **Try it** before anyone else can, from the folder above:
 
    ```powershell
-   $env:EXPO_PUBLIC_ROOMS_URL = 'https://bloktris-rooms.NAME.workers.dev'
+   $env:EXPO_PUBLIC_ROOMS_URL = 'https://rooms.NAME.workers.dev'
    npm run web
    ```
 
