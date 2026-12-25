@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
+import { listenForInvitations, useInvitation } from './src/online/invite';
 import { isResumable } from './src/state/reducer';
 import { getSettings, loadSettings } from './src/settings';
 import { initSfx } from './src/sfx';
@@ -23,7 +24,18 @@ const Home: React.FC = () => {
   useEffect(() => {
     void loadSettings();
     initSfx();
+    return listenForInvitations();
   }, []);
+
+  // The home screen shows the way into the room. The match played here is
+  // saved; one still at its dice roll is given up.
+  const invited = useInvitation();
+  useEffect(() => {
+    if (!invited || screen !== 'game') return;
+    dispatch({ type: 'CANCEL_ROLL' });
+    played.current = true;
+    setScreen('home');
+  }, [invited, screen]);
 
   // Menu
   if (screen === 'home') {

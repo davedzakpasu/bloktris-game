@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
 import { SHARE_TEXT } from '../../appInfo';
 import { ROOMS_URL } from '../../online/config';
-import { invitedTo } from '../../online/invite';
+import { useInvitation } from '../../online/invite';
 import { roomLink } from '../../online/roomLink';
 import { useShare } from '../../share';
 import type { BotLevel, PlacedPiece } from '../../types';
@@ -118,12 +118,21 @@ export const HomeScreen: React.FC<Props> = ({
   const [playersOpen, setPlayersOpen] = useState(false);
   // An invitation, a room the player is in or why they are out of it opens by
   // itself.
+  const invited = useInvitation();
   const [onlineOpen, setOnlineOpen] = useState(() => {
     const view = roomLink.getView();
-    return (
-      !!ROOMS_URL && (!!invitedTo() || view.at === 'room' || !!view.problem)
-    );
+    return !!ROOMS_URL && (!!invited || view.at === 'room' || !!view.problem);
   });
+  // On phones, a link can be tapped at any time.
+  useEffect(() => {
+    if (!invited) return;
+    setAboutOpen(false);
+    setSettingsOpen(false);
+    setHelpOpen(false);
+    setAskNew(false);
+    setPlayersOpen(false);
+    setOnlineOpen(true);
+  }, [invited]);
 
   const [intro] = useState(() => !introPlayed);
   useEffect(() => {

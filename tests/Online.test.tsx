@@ -1,7 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { Share } from 'react-native';
+import { Linking, Share } from 'react-native';
+import App from '../App';
+import { expo } from '../app.json';
 import { SITE_URL } from '../src/appInfo';
+import { forgetInvitation, inviteUrl } from '../src/online/invite';
 import type { SeatView } from '../src/online/protocol';
 import { roomLink, type RoomView } from '../src/online/roomLink';
 import { getSettings, setSetting } from '../src/settings';
@@ -65,6 +69,7 @@ beforeEach(() => {
   jest.spyOn(roomLink, 'join').mockResolvedValue();
   jest.spyOn(roomLink, 'start').mockImplementation(() => {});
   jest.spyOn(roomLink, 'leave').mockImplementation(() => {});
+  forgetInvitation();
   setSetting('onlineName', '');
   setSetting('botLevel', 'normal');
 });
@@ -204,5 +209,108 @@ describe('the lobby', () => {
     fireEvent.press(screen.getByText('Leave'));
     expect(roomLink.leave).toHaveBeenCalled();
     expect(screen.queryByText('Your room')).toBeNull();
+  });
+});
+
+describe('an invitation link', () => {
+  let tap: (code: string) => void;
+  /** The app, opened by this link if any. */
+  const openApp = async (link: string | null = null) => {
+    jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(link);
+    const listen = jest.spyOn(Linking, 'addEventListener');
+    render(<App />);
+    await act(async () => {});
+    const heard = listen.mock.calls.find(([type]) => type === 'url')![1];
+    tap = (code) => act(() => heard({ url: inviteUrl(code) }));
+  };
+
+  it('is one that phones hand to the app', () => {
+    const { host, path, scheme } = expo.android.intentFilters[0].data[0];
+    expect(`${scheme}://${host}`).toBe(SITE_URL);
+    expect(inviteUrl('ACDEF')).toBe(`${SITE_URL}${path}?room=ACDEF`);
+  });
+
+  it('opens the app at the door of the room', async () => {
+    await openApp(`${SITE_URL}/?room=acdef`);
+    expect(screen.getByText(/You’re invited to room/)).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Join the room'));
+    expect(roomLink.join).toHaveBeenCalledWith('ACDEF', '');
+  });
+
+  it('is nothing without a room', async () => {
+    await openApp(`${SITE_URL}/`);
+    expect(screen.queryByText(/You’re invited/)).toBeNull();
+    expect(screen.getByText('Play online')).toBeOnTheScreen();
+  });
+
+  it('counts again after Android closed the app, only for a kept seat', async () => {
+    await openApp(`${SITE_URL}/?room=ACDEF&again=1`);
+    expect(screen.queryByText(/You’re invited/)).toBeNull();
+    screen.unmount();
+
+    await AsyncStorage.setItem(
+      'bloktris.room.v1',
+      JSON.stringify({ code: 'ACDEF', token: 'secret' }),
+    );
+    await openApp(`${SITE_URL}/?room=ACDEF&again=1`);
+    await act(async () => {});
+    expect(roomLink.join).toHaveBeenCalledWith('ACDEF', '');
+    await AsyncStorage.removeItem('bloktris.room.v1');
+  });
+
+  it('opens nothing while there is no server', async () => {
+    mockConfig.ROOMS_URL = '';
+    await openApp(`${SITE_URL}/?room=ACDEF`);
+    expect(screen.queryByText(/You’re invited/)).toBeNull();
+  });
+
+  it('works while the app runs, again and again', async () => {
+    await openApp();
+    fireEvent.press(screen.getByText('How to play'));
+    tap('ACDEF');
+    expect(screen.getByText('ACDEF')).toBeOnTheScreen();
+    expect(screen.queryByText('Scoring')).toBeNull();
+    tap('GHJKM');
+    expect(screen.getByText('GHJKM')).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.queryByText(/You’re invited/)).toBeNull();
+    tap('GHJKM');
+    expect(screen.getByText('GHJKM')).toBeOnTheScreen();
+  });
+
+  it('comes before a match on this device, which can be resumed', async () => {
+    jest.useFakeTimers();
+    try {
+      await openApp();
+      fireEvent.press(screen.getByText('Play vs 3 bots'));
+      act(() => jest.advanceTimersByTime(3000));
+      expect(screen.queryByText('Play online')).toBeNull();
+      tap('ACDEF');
+      expect(screen.getByText(/You’re invited to room/)).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('asks someone in another room first', async () => {
+    view = room([person('Ama'), null, null, null]);
+    await openApp();
+    tap('ACDEF'); // the same room
+    expect(screen.getByText('Your room')).toBeOnTheScreen();
+    tap('GHJKM');
+    expect(screen.getByText('Change rooms?')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Stay'));
+    expect(screen.getByText('Your room')).toBeOnTheScreen();
+    expect(roomLink.leave).not.toHaveBeenCalled();
+
+    jest.mocked(roomLink.leave).mockImplementation(() => {
+      view = { at: 'door', busy: false };
+      notify();
+    });
+    tap('GHJKM');
+    fireEvent.press(screen.getByText('Change'));
+    expect(roomLink.leave).toHaveBeenCalled();
+    expect(screen.getByText('GHJKM')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Join the room')).toBeOnTheScreen();
   });
 });

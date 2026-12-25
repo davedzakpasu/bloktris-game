@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { GameContext, type Online } from '../../GameProvider';
-import { showInAddress } from '../../online/invite';
+import { leftRoom, useInvitation } from '../../online/invite';
 import { MIN_PEOPLE } from '../../online/protocol';
 import { roomLink, type RoomView } from '../../online/roomLink';
 import { getSettings } from '../../settings';
@@ -27,6 +27,7 @@ export const OnlineMatch: React.FC<{
 }> = ({ onGone, children }) => {
   const view = useRoom();
   useWakeRoom(true);
+  const invited = useInvitation();
 
   const [state, setState] = useState<GameState | null>(
     () => matchOf()?.state ?? null,
@@ -74,8 +75,11 @@ export const OnlineMatch: React.FC<{
     [replay],
   );
   const online = useMemo(
-    () => (view.at === 'room' && state ? describe(view, state, replay) : null),
-    [view, state, replay],
+    () =>
+      view.at === 'room' && state
+        ? describe(view, state, replay, invited)
+        : null,
+    [view, state, replay, invited],
   );
   const value = useMemo(
     () => (state && online ? { state, dispatch, online } : null),
@@ -84,8 +88,13 @@ export const OnlineMatch: React.FC<{
   return value && <GameContext value={value}>{children}</GameContext>;
 };
 
-function describe(room: InRoom, state: GameState, replay: Replay): Online {
-  const { seat, seats, host, connected, match } = room;
+function describe(
+  room: InRoom,
+  state: GameState,
+  replay: Replay,
+  invited: string | null,
+): Online {
+  const { code, seat, seats, host, connected, match } = room;
   // Until the order is seen here, everyone is still in their seat.
   const playerOf = (s: number) =>
     (inPreGame(state) ? s : (match?.players[s] ?? s)) as PlayerId;
@@ -103,11 +112,12 @@ function describe(room: InRoom, state: GameState, replay: Replay): Online {
     newHost: !!room.tookOverFrom,
     enough: here >= MIN_PEOPLE,
     bots: here < seats.length,
+    invited: invited !== code ? invited : null,
     hurry: () => replay.hurry(),
     rematch: () => roomLink.start(getSettings().botLevel),
     leave: () => {
-      showInAddress(null);
       roomLink.leave();
+      leftRoom(code);
     },
   };
 }
