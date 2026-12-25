@@ -17,6 +17,7 @@ import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { hapticInvalid, hapticPlace } from '../haptics';
 import { useReducedMotion } from '../helpers/useReducedMotion';
+import { forgetInvitation } from '../online/invite';
 import { clearMatch } from '../persist';
 import { stuckPieces } from '../placements';
 import { getSettings } from '../settings';
@@ -340,6 +341,22 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         }
       : undefined;
 
+  // A link to another room, tapped during this match: ask before leaving it.
+  // After the match, the room asks.
+  const invited = online?.invited;
+  useEffect(() => {
+    if (!invited) return;
+    setHelpOpen(false);
+    setSettingsOpen(false);
+    setConfirmPassOpen(false);
+    if (state.winnerIds) goHome?.();
+    else requestExit();
+  }, [invited]);
+  const stay = () => {
+    cancelExit();
+    if (invited) forgetInvitation();
+  };
+
   // Web: stop the page scrolling behind overlays.
   const anyOverlayUp = confirmExitOpen || confirmPassOpen;
   useEffect(() => {
@@ -660,12 +677,12 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         title={online ? 'Leave this match?' : 'Leave this game?'}
         message={
           online
-            ? 'A bot plays on for you, and you can’t come back to this match.'
+            ? `${invited ? `You’re invited to room ${invited}. If you go, a` : 'A'} bot plays on for you, and you can’t come back to this match.`
             : 'Your match is saved. Resume it from the home screen.'
         }
         cancelLabel="Stay"
         confirmLabel={online ? 'Leave match' : 'Leave game'}
-        onCancel={cancelExit}
+        onCancel={stay}
         onConfirm={confirmExit}
       />
       <ConfirmModal

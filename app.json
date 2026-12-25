@@ -23,7 +23,17 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "package": "com.daved7.bloktris"
+      "package": "com.daved7.bloktris",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "bloktris.expo.app", "path": "/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -42,6 +52,7 @@
       "expo-font",
       "expo-asset",
       "expo-status-bar",
+      "./plugins/withLinksOpenedOnce",
       [
         "expo-splash-screen",
         {

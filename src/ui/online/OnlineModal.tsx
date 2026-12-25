@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { invitedTo, showInAddress } from '../../online/invite';
+import {
+  forgetInvitation,
+  leftRoom,
+  showInAddress,
+  useInvitation,
+} from '../../online/invite';
 import { roomLink } from '../../online/roomLink';
 import { loadSeat } from '../../online/savedSeat';
 import { getSettings } from '../../settings';
@@ -21,7 +26,7 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   const view = useRoom();
   useWakeRoom(open);
   const [asking, setAsking] = useState(false);
-  const [invited, setInvited] = useState(invitedTo);
+  const invited = useInvitation();
   const code = view.at === 'room' ? view.code : null;
 
   // After a reload, straight back to the seat: nothing to ask again.
@@ -41,16 +46,34 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
     if (code) showInAddress(code);
   }, [code]);
 
-  const forgetInvitation = () => {
-    setInvited(null);
+  const toOtherRoom = () => {
+    forgetInvitation();
     showInAddress(null);
   };
   const close = () => {
     setAsking(false);
     roomLink.leave();
-    forgetInvitation();
+    toOtherRoom();
     onClose();
   };
+
+  // A link to another room, tapped while in this one.
+  if (code && invited && invited !== code)
+    return (
+      <ConfirmModal
+        open={open}
+        title="Change rooms?"
+        message={`You’re invited to room ${invited}. Your seat in room ${code} becomes free.`}
+        cancelLabel="Stay"
+        confirmLabel="Change"
+        onCancel={forgetInvitation}
+        onConfirm={() => {
+          setAsking(false);
+          roomLink.leave();
+          leftRoom(code);
+        }}
+      />
+    );
 
   // The question takes the lobby's place; it goes if the room closes.
   if (code && asking)
@@ -82,7 +105,7 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
           busy={view.busy}
           problem={view.problem}
           invited={invited}
-          onOther={forgetInvitation}
+          onOther={toOtherRoom}
         />
       )}
     </InfoModal>

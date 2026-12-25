@@ -25,6 +25,8 @@ export type Online = {
   enough: boolean;
   /** Another match would have bots. */
   bots: boolean;
+  /** Another room the player has just been invited to. */
+  invited: string | null;
   /** Shows what is left of the match quickly. */
   hurry: () => void;
   rematch: () => void;

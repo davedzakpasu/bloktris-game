@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
+import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { botMove } from '../src/bots';
+import { forgetInvitation, listenForInvitations } from '../src/online/invite';
 import type { SeatView } from '../src/online/protocol';
 import { roomLink, type RoomView } from '../src/online/roomLink';
 import { loadMatch } from '../src/persist';
@@ -221,6 +223,35 @@ describe('playing', () => {
     expect(roomLink.leave).toHaveBeenCalled();
     show({ at: 'door', busy: false });
     expect(onGone).toHaveBeenCalled();
+  });
+});
+
+describe('a link to another room', () => {
+  const tap = (code: string) => {
+    const listen = jest.spyOn(Linking, 'addEventListener');
+    listenForInvitations();
+    const [, heard] = listen.mock.calls[0];
+    act(() => heard({ url: `https://bloktris.expo.app/?room=${code}` }));
+  };
+  afterEach(() => act(forgetInvitation));
+
+  it('asks before the match is left for it', async () => {
+    await open(settled(seedWhereFirst(1)));
+    tap('GHJKM');
+    expect(screen.getByText(/invited to room GHJKM/)).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Stay'));
+    expect(screen.queryByText('Leave this match?')).toBeNull();
+    expect(roomLink.leave).not.toHaveBeenCalled();
+    tap('GHJKM');
+    fireEvent.press(screen.getByText('Leave match'));
+    wait(100);
+    expect(roomLink.leave).toHaveBeenCalled();
+  });
+
+  it('changes nothing when it is this room', async () => {
+    await open(settled(seedWhereFirst(1)));
+    tap('ACDEF');
+    expect(screen.queryByText('Leave this match?')).toBeNull();
   });
 });
 

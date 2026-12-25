@@ -25,3 +25,34 @@ then **Start** and **Roll** in seat order. **Lose connection** and **Come back**
 - `src/index.ts`: opening rooms, and the way to a room's WebSocket.
 - `src/room.ts`: a room: seats, the match, what is refused, sleep and clean-up.
 - `../src/online/protocol.ts`: the messages, shared with the app.
+
+## Invitation links in the phone app
+
+An invitation is a link to the website (`https://bloktris.expo.app/?room=CODE`).
+The app can open it too, once the site says that the app is its own. Until then,
+and for anyone without the app, it opens the website.
+
+**Android**: `app.json` already asks for these links. Add
+`public/.well-known/assetlinks.json` with the SHA-256 fingerprint of the key that
+signs the app people install (Play Console > App integrity > App signing key, or
+`npx eas-cli credentials`), then merge, so that the site is deployed:
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.daved7.bloktris",
+      "sha256_cert_fingerprints": ["AA:BB:…"]
+    }
+  }
+]
+```
+
+Never list the debug key: everyone has it. `adb shell pm get-app-links
+com.daved7.bloktris` says `verified` on a phone where it works.
+
+**iOS** needs a paid Apple developer account: `ios.bundleIdentifier` and
+`"associatedDomains": ["applinks:bloktris.expo.app"]` in `app.json`, and an
+`apple-app-site-association` file beside the one for Android, with the team's ID.
