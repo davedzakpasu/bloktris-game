@@ -243,6 +243,21 @@ describe('the end', () => {
     expect(roomLink.leave).not.toHaveBeenCalled();
   });
 
+  it('counts the player, even if a bot ended the match for them', async () => {
+    const { state, players } = over();
+    const kofi = players[1];
+    await open({
+      players,
+      state: {
+        ...state,
+        players: state.players.map((p) =>
+          p.id === kofi ? { ...p, isBot: true } : p,
+        ),
+      },
+    });
+    expect(screen.getByText('2 online, 2 Normal bots')).toBeOnTheScreen();
+  });
+
   it('tells someone who became the host during the match', async () => {
     const Esi: SeatView = { name: 'Esi', connected: true };
     await open(over(), {

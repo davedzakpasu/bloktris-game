@@ -408,7 +408,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const botLevel = state.players.some((p) => p.isBot)
     ? (state.meta?.botLevel ?? 'normal')
     : null;
-  const people = online && state.players.filter((p) => !p.isBot).length;
+  // A bot may have ended the match for the player, while they were away.
+  const people =
+    online &&
+    state.players.filter((p) => !p.isBot || p.id === online.you).length;
   const mode = { botLevel, people };
   /** Nobody else is left to watch, so what remains can go quickly. */
   const onlyBots = state.players.every((p) => p.isBot || !p.active);
