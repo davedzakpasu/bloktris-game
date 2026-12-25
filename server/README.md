@@ -3,7 +3,8 @@
 A Cloudflare Worker with one Durable Object per room: two to four people join
 by code and play a match, with bots in the free seats, that the server referees
 with the app's own rules (`../src`). A bot plays on for anyone who leaves or stays
-away. Not deployed yet, so the app offers it in development only.
+away. Not deployed yet, so the app offers it in development only: see
+**Going live**.
 
 ```powershell
 npm ci               # in this folder: it has its own packages
@@ -22,9 +23,55 @@ The test page shows the bare messages, and sends illegal moves. In two to four
 tabs: **Create room** in the first, copy its code to the others and **Join**,
 then **Start** and **Roll** in seat order. **Lose connection** and **Come back** try reconnecting.
 
-- `src/index.ts`: opening rooms, and the way to a room's WebSocket.
+- `src/index.ts`: opening rooms (ten a minute from one address), and the way to a
+  room's WebSocket.
 - `src/room.ts`: a room: seats, the match, what is refused, sleep and clean-up.
 - `../src/online/protocol.ts`: the messages, shared with the app.
+
+## Going live
+
+Cloudflare's free plan is enough to start: when a day's allowance is used up,
+online play stops until midnight UTC, and nothing is charged. Nothing below
+happens by itself: online play stays hidden until step 5.
+
+1. **Account.** Sign up at https://dash.cloudflare.com and confirm the e-mail
+   address. Stay on the free plan.
+2. **First deploy, by hand**, in this folder:
+
+   ```powershell
+   npm ci
+   npx wrangler login     # opens the browser
+   npm run deploy
+   ```
+
+   It asks for a `workers.dev` name the first time; players' apps will use it, so
+   pick one you like. It ends with the server's address, such as
+   `https://bloktris-rooms.NAME.workers.dev`.
+
+3. **Try it** before anyone else can, from the folder above:
+
+   ```powershell
+   $env:EXPO_PUBLIC_ROOMS_URL = 'https://bloktris-rooms.NAME.workers.dev'
+   npm run web
+   ```
+
+   Then **Play online**, with a phone on another network if possible.
+
+4. **Let GitHub deploy it from now on**, as the server and the app must have the
+   same rules. In the Cloudflare dashboard, create an account API token from the
+   **Edit Cloudflare Workers** template, for this account only. In the
+   repository, under Settings > Secrets and variables > Actions, add two
+   _secrets_: `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` (shown under
+   Workers & Pages).
+5. **Turn it on.** In the same place, add a _variable_, `ROOMS_URL`, with the
+   server's address and no slash at the end. The next merge to `master` (or CI
+   run by hand on `master`) deploys the server, then the site with "Play online".
+   Make that merge a `feat:`, so that players get a new version.
+
+**To turn it off**, delete the `ROOMS_URL` variable and run CI on `master`: the
+site no longer offers it. `npx wrangler delete` removes the server and its rooms.
+
+**To see what it does**: `npx wrangler tail`, or Workers & Pages in the dashboard.
 
 ## Invitation links in the phone app
 

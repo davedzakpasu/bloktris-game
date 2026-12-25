@@ -10,4 +10,13 @@
   "exports": {
     "Room": { "type": "durable-object", "storage": "sqlite" },
   },
+  // Rooms opened per minute from one address (src/index.ts), counted roughly
+  // and per Cloudflare location. People can share an address, so not too few.
+  "ratelimits": [
+    {
+      "name": "NEW_ROOMS",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 },
+    },
+  ],
 }

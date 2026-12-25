@@ -2,6 +2,7 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { CLOSE, readCode } from '../../src/online/protocol';
+import { addressOf } from '../src/address';
 import { ROOM_TTL_MS, type Room } from '../src/room';
 import { Client, createRoom, fullRoom } from './client';
 
@@ -21,6 +22,35 @@ describe('creating a room', () => {
     const get = await ask('GET');
     expect(get.status).toBe(405);
     await get.text();
+  });
+
+  it('stops someone who opens too many, and nobody else', async () => {
+    const ask = async (ip: string) => {
+      const res = await exports.default.fetch('https://rooms.test/rooms', {
+        method: 'POST',
+        headers: { 'CF-Connecting-IP': ip },
+      });
+      await res.text();
+      return res;
+    };
+    for (let i = 0; i < 10; i++)
+      expect((await ask('192.0.2.1')).status).toBe(201);
+    // A new minute may have begun meanwhile.
+    let refused = await ask('192.0.2.1');
+    for (let i = 0; i < 10 && refused.ok; i++) refused = await ask('192.0.2.1');
+    expect(refused.status).toBe(429);
+    // Without this, a page can't tell it from a lost connection.
+    expect(refused.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect((await ask('192.0.2.2')).status).toBe(201);
+  });
+
+  it('counts the addresses of one IPv6 connection as one', () => {
+    const home = addressOf('2001:db8:0:7:1:2:3:4');
+    expect(home).toBe('2001:db8:0:7');
+    expect(addressOf('2001:0db8::7:a:b:c:d')).toBe(home);
+    expect(addressOf('2001:db8:0:8::1')).not.toBe(home);
+    expect(addressOf('2001:db8::1')).toBe('2001:db8:0:0');
+    expect(addressOf('192.0.2.1')).toBe('192.0.2.1');
   });
 
   it('never opens the same code twice', async () => {

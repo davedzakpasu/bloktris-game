@@ -15,6 +15,7 @@ import { loadSeat, saveSeat } from './savedSeat';
 
 export type Problem =
   | 'offline'
+  | 'too-many'
   | 'no-room'
   | 'full'
   | 'started'
@@ -95,6 +96,10 @@ export class RoomLink {
         method: 'POST',
         signal: giveUp.signal,
       });
+      if (res.status === 429) {
+        if (visit === this.visit) this.toDoor('too-many');
+        return;
+      }
       if (!res.ok) throw new Error(`status ${res.status}`);
       const { code } = (await res.json()) as { code: string };
       if (visit === this.visit) this.connect(code);

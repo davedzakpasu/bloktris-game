@@ -1,4 +1,5 @@
 import { CODE_LENGTH, CODE_LETTERS, readCode } from '../../src/online/protocol';
+import { addressOf } from './address';
 
 export { Room } from './room';
 
@@ -18,6 +19,14 @@ function randomCode() {
     }
   }
   return code;
+}
+
+/** Every room is kept for a day, so nobody may open them by the thousand. */
+async function mayOpenRoom(request: Request, env: Env) {
+  // Set by Cloudflare on every request, whatever the sender says.
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (!ip) return true;
+  return (await env.NEW_ROOMS.limit({ key: addressOf(ip) })).success;
 }
 
 async function createRoom(env: Env) {
@@ -43,6 +52,12 @@ export default {
       }
       if (request.method !== 'POST') {
         return new Response('Use POST', { status: 405, headers: CORS });
+      }
+      if (!(await mayOpenRoom(request, env))) {
+        return new Response('Too many rooms', {
+          status: 429,
+          headers: { ...CORS, 'Retry-After': '60' },
+        });
       }
       const code = await createRoom(env);
       return code
