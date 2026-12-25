@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Bloktris rooms: test page</title>
+    <style>
+      body {
+        font: 15px system-ui;
+        background: #0e0f14;
+        color: #e8e8ee;
+        margin: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+      }
+      button,
+      input {
+        font: inherit;
+        padding: 6px 10px;
+        margin: 0 4px 8px 0;
+      }
+      #board {
+        display: grid;
+        grid-template-columns: repeat(20, 18px);
+        gap: 1px;
+        align-content: start;
+      }
+      #board i {
+        height: 18px;
+        background: #22242e;
+      }
+      #log {
+        height: 200px;
+        overflow: auto;
+        font: 12px monospace;
+        white-space: pre-wrap;
+      }
+      main {
+        width: 440px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <input id="name" placeholder="Name" size="12" />
+        <input id="code" placeholder="Code" size="6" />
+        <button id="create">Create room</button>
+        <button id="join">Join</button>
+      </div>
+      <div>
+        <button id="start">Start</button>
+        <button id="roll">Roll</button>
+        <button id="legal">Legal move</button>
+        <button id="illegal">Illegal move</button>
+        <button id="skip">Pass</button>
+      </div>
+      <div>
+        <button id="drop">Lose connection</button>
+        <button id="back">Come back</button>
+        <button id="leave">Leave</button>
+      </div>
+      <p id="room">Not in a room</p>
+      <p id="turn"></p>
+      <div id="log"></div>
+    </main>
+    <div id="board"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

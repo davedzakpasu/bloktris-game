@@ -16,6 +16,9 @@ const blockList = config.resolver.blockList ?? [];
 config.resolver.blockList = [
   ...(Array.isArray(blockList) ? blockList : [blockList]),
   new RegExp(`^(?:${root}${sep})?\\.claude(?:${sep}.*)?$`),
+  // The room server, with its own node_modules. It imports the app's rules,
+  // never the other way round.
+  new RegExp(`^(?:${root}${sep})?server(?:${sep}.*)?$`),
 ];
 
 module.exports = config;

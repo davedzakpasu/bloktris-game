@@ -12,6 +12,18 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8082", "--directory", "dist"],
       "port": 8082
+    },
+    {
+      "name": "rooms",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "server", "run", "dev"],
+      "port": 8787
+    },
+    {
+      "name": "rooms-playground",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "server", "run", "playground"],
+      "port": 5173
     }
   ]
 }
