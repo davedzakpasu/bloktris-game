@@ -44,6 +44,29 @@ describe('creating a room', () => {
     expect((await ask('192.0.2.2')).status).toBe(201);
   });
 
+  it('turns away an address that tries too many codes', async () => {
+    const code = await createRoom();
+    const from = (ip: string) => Client.open(code, { 'CF-Connecting-IP': ip });
+    const answer = (client: Client) =>
+      Promise.race([
+        client.closed,
+        // Let in: the room answers whatever is sent.
+        client.next('error').then(() => 'in'),
+      ]);
+    const knock = async (ip: string) => {
+      const client = await from(ip);
+      client.send('hello');
+      return answer(client);
+    };
+    for (let i = 0; i < 60; i++) expect(await knock('192.0.2.3')).toBe('in');
+    // A new minute may have begun meanwhile.
+    let last = await knock('192.0.2.3');
+    for (let i = 0; i < 60 && last === 'in'; i++)
+      last = await knock('192.0.2.3');
+    expect(last).toBe(CLOSE.tooMany);
+    expect(await knock('192.0.2.4')).toBe('in');
+  });
+
   it('counts the addresses of one IPv6 connection as one', () => {
     const home = addressOf('2001:db8:0:7:1:2:3:4');
     expect(home).toBe('2001:db8:0:7');

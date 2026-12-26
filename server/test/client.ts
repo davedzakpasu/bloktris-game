@@ -45,10 +45,10 @@ export class Client {
     ws.accept();
   }
 
-  static async open(code: string) {
+  static async open(code: string, headers: Record<string, string> = {}) {
     const res = await exports.default.fetch(
       `https://rooms.test/rooms/${code}/ws`,
-      { headers: { Upgrade: 'websocket' } },
+      { headers: { Upgrade: 'websocket', ...headers } },
     );
     expect(res.status).toBe(101);
     return new Client(res.webSocket!);

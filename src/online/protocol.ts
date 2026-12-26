@@ -43,7 +43,7 @@ export const PING = 'ping';
 export const PONG = 'pong';
 /** Between two of them. Browsers slow this down to once a minute in a tab out
  *  of sight, so only a longer silence means anything. */
-export const PING_MS = 20_000;
+export const PING_MS = 10_000;
 
 export type SeatView = { name: string; connected: boolean };
 
@@ -91,6 +91,8 @@ export const CLOSE = {
   noRoom: 4004,
   /** A match is on, without this player. */
   started: 4005,
+  /** Too many tries at joining rooms from this address: only for now. */
+  tooMany: 4006,
 } as const;
 
 /** ---------- Room codes ---------- */
