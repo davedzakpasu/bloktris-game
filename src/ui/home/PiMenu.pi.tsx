@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { APP_NAME } from '../../appInfo';
 import { signIn, tip, usePiUsername } from '../../pi/pi';
 import { TIP } from '../../pi/tip';
 import { hudStyles } from '../hud/hudStyles';
@@ -8,7 +9,7 @@ import { LinkButton } from '../LinkButton';
 import { usePalette } from '../theme';
 
 const NOTES = {
-  paid: 'Thank you for supporting Bloktris!',
+  paid: `Thank you for supporting ${APP_NAME}!`,
   cancelled: 'Payment cancelled.',
   failed: 'The payment didn’t go through. Please try again.',
 } as const;
@@ -68,7 +69,7 @@ export const PiMenu: React.FC = () => {
         <LinkButton
           menu
           label={`@${username}`}
-          hint="Opens your Pi account in Bloktris"
+          hint={`Opens your Pi account in ${APP_NAME}`}
           onPress={() => {
             setNote(null);
             setOpen(true);
@@ -83,7 +84,7 @@ export const PiMenu: React.FC = () => {
         <Text style={{ color: pal.text }}>
           {note
             ? NOTES[note]
-            : 'You’re signed in with Pi. Bloktris is free to play: a tip helps to keep it going.'}
+            : `You’re signed in with Pi. ${APP_NAME} is free to play: a tip helps to keep it going.`}
         </Text>
         {note !== 'paid' && (
           <Pressable
@@ -96,7 +97,7 @@ export const PiMenu: React.FC = () => {
             ]}
           >
             <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
-              Support Bloktris with {TIP.amount} Pi
+              Support {APP_NAME} with {TIP.amount} Pi
             </Text>
           </Pressable>
         )}

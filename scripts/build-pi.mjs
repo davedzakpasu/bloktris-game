@@ -5,7 +5,7 @@
 //                       /validation-key.txt (not a secret)
 //   EXPO_PUBLIC_ROOMS_URL, EXPO_PUBLIC_PI_SANDBOX   see README.md
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 
 const OUT = 'dist-pi';
 const site = (process.env.PI_SITE_URL ?? '').trim().replace(/\/+$/, '');
@@ -24,6 +24,7 @@ let html = readFileSync(page, 'utf8');
 for (const [from, to] of [
   ['https://bloktris.expo.app', site],
   ['or friends on one device', 'or friends online'],
+  ['Bloktris', 'Biskorna'], // `name` in src/edition.pi.ts
 ]) {
   if (!html.includes(from)) {
     throw new Error(`"${from}" is no longer in public/index.html`);
@@ -31,5 +32,6 @@ for (const [from, to] of [
   html = html.replaceAll(from, to);
 }
 writeFileSync(page, html);
+copyFileSync('assets/pi/og-image.png', `${OUT}/og-image.png`);
 
 if (key) writeFileSync(`${OUT}/validation-key.txt`, key);

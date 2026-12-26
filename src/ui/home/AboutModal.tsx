@@ -1,6 +1,11 @@
 import React from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { APP_VERSION, FEEDBACK_URL, RELEASES_URL } from '../../appInfo';
+import {
+  APP_NAME,
+  APP_VERSION,
+  FEEDBACK_URL,
+  RELEASES_URL,
+} from '../../appInfo';
 import { edition } from '../../edition';
 import { hudStyles } from '../hud/hudStyles';
 import { InfoModal } from '../InfoModal';
@@ -20,7 +25,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   const pal = usePalette();
 
   return (
-    <InfoModal onClose={onClose} open={visible} title="About Bloktris">
+    <InfoModal onClose={onClose} open={visible} title={`About ${APP_NAME}`}>
       <View style={styles.lines}>
         <Text style={[styles.line, { color: pal.text }]}>
           Version {APP_VERSION}

@@ -146,8 +146,8 @@ website.
 
 ### Pi Network
 
-The app for the Pi Browser is a separate build of the same code, with an address of
-its own: `npm run build:pi` writes it to `dist-pi/`. What it changes, how it is
+The app for the Pi Browser, **Biskorna**, is a separate build of the same code, with an
+address of its own: `npm run build:pi` writes it to `dist-pi/`. What it changes, how it is
 deployed and how to set it up: [`server/pi/`](server/pi/README.md).
 
 ### Android

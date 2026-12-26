@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appInfo';
 import { scoreBreakdown } from '../../state/helpers';
 import type { BotLevel, GameState, PlayerId } from '../../types';
 import { playerLabel, playerName } from '../colors';
@@ -79,10 +80,10 @@ export function resultMessage(
   if (!me || online) {
     const scores = ranked.map((r) => `${r.name} ${signed(r.score)}`).join(', ');
     const says = me ? iDid(title) : title;
-    return `${says} at Bloktris${online ? ' online' : ''}! ${scores}.`;
+    return `${says} at ${APP_NAME}${online ? ' online' : ''}! ${scores}.`;
   }
   const bots = `3 ${LEVEL_NAME[state.meta?.botLevel ?? 'normal']} bots`;
-  return `${iDid(title)} at Bloktris against ${bots}, with a score of ${signed(me.score)}. Can you do better?`;
+  return `${iDid(title)} at ${APP_NAME} against ${bots}, with a score of ${signed(me.score)}. Can you do better?`;
 }
 
 /** How the score compares with the best one before it. */

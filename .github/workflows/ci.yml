@@ -76,7 +76,7 @@ jobs:
 
       - name: Pi is in its own build only
         run: |
-          if grep -rlE 'minepi\.com|with Pi' dist; then
+          if grep -rlE 'minepi\.com|with Pi|Biskorna' dist; then
             echo "::error::The website contains code for Pi"
             exit 1
           fi

@@ -4,6 +4,6 @@
  */
 export const TIP = {
   amount: 1,
-  memo: 'Support Bloktris',
+  memo: 'Support Biskorna',
   metadata: { product: 'tip' },
 } as const;

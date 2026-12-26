@@ -1,4 +1,10 @@
+import type { ImageSourcePropType } from 'react-native';
+
 export type Edition = {
+  /** What the game is called. */
+  name: string;
+  /** The stacked logo with that name: 1200×1174, as `LogoIntro` cuts it up. */
+  logo: ImageSourcePropType;
   /** Where this edition is played on the web: what people share. */
   siteUrl: string;
   /** Four people taking turns on one device. */
@@ -13,6 +19,9 @@ export type Edition = {
  * build: see metro.config.js).
  */
 export const edition: Edition = {
+  name: 'Bloktris',
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles assets via require()
+  logo: require('../assets/logo-stacked.png'),
   siteUrl: 'https://bloktris.expo.app',
   fourOnDevice: true,
   outsideLinks: true,

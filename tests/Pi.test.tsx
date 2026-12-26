@@ -38,6 +38,8 @@ beforeEach(() => {
 describe('The Pi build', () => {
   it('has every way to play but four on one device', () => {
     renderHome();
+    expect(screen.getByLabelText('Biskorna')).toBeOnTheScreen();
+    expect(screen.queryByText(/Bloktris/)).toBeNull();
     expect(screen.getByText('Play vs 3 bots')).toBeOnTheScreen();
     expect(screen.getByText('Play online')).toBeOnTheScreen();
     expect(screen.queryByText('4 players on one device')).toBeNull();
@@ -46,7 +48,7 @@ describe('The Pi build', () => {
   it('keeps players inside Pi: no links to GitHub', () => {
     renderHome();
     fireEvent.press(screen.getByText('About'));
-    expect(screen.getByText('About Bloktris')).toBeOnTheScreen();
+    expect(screen.getByText('About Biskorna')).toBeOnTheScreen();
     expect(screen.queryByText('Send feedback')).toBeNull();
     expect(screen.queryByText('What’s new')).toBeNull();
   });
@@ -64,11 +66,11 @@ describe('The Pi build', () => {
     mocked.tip.mockResolvedValue('paid');
     renderHome();
     await press('@someone');
-    await press('Support Bloktris with 1 Pi');
+    await press('Support Biskorna with 1 Pi');
     expect(
-      screen.getByText('Thank you for supporting Bloktris!'),
+      screen.getByText('Thank you for supporting Biskorna!'),
     ).toBeOnTheScreen();
-    expect(screen.queryByText('Support Bloktris with 1 Pi')).toBeNull();
+    expect(screen.queryByText('Support Biskorna with 1 Pi')).toBeNull();
   });
 
   it('can try again after a payment that didn’t go through', async () => {
@@ -76,8 +78,8 @@ describe('The Pi build', () => {
     mocked.tip.mockRejectedValue(new Error('no'));
     renderHome();
     await press('@someone');
-    await press('Support Bloktris with 1 Pi');
+    await press('Support Biskorna with 1 Pi');
     expect(screen.getByText(/didn’t go through/)).toBeOnTheScreen();
-    expect(screen.getByText('Support Bloktris with 1 Pi')).toBeOnTheScreen();
+    expect(screen.getByText('Support Biskorna with 1 Pi')).toBeOnTheScreen();
   });
 });

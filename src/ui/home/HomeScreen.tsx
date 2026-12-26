@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
-import { SHARE_TEXT } from '../../appInfo';
+import { APP_NAME, SHARE_TEXT } from '../../appInfo';
 import { edition } from '../../edition';
 import { ROOMS_URL } from '../../online/config';
 import { useInvitation } from '../../online/invite';
@@ -353,7 +353,7 @@ export const HomeScreen: React.FC<Props> = ({
               )}
               <View>
                 <IconButton
-                  label="Share Bloktris"
+                  label={`Share ${APP_NAME}`}
                   onPress={() => void share(SHARE_TEXT)}
                 >
                   {(color) => <ShareIcon size={23} color={color} />}
