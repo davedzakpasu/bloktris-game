@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "dev:pi": "wrangler dev -c pi/wrangler.jsonc --port 8788",
+    "deploy:pi": "wrangler deploy -c pi/wrangler.jsonc",
     "types": "wrangler types",
     "playground": "vite playground",
     "typecheck": "wrangler types && tsc --noEmit && tsc --noEmit -p playground",

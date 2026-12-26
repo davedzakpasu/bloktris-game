@@ -144,6 +144,12 @@ They go through a small server of their own, in [`server/`](server/README.md):
 how to run it while developing, and how it is deployed. CI deploys it with the
 website.
 
+### Pi Network
+
+The app for the Pi Browser is a separate build of the same code, with an address of
+its own: `npm run build:pi` writes it to `dist-pi/`. What it changes, how it is
+deployed and how to set it up: [`server/pi/`](server/pi/README.md).
+
 ### Android
 
 The app needs a **development build** (`npx expo run:android`) rather than
@@ -233,6 +239,8 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── share.ts              # Share sheet, or copying where there is none
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
 │   ├── settings.ts           # Sound, vibration and bot level, saved per device
+│   ├── edition.ts            # What differs in the Pi build (edition.pi.ts)
+│   ├── pi/                   # Pi Network sign-in and tip (Pi build only)
 │   ├── online/               # Online play: the connection, invitations, messages
 │   ├── sfx.ts, haptics.ts    # Sound (expo-audio, Web Audio) and vibration (expo-haptics)
 │   └── ui/
@@ -247,6 +255,7 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── online/           # The room (create, join, lobby) and the online match
 │       └── theme.ts, colors.ts, fonts.ts
 ├── server/                   # The room server for online matches (Cloudflare Worker)
+│   └── pi/                   # The Pi app's site and payments (Cloudflare Worker)
 ├── tests/                    # Component tests (HUD, dice roll, save/resume, home menu, About, settings, sharing)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images

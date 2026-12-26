@@ -9,5 +9,11 @@
     "skipLibCheck": true,
     "types": ["@cloudflare/vitest-plugin/types"]
   },
-  "include": ["worker-configuration.d.ts", "src", "test", "vitest.config.ts"]
+  "include": [
+    "worker-configuration.d.ts",
+    "src",
+    "pi",
+    "test",
+    "vitest.config.ts"
+  ]
 }

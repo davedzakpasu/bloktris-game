@@ -1,11 +1,12 @@
 import { Platform } from 'react-native';
 import { expo } from '../app.json';
+import { edition } from './edition';
 
 /** The release version, from app.json. */
 export const APP_VERSION = expo.version;
 
 /** Where the game is played on the web: what people share. */
-export const SITE_URL = 'https://bloktris.expo.app';
+export const SITE_URL = edition.siteUrl;
 
 export const SHARE_TEXT =
   'Play Bloktris with me: fit your pieces on the board, corner to corner.';

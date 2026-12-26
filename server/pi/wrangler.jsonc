@@ -1,0 +1,11 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The app on Pi's Testnet: its site and its payments, at one address. Pi
+  // wants another address for the Mainnet app, and none that starts with "pi".
+  "name": "bloktris-testnet",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-17",
+  // Written by `npm run build:pi` in the folder above `server/`.
+  "assets": { "directory": "../../dist-pi" },
+  // PI_API_KEY is a secret: it is set in the Cloudflare dashboard, never here.
+}

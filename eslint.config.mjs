@@ -13,6 +13,7 @@ export default tseslint.config(
       'android/',
       'design/',
       'dist/',
+      'dist-pi/',
       'ios/',
       'res/',
       'server/worker-configuration.d.ts',

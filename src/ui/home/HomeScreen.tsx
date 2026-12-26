@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
 import { SHARE_TEXT } from '../../appInfo';
+import { edition } from '../../edition';
 import { ROOMS_URL } from '../../online/config';
 import { useInvitation } from '../../online/invite';
 import { roomLink } from '../../online/roomLink';
@@ -40,6 +41,7 @@ import { AboutModal } from './AboutModal';
 import { LevelMark } from './LevelMark';
 import { LOGO_INTRO_MS, LogoIntro } from './LogoIntro';
 import { MenuTile } from './MenuTile';
+import { PiMenu } from './PiMenu';
 import { PlayersIcon } from './PlayersIcon';
 import { PlayersModal } from './PlayersModal';
 import { Tagline } from './Tagline';
@@ -318,12 +320,15 @@ export const HomeScreen: React.FC<Props> = ({
               onPress={() => setOnlineOpen(true)}
             />
           )}
-          <MenuTile
-            dense={short}
-            label="4 players on one device"
-            icon={<PlayersIcon size={short ? 34 : 38} />}
-            onPress={() => setPlayersOpen(true)}
-          />
+          {edition.fourOnDevice && (
+            <MenuTile
+              dense={short}
+              label="4 players on one device"
+              icon={<PlayersIcon size={short ? 34 : 38} />}
+              onPress={() => setPlayersOpen(true)}
+            />
+          )}
+          <PiMenu />
           <View style={styles.links}>
             <LinkButton
               menu
