@@ -3,8 +3,8 @@
 A Cloudflare Worker with one Durable Object per room: two to four people join
 by code and play a match, with bots in the free seats, that the server referees
 with the app's own rules (`../src`). A bot plays on for anyone who leaves or stays
-away. It runs at https://rooms.daved7.workers.dev, but the app offers
-it in development only until the last steps of **Going live** are done.
+away. It runs at https://rooms.daved7.workers.dev, and every merge to
+`master` deploys it, just before the website.
 
 ```powershell
 npm ci               # in this folder: it has its own packages
@@ -31,8 +31,8 @@ then **Start** and **Roll** in seat order. **Lose connection** and **Come back**
 ## Going live
 
 Cloudflare's free plan is enough to start: when a day's allowance is used up,
-online play stops until midnight UTC, and nothing is charged. Nothing below
-happens by itself: online play stays hidden until step 5.
+online play stops until midnight UTC, and nothing is charged. The steps
+below were followed for version 2.5.0; they are here to do it again elsewhere.
 
 1. **Account.** Sign up at https://dash.cloudflare.com and confirm the e-mail
    address. Stay on the free plan.

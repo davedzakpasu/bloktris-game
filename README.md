@@ -11,8 +11,8 @@
 
 Four colours race to claim a 20×20 board. Every piece has to kiss one of
 your own at a corner, never along an edge, so each move opens new lanes for
-you and closes them for everyone else. Play against three bots, or pass the
-device around for a four-player hot-seat game.
+you and closes them for everyone else. Play against three bots, online with
+friends, or pass the device around for a four-player hot-seat game.
 
 ![A match in progress on desktop: the held piece on the board, with rings on the corners it can reach](docs/screenshots/desktop-match.png)
 
@@ -20,6 +20,8 @@ device around for a four-player hot-seat game.
   bounce like real ones; the highest roll plays blue and goes first.
 - 🤖 **Three bots** at three levels (Easy, Normal, Hard), or **four-player
   hot-seat**, each player with their own name.
+- 🌐 **Online with friends**: open a room and send its link or code, no account
+  needed. Bots take the free seats, and play on for anyone who has to go.
 - 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands,
   and you can line up your next one while the bots play.
 - 💾 **Auto-save**: close the tab or the app and pick the match up again.
@@ -74,7 +76,13 @@ nowhere any more.
 3 bots_, or after a match. A match keeps the level it began with; a saved one
 against Hard bots has a flame on its **Resume** button.
 
-A match is saved on the device automatically once the dice roll is done. The
+**Play online**, on the home menu, opens a room for two to four people: **Invite**
+sends its link, or friends type its five-letter code. The host starts the match,
+and bots take the seats left. If your connection drops, you get your seat back as
+soon as it returns; a bot plays for you if that takes long. Leaving a match is
+for good, and a bot finishes it.
+
+A match on one device is saved there automatically once the dice roll is done. The
 house button goes back to the home screen, where **Resume
 match** picks it up again. Starting a new game asks before replacing a saved
 match, and **Back to menu** during the dice roll keeps the old one.
@@ -129,6 +137,12 @@ npm run deploy:web   # export dist/ and publish it to the production URL
 Each deploy is also kept at its own preview URL; `npm run build:web` alone
 only exports. To check the export locally before publishing, serve `dist/`
 (for example `python -m http.server 8082 --directory dist`).
+
+### Online matches
+
+They go through a small server of their own, in [`server/`](server/README.md):
+how to run it while developing, and how it is deployed. CI deploys it with the
+website.
 
 ### Android
 
@@ -219,6 +233,7 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── share.ts              # Share sheet, or copying where there is none
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
 │   ├── settings.ts           # Sound, vibration and bot level, saved per device
+│   ├── online/               # Online play: the connection, invitations, messages
 │   ├── sfx.ts, haptics.ts    # Sound (expo-audio, Web Audio) and vibration (expo-haptics)
 │   └── ui/
 │       ├── HUD.tsx           # Game screen
@@ -229,7 +244,9 @@ architecture, testing conventions and SDK upgrade notes.
 │       ├── home/             # Home screen and its 3D board
 │       ├── diceRoll/         # Turn-order dice, thrown on the board
 │       ├── hud/              # Game-screen hooks and components
+│       ├── online/           # The room (create, join, lobby) and the online match
 │       └── theme.ts, colors.ts, fonts.ts
+├── server/                   # The room server for online matches (Cloudflare Worker)
 ├── tests/                    # Component tests (HUD, dice roll, save/resume, home menu, About, settings, sharing)
 ├── assets/                   # Icons, splash, sounds
 └── docs/screenshots/         # README images
