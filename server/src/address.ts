@@ -1,5 +1,5 @@
 /**
- * Who is asking, for the limit on new rooms. An IPv6 connection has a whole
+ * Who is asking, for the limits on new rooms and on joining. An IPv6 connection has a whole
  * /64 of addresses to itself: they count as one.
  */
 export function addressOf(ip: string) {

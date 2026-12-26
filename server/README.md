@@ -24,7 +24,7 @@ tabs: **Create room** in the first, copy its code to the others and **Join**,
 then **Start** and **Roll** in seat order. **Lose connection** and **Come back** try reconnecting.
 
 - `src/index.ts`: opening rooms (ten a minute from one address), and the way to a
-  room's WebSocket.
+  room's WebSocket (60 a minute).
 - `src/room.ts`: a room: seats, the match, what is refused, sleep and clean-up.
 - `../src/online/protocol.ts`: the messages, shared with the app.
 

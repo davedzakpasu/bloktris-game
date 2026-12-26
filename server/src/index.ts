@@ -1,4 +1,9 @@
-import { CODE_LENGTH, CODE_LETTERS, readCode } from '../../src/online/protocol';
+import {
+  CLOSE,
+  CODE_LENGTH,
+  CODE_LETTERS,
+  readCode,
+} from '../../src/online/protocol';
 import { addressOf } from './address';
 
 export { Room } from './room';
@@ -21,12 +26,21 @@ function randomCode() {
   return code;
 }
 
-/** Every room is kept for a day, so nobody may open them by the thousand. */
-async function mayOpenRoom(request: Request, env: Env) {
+/** Every room is kept for a day, so nobody may open them by the thousand, nor
+ *  try codes until one leads into the room of strangers. */
+async function allowed(limiter: RateLimit, request: Request) {
   // Set by Cloudflare on every request, whatever the sender says.
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return true;
-  return (await env.NEW_ROOMS.limit({ key: addressOf(ip) })).success;
+  return (await limiter.limit({ key: addressOf(ip) })).success;
+}
+
+/** Said over the socket, as browsers don't tell why one failed to open. */
+function turnAway() {
+  const { 0: client, 1: server } = new WebSocketPair();
+  server.accept();
+  server.close(CLOSE.tooMany, 'too-many');
+  return new Response(null, { status: 101, webSocket: client });
 }
 
 async function createRoom(env: Env) {
@@ -53,7 +67,7 @@ export default {
       if (request.method !== 'POST') {
         return new Response('Use POST', { status: 405, headers: CORS });
       }
-      if (!(await mayOpenRoom(request, env))) {
+      if (!(await allowed(env.NEW_ROOMS, request))) {
         return new Response('Too many rooms', {
           status: 429,
           headers: { ...CORS, 'Retry-After': '60' },
@@ -70,6 +84,7 @@ export default {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected a WebSocket', { status: 426 });
     }
+    if (!(await allowed(env.JOINS, request))) return turnAway();
     return env.ROOMS.getByName(code).fetch(request);
   },
 } satisfies ExportedHandler<Env>;

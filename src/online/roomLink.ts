@@ -15,6 +15,7 @@ import { loadSeat, saveSeat } from './savedSeat';
 
 export type Problem =
   | 'offline'
+  /** New rooms, or attempts to join one, from this network. */
   | 'too-many'
   | 'no-room'
   | 'full'
@@ -46,10 +47,12 @@ const DOOR: RoomView = { at: 'door', busy: false };
 /** Longer than a phone on a slow network needs. */
 const PATIENCE_MS = 10_000;
 /** No answer to a ping for this long: the connection is dead. */
-const PONG_MS = 8000;
+const PONG_MS = 5000;
 /** Between attempts to come back. They stay close together: a match is waiting,
  *  and the player sees at once that the network is back. */
 const RETRY_MS = [500, 1000, 2000];
+/** The same, when the server asks for fewer of them. */
+const CALM_MS = 10_000;
 
 const REASONS: Record<number, Problem> = {
   [CLOSE.replaced]: 'replaced',
@@ -57,6 +60,7 @@ const REASONS: Record<number, Problem> = {
   [CLOSE.full]: 'full',
   [CLOSE.noRoom]: 'no-room',
   [CLOSE.started]: 'started',
+  [CLOSE.tooMany]: 'too-many',
 };
 
 /**
@@ -130,13 +134,13 @@ export class RoomLink {
 
   /** The player's part in a match; false when it can't be sent now. */
   roll() {
-    return this.send({ type: 'roll' });
+    return this.act({ type: 'roll' });
   }
   place(pieceId: string, shape: Shape, at: Coord) {
-    return this.send({ type: 'place', pieceId, shape, at });
+    return this.act({ type: 'place', pieceId, shape, at });
   }
   skip() {
-    return this.send({ type: 'skip' });
+    return this.act({ type: 'skip' });
   }
 
   /** Gives the seat up, or stops getting into a room. */
@@ -181,6 +185,7 @@ export class RoomLink {
     clearTimeout(this.beat);
     clearTimeout(this.deadline);
     this.beat = undefined;
+    this.deadline = undefined;
     const { ws } = this;
     this.ws = null; // first, so that its last events are ignored
     ws?.close();
@@ -192,11 +197,19 @@ export class RoomLink {
     return true;
   }
 
+  /** With a ping, so that a dead connection shows at once, not at the next one:
+   *  the player is waiting to see their move accepted. */
+  private act(msg: ClientMessage) {
+    if (!this.send(msg)) return false;
+    this.ping();
+    return true;
+  }
+
   private ping() {
     clearTimeout(this.beat);
-    clearTimeout(this.deadline);
     this.beat = setTimeout(() => this.ping(), PING_MS);
-    this.deadline = setTimeout(() => this.lost(), PONG_MS);
+    // An earlier ping still waiting for its answer keeps its own deadline.
+    this.deadline ??= setTimeout(() => this.lost(), PONG_MS);
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(PING);
   }
 
@@ -204,6 +217,7 @@ export class RoomLink {
    *  the server knows by nothing else that the player is still there. */
   private heard() {
     clearTimeout(this.deadline);
+    this.deadline = undefined;
     this.beat ??= setTimeout(() => this.ping(), PING_MS);
   }
 
@@ -285,17 +299,21 @@ export class RoomLink {
 
   private lost(closeCode?: number) {
     const problem = closeCode === undefined ? undefined : REASONS[closeCode];
-    if (problem || this.view.at === 'door') {
+    const tooMany = problem === 'too-many';
+    if (this.view.at === 'door' || (problem && !tooMany)) {
       // Forgets the seat that is lost, not one kept in another room, nor one
-      // that another tab or device has now.
-      if (problem && problem !== 'replaced' && this.token) void saveSeat(null);
+      // that another tab or device has now, or that is only refused for now.
+      if (problem && problem !== 'replaced' && !tooMany && this.token)
+        void saveSeat(null);
       this.toDoor(problem ?? 'offline');
       return;
     }
     this.hangUp();
     const { code } = this.view;
     if (this.view.connected) this.show({ ...this.view, connected: false });
-    const wait = RETRY_MS[Math.min(this.tries++, RETRY_MS.length - 1)];
+    const wait = tooMany
+      ? CALM_MS
+      : RETRY_MS[Math.min(this.tries++, RETRY_MS.length - 1)];
     this.timer = setTimeout(() => this.connect(code), wait);
   }
 }

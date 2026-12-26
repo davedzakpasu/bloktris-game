@@ -125,6 +125,7 @@ describe('getting into a room', () => {
     [CLOSE.full, 'full'],
     [CLOSE.started, 'started'],
     [CLOSE.oldVersion, 'old-version'],
+    [CLOSE.tooMany, 'too-many'],
   ])('tells why it was turned away (%i)', async (code, problem) => {
     const link = new RoomLink();
     void link.join('ACDEF', '');
@@ -195,10 +196,50 @@ describe('in a room', () => {
     expect(socket.pings).toBe(2);
     expect(link.getView()).toMatchObject({ connected: true });
     // No answer this time.
-    jest.advanceTimersByTime(8000);
+    jest.advanceTimersByTime(5000);
     expect(link.getView()).toMatchObject({ at: 'room', connected: false });
     jest.advanceTimersByTime(500);
     expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('notices it sooner when the player makes a move', async () => {
+    const link = await joined();
+    const socket = FakeSocket.last;
+    link.roll();
+    expect(socket.pings).toBe(1);
+    // Trying again doesn't put it off.
+    jest.advanceTimersByTime(3000);
+    link.roll();
+    jest.advanceTimersByTime(1999);
+    expect(link.getView()).toMatchObject({ connected: true });
+    jest.advanceTimersByTime(1);
+    expect(link.getView()).toMatchObject({ at: 'room', connected: false });
+  });
+
+  it('keeps its seat, but calms down, when told it tries too often', async () => {
+    const link = await joined();
+    FakeSocket.last.ends(1006);
+    jest.advanceTimersByTime(500);
+    FakeSocket.last.ends(CLOSE.tooMany);
+    expect(link.getView()).toMatchObject({ at: 'room', connected: false });
+    jest.advanceTimersByTime(9999);
+    expect(FakeSocket.all).toHaveLength(2);
+    jest.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(3);
+    FakeSocket.last.open();
+    expect(FakeSocket.last.sent[0].token).toBe('secret');
+  });
+
+  it('can still take its seat back after being turned away for a while', async () => {
+    await joined();
+    const again = new RoomLink();
+    void again.join('ACDEF', '');
+    await settle();
+    FakeSocket.last.open();
+    FakeSocket.last.ends(CLOSE.tooMany);
+    await settle();
+    expect(again.getView()).toMatchObject({ problem: 'too-many' });
+    expect(await AsyncStorage.getItem('bloktris.room.v1')).toContain('secret');
   });
 
   it('keeps saying it is there, however much the room has to say', async () => {
