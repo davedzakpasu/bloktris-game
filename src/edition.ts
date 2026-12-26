@@ -11,6 +11,8 @@ export type Edition = {
   fourOnDevice: boolean;
   /** Links that lead out of the app. */
   outsideLinks: boolean;
+  /** A privacy policy and terms at /privacy and /terms of its site. */
+  legalPages: boolean;
 };
 
 /**
@@ -25,4 +27,5 @@ export const edition: Edition = {
   siteUrl: 'https://bloktris.expo.app',
   fourOnDevice: true,
   outsideLinks: true,
+  legalPages: false,
 };

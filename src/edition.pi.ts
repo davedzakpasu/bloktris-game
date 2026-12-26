@@ -9,4 +9,5 @@ export const edition: Edition = {
   fourOnDevice: false,
   // Pi's listing rules: an app doesn't send its players to other sites.
   outsideLinks: false,
+  legalPages: true, // server/pi/pages/
 };

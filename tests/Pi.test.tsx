@@ -53,6 +53,24 @@ describe('The Pi build', () => {
     expect(screen.queryByText('What’s new')).toBeNull();
   });
 
+  it('opens its privacy policy and terms from About', () => {
+    const assign = jest.fn();
+    const { location } = globalThis;
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { assign },
+    });
+    renderHome();
+    fireEvent.press(screen.getByText('About'));
+    fireEvent.press(screen.getByText('Privacy policy'));
+    fireEvent.press(screen.getByText('Terms of service'));
+    expect(assign.mock.calls).toEqual([['/privacy'], ['/terms']]);
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: location,
+    });
+  });
+
   it('lets a failed sign-in be tried again', async () => {
     mocked.signIn.mockRejectedValueOnce(new Error('no'));
     renderHome();
