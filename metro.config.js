@@ -21,4 +21,14 @@ config.resolver.blockList = [
   new RegExp(`^(?:${root}${sep})?server(?:${sep}.*)?$`),
 ];
 
+// The Pi build (`npm run build:pi`) takes `x.pi.ts` where there is one, in place
+// of `x.ts`. Any other build never meets those files, nor what only they import.
+if (process.env.PI_APP === '1') {
+  config.resolver.sourceExts = [
+    'pi.tsx',
+    'pi.ts',
+    ...config.resolver.sourceExts,
+  ];
+}
+
 module.exports = config;

@@ -86,6 +86,7 @@ this folder by the script and stay local: they are git-ignored, so rebuild them 
 | `svg/bloktris-stacked-black.svg` / `-white.svg` | One-colour lockups |
 | `svg/bloktris-emblem-*.svg` | Symbol only, transparent (dark, light, black, white) |
 | `svg/bloktris-wordmark-*.svg` | Wordmark only (warm white, navy, black, white) |
+| `svg/biskorna-*.svg` | The Pi app's lockup and social card: placeholder, same emblem with the name BISKORNA (K–O −42) |
 | `svg/bloktris-icon.svg` | App icon master (1024, navy, no text, no rounded corners) |
 | `svg/android-adaptive-foreground.svg` | Android adaptive icon foreground (emblem inside the 66/108 safe circle) |
 | `svg/android-adaptive-background.svg` | Android adaptive icon background (navy) |

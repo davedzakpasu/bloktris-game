@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appInfo';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { cleanName, MAX_NAME } from '../../names';
@@ -18,7 +19,7 @@ const PROBLEMS: Record<Problem, string> = {
   'no-room': 'That room doesn’t exist, or it has closed. Check the code.',
   full: 'That room is full.',
   started: 'The match in that room has already started.',
-  'old-version': 'Update Bloktris to play online.',
+  'old-version': `Update ${APP_NAME} to play online.`,
   replaced: 'You opened this room in another place, so it closed here.',
 };
 

@@ -38,7 +38,7 @@ const CELL = 100;
 const GAP = 5; // inset between neighbouring pieces: 2.5 units on every edge
 const RADIUS = 16; // outer corner radius
 const TRACKING = 0.04; // em
-const KERN = { LO: -11, KT: -27 }; // Montserrat ExtraBold GPOS pairs, per 1000 em
+const KERN = { LO: -11, KT: -27, KO: -42 }; // Montserrat ExtraBold GPOS pairs, per 1000 em
 
 // ---- Emblem definition ----------------------------------------------------
 const GRID = ['A.CC..', 'A.CCC.', 'A....E', 'A.DD.E', 'A....E', '.BBBB.'];
@@ -252,18 +252,20 @@ function emblemGroups(scheme, indent = '  ') {
 // ---- Wordmark -------------------------------------------------------------
 const font = loadFont(FONT);
 const WORD = 'BLOKTRIS';
+// The Pi app's name, for now with the same emblem (its b fits both).
+const PI_WORD = 'BISKORNA';
 
 /** Outlined wordmark at a font size, origin at the left of the baseline. */
-function wordmarkPaths(size) {
+function wordmarkPaths(size, word = WORD) {
   const scale = size / font.unitsPerEm;
   const track = TRACKING * font.unitsPerEm;
   let x = 0;
   const parts = [];
-  [...WORD].forEach((ch, i) => {
+  [...word].forEach((ch, i) => {
     const g = font.glyphIndex(ch.codePointAt(0));
     parts.push(glyphPath(font, g, x * scale, 0, scale));
     x += font.advance(g);
-    const next = WORD[i + 1];
+    const next = word[i + 1];
     if (next) x += track + ((KERN[ch + next] ?? 0) * font.unitsPerEm) / 1000;
   });
   // Visible width: drop the last letter's right side bearing approximately
@@ -285,20 +287,28 @@ function wordmarkPaths(size) {
 }
 
 /** Font size that makes the outlined word `width` wide. */
-function sizeForWidth(width) {
-  const w = wordmarkPaths(1000);
+function sizeForWidth(width, word = WORD) {
+  const w = wordmarkPaths(1000, word);
   return (1000 * width) / (w.x1 - w.x0);
 }
 
-function wordmarkGroup({ width, cx, top, fill, outlined, indent = '  ' }) {
-  const size = sizeForWidth(width);
-  const w = wordmarkPaths(size);
+function wordmarkGroup({
+  width,
+  cx,
+  top,
+  fill,
+  outlined,
+  indent = '  ',
+  word = WORD,
+}) {
+  const size = sizeForWidth(width, word);
+  const w = wordmarkPaths(size, word);
   const tx = cx - (w.x0 + w.x1) / 2;
   const ty = top - w.y0; // place the cap tops at `top`
   if (outlined)
     return `${indent}<g id="wordmark" fill="${fill}" transform="translate(${f2(tx)} ${f2(ty)})">\n${indent}  <path d="${w.d}"/>\n${indent}</g>`;
   // Live text: same size, tracking and position (kerning comes from the font).
-  return `${indent}<text id="wordmark" x="${f2(cx)}" y="${f2(ty)}" text-anchor="middle" fill="${fill}" font-family="Montserrat" font-weight="800" font-size="${f2(size)}" letter-spacing="${f2(TRACKING * size)}">${WORD}</text>`;
+  return `${indent}<text id="wordmark" x="${f2(cx)}" y="${f2(ty)}" text-anchor="middle" fill="${fill}" font-family="Montserrat" font-weight="800" font-size="${f2(size)}" letter-spacing="${f2(TRACKING * size)}">${word}</text>`;
 }
 
 // ---- Compositions -----------------------------------------------------------
@@ -313,7 +323,8 @@ const bgRect = (w, h, fill) =>
 // 0.55 cell between them, clear space of one cell all round.
 const LOCKUP = { wordWidth: 1.3 * EMBLEM_W, space: 55, margin: 100 };
 
-function stacked({ scheme, text, bg, outlined }) {
+// Another word keeps the canvas of BLOKTRIS, so the app can swap the images.
+function stacked({ scheme, text, bg, outlined, word = WORD }) {
   const W = LOCKUP.wordWidth + 2 * LOCKUP.margin;
   const wm = wordmarkPaths(sizeForWidth(LOCKUP.wordWidth));
   const capH = wm.y1 - wm.y0;
@@ -328,8 +339,9 @@ function stacked({ scheme, text, bg, outlined }) {
       top: LOCKUP.margin + EMBLEM_H + LOCKUP.space,
       fill: text,
       outlined,
+      word,
     });
-  return svg(W, H, body, 'BLOKTRIS');
+  return svg(W, H, body, word);
 }
 
 function emblemOnly(scheme, pad = 0) {
@@ -366,11 +378,12 @@ function wordmarkOnly({ fill, outlined }) {
  * Link-preview card (Open Graph, 1200 × 630): the stacked lockup, clear space
  * included, centred on navy at the card's full height.
  */
-function socialCard({ w = 1200, h = 630 } = {}) {
+function socialCard({ w = 1200, h = 630, word = WORD } = {}) {
   const lockup = stacked({
     scheme: SCHEMES.dark,
     text: COLORS.warmWhite,
     outlined: true,
+    word,
   });
   const [, lw, lh] = lockup
     .match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
@@ -384,7 +397,7 @@ function socialCard({ w = 1200, h = 630 } = {}) {
     h,
     bgRect(w, h, COLORS.navy) +
       `  <g id="lockup" transform="translate(${f2((w - lw * scale) / 2)} 0) scale(${f2(scale * 10000) / 10000})">\n${inner}  </g>`,
-    'BLOKTRIS',
+    word,
   );
 }
 
@@ -415,7 +428,7 @@ check();
 const WITH_PNG = process.argv.includes('--png');
 for (const dir of WITH_PNG ? ['svg', 'png'] : ['svg'])
   rmSync(join(OUT, dir), { recursive: true, force: true });
-for (const dir of ['svg', 'svg/source', 'png', 'png/app'])
+for (const dir of ['svg', 'svg/source', 'png', 'png/app', 'png/app/pi'])
   mkdirSync(join(OUT, dir), { recursive: true });
 
 const files = {
@@ -490,6 +503,14 @@ const files = {
   ),
   'svg/android-monochrome.svg': square({ fill: 0.42, scheme: SCHEMES.white }),
   'svg/bloktris-social-card.svg': socialCard(),
+  // The Pi app.
+  'svg/biskorna-stacked-dark-transparent.svg': stacked({
+    scheme: SCHEMES.dark,
+    text: COLORS.warmWhite,
+    outlined: true,
+    word: PI_WORD,
+  }),
+  'svg/biskorna-social-card.svg': socialCard({ word: PI_WORD }),
   // Editable sources: live text (needs Montserrat ExtraBold installed).
   'svg/source/bloktris-stacked-dark-live-text.svg': stacked({
     scheme: SCHEMES.dark,
@@ -686,6 +707,7 @@ writeFileSync(join(OUT, 'preview.html'), previewHtml());
 // ---- PNG export (headless Chrome / Edge) ------------------------------------
 if (process.argv.includes('--png')) {
   const browser = [
+    process.env.CHROME ?? '',
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -772,12 +794,21 @@ if (process.argv.includes('--png')) {
     1200,
     Math.round(1200 * aspect('svg/bloktris-stacked-dark-transparent.svg')),
   );
+  // The Pi app's (assets/pi/).
+  png(
+    'svg/biskorna-stacked-dark-transparent.svg',
+    'png/app/pi/logo-stacked.png',
+    1200,
+    Math.round(1200 * aspect('svg/biskorna-stacked-dark-transparent.svg')),
+  );
+  png('svg/biskorna-social-card.svg', 'png/app/pi/og-image.png', 1200, 630);
 
   rmSync(profile, { recursive: true, force: true });
   rmSync(join(OUT, '.render.html'), { force: true });
   const count =
     readdirSync(join(OUT, 'png')).length +
-    readdirSync(join(OUT, 'png/app')).length -
-    1;
+    readdirSync(join(OUT, 'png/app')).length +
+    readdirSync(join(OUT, 'png/app/pi')).length -
+    2;
   console.log(`Wrote ${count} PNGs to ${join(OUT, 'png')}`);
 }

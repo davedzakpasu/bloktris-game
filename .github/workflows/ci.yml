@@ -53,6 +53,35 @@ jobs:
       - name: Test
         run: npx jest --ci
 
+  # The website and the app for Pi Network are two builds of the same code.
+  # Nothing about Pi may reach the website (or the phone apps, built like it).
+  builds:
+    name: Website and Pi builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # One after the other, as they share Metro's cache.
+      - run: npm run build:web
+
+      - run: npm run build:pi
+
+      - name: Pi is in its own build only
+        run: |
+          if grep -rlE 'minepi\.com|with Pi|Biskorna' dist; then
+            echo "::error::The website contains code for Pi"
+            exit 1
+          fi
+          grep -rq 'minepi\.com' dist-pi/_expo
+
   # The room server for online matches has packages of its own. Its tests run in
   # Cloudflare's runtime without an account.
   server:
@@ -88,7 +117,7 @@ jobs:
   # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (server/README.md).
   deploy-web:
     name: Deploy web to EAS Hosting
-    needs: [check, server]
+    needs: [check, server, builds]
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -131,6 +160,45 @@ jobs:
 
       - name: Deploy to production
         run: npx --yes eas-cli deploy --prod --non-interactive
+
+  # The app for Pi Network: a site of its own on Cloudflare, with its payments
+  # (server/pi/README.md). The PI_SITE_URL repository variable, its address, turns
+  # it on. After the website's job, which updates the room server both play on.
+  deploy-pi:
+    name: Deploy the Pi app
+    needs: deploy-web
+    if: vars.PI_SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pi-testnet
+      url: ${{ vars.PI_SITE_URL }}
+    concurrency:
+      group: deploy-pi
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Export the Pi build
+        env:
+          EXPO_PUBLIC_ROOMS_URL: ${{ vars.ROOMS_URL }}
+          PI_SITE_URL: ${{ vars.PI_SITE_URL }}
+          PI_VALIDATION_KEY: ${{ vars.PI_VALIDATION_KEY }}
+        run: npm run build:pi
+
+      - name: Deploy the site and its payments
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm ci && npm run deploy:pi
 
   # Once the site is live, a version without a tag yet becomes a release.
   new-version:

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Platform, StyleSheet, View } from 'react-native';
+import { APP_NAME } from '../../appInfo';
 import { AppLogo, LOGO_ASPECT, LOGO_SOURCE } from '../AppLogo';
 
 /**
@@ -50,7 +51,7 @@ export const LogoIntro: React.FC<{ size: number }> = ({ size }) => {
   return (
     <View
       accessible
-      accessibilityLabel="Bloktris"
+      accessibilityLabel={APP_NAME}
       role="img"
       style={{ width: size, height }}
     >

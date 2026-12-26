@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Share } from 'react-native';
-import { SITE_URL } from './appInfo';
+import { APP_NAME, SITE_URL } from './appInfo';
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed';
 
@@ -25,7 +25,7 @@ export async function shareGame(
   if (typeof navigator.share === 'function') {
     try {
       await navigator.share({
-        title: 'Bloktris',
+        title: APP_NAME,
         text: message,
         url,
       });
