@@ -39,7 +39,7 @@ const PAGES = 'server/pi/pages';
 const details = JSON.parse(readFileSync(`${PAGES}/details.json`, 'utf8'));
 const MISSING = {
   operator: 'name to be added',
-  contact: 'contact address to be added',
+  contact: 'email address to be added',
   country: 'country to be added',
 };
 const escape = (text) =>
@@ -49,9 +49,11 @@ for (const name of ['privacy', 'terms']) {
     /\{\{(\w+)\}\}/g,
     (_, detail) => {
       if (!(detail in MISSING)) throw new Error(`No such detail: ${detail}`);
-      return details[detail]
-        ? escape(details[detail])
-        : `<mark>[${MISSING[detail]}]</mark>`;
+      if (!details[detail]) return `<mark>[${MISSING[detail]}]</mark>`;
+      const value = escape(details[detail]);
+      return detail === 'contact'
+        ? `<a href="mailto:${value}">${value}</a>`
+        : value;
     },
   );
   writeFileSync(`${OUT}/${name}.html`, text);
