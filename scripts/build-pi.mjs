@@ -34,4 +34,35 @@ for (const [from, to] of [
 writeFileSync(page, html);
 copyFileSync('assets/pi/og-image.png', `${OUT}/og-image.png`);
 
+// The privacy policy and the terms, at /privacy and /terms.
+const PAGES = 'server/pi/pages';
+const details = JSON.parse(readFileSync(`${PAGES}/details.json`, 'utf8'));
+const MISSING = {
+  operator: 'name to be added',
+  contact: 'email address to be added',
+  country: 'country to be added',
+};
+const escape = (text) =>
+  text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+for (const name of ['privacy', 'terms']) {
+  const text = readFileSync(`${PAGES}/${name}.html`, 'utf8').replace(
+    /\{\{(\w+)\}\}/g,
+    (_, detail) => {
+      if (!(detail in MISSING)) throw new Error(`No such detail: ${detail}`);
+      if (!details[detail]) return `<mark>[${MISSING[detail]}]</mark>`;
+      const value = escape(details[detail]);
+      return detail === 'contact'
+        ? `<a href="mailto:${value}">${value}</a>`
+        : value;
+    },
+  );
+  writeFileSync(`${OUT}/${name}.html`, text);
+}
+copyFileSync(`${PAGES}/legal.css`, `${OUT}/legal.css`);
+for (const detail of Object.keys(MISSING)) {
+  if (!details[detail]) {
+    console.warn(`Missing from ${PAGES}/details.json: ${detail}`);
+  }
+}
+
 if (key) writeFileSync(`${OUT}/validation-key.txt`, key);

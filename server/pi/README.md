@@ -12,6 +12,11 @@ none of it. Online rooms are shared: Pi players and others can meet by code.
 - `../../assets/pi/`: the logo and the link-preview card with that name, from
   `design/logo/final.mjs`. The emblem is still Bloktris's.
 - `../../src/pi/`: Pi's SDK, loaded at the first sign-in.
+- `pages/`: the privacy policy and the terms, at `/privacy` and `/terms` (About
+  links to them, and Pi's listing asks for both addresses). Who runs the game, the
+  contact address and the country come from `pages/details.json`; one left empty
+  shows highlighted on the pages. Change the text, and its date, when the app starts
+  to do something else with data.
 - `worker.ts`: approves and completes payments (`/pay/…`), with the secret API key.
 
 ## Why not in the room server

@@ -1,0 +1,57 @@
+/* The privacy policy and the terms. Colours from src/ui/theme.ts. */
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: #0e0f14;
+  color: #f2f2f2;
+  font:
+    16px/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px 20px 48px;
+}
+h1 {
+  margin: 16px 0 4px;
+  font-size: 28px;
+  line-height: 1.2;
+}
+h2 {
+  margin: 32px 0 8px;
+  font-size: 19px;
+  line-height: 1.3;
+}
+p,
+ul {
+  margin: 0 0 12px;
+}
+ul {
+  padding-left: 22px;
+}
+li {
+  margin-bottom: 8px;
+}
+a {
+  color: #b9a4ff;
+}
+nav a {
+  display: inline-block;
+  padding: 10px 20px 10px 0;
+}
+.date {
+  color: #b9bfd0;
+}
+/* A detail that details.json doesn't have yet. */
+mark {
+  padding: 0 4px;
+  background: #ffc94d;
+  color: #0e0f14;
+}

@@ -17,6 +17,9 @@ const open = (url: string) => {
   );
 };
 
+/** In the same tab: the page has a link back, and matches are saved. */
+const goTo = (path: string) => globalThis.location.assign(path);
+
 /** Version, credit and links, opened from the foot of the home menu. */
 export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open: visible,
@@ -36,23 +39,29 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({
       </View>
       {edition.outsideLinks && (
         <View style={styles.links}>
-          <AboutLink label="What’s new" url={RELEASES_URL} />
-          <AboutLink label="Send feedback" url={FEEDBACK_URL} />
+          <AboutLink label="What’s new" onPress={() => open(RELEASES_URL)} />
+          <AboutLink label="Send feedback" onPress={() => open(FEEDBACK_URL)} />
+        </View>
+      )}
+      {edition.legalPages && (
+        <View style={styles.links}>
+          <AboutLink label="Privacy policy" onPress={() => goTo('/privacy')} />
+          <AboutLink label="Terms of service" onPress={() => goTo('/terms')} />
         </View>
       )}
     </InfoModal>
   );
 };
 
-const AboutLink: React.FC<{ label: string; url: string }> = ({
+const AboutLink: React.FC<{ label: string; onPress: () => void }> = ({
   label,
-  url,
+  onPress,
 }) => {
   const pal = usePalette();
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => open(url)}
+      onPress={onPress}
       style={[
         hudStyles.button,
         hudStyles.outlinedButton,
