@@ -95,6 +95,72 @@ describe('HUD game over', () => {
   });
 });
 
+describe('HUD celebration', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  /** Opens a match and lets the system say whether it wants less motion. */
+  const open = async (state: GameState) => {
+    renderGame();
+    act(() => dispatch({ type: 'HYDRATE', payload: state }));
+    await act(async () => {});
+  };
+  /** Seat 0 plays its last piece, up to the moment the result shows. */
+  const win = async () => {
+    await open(lastMoveState());
+    act(() =>
+      dispatch({
+        type: 'PLACE',
+        pid: 0,
+        pieceId: 'P1',
+        shape: [[1]],
+        at: { x: 0, y: 0 },
+      }),
+    );
+    for (let i = 0; i < 100 && !screen.queryByText('Blue wins'); i++)
+      act(() => jest.advanceTimersByTime(50));
+    expect(screen.getByText('Blue wins')).toBeOnTheScreen();
+  };
+  const hops = () =>
+    screen.queryAllByTestId('win-hop', { includeHiddenElements: true });
+
+  it("lights up the winner's pieces, then takes the copies away", async () => {
+    await win();
+    expect(hops()).toHaveLength(1);
+    // In small steps, as the timer of each frame starts the next.
+    for (let i = 0; i < 40; i++) act(() => jest.advanceTimersByTime(50));
+    expect(hops()).toHaveLength(0);
+    expect(screen.getByLabelText(/^Blue: winner/)).toBeOnTheScreen();
+  });
+
+  it('stays still under reduced motion', async () => {
+    jest
+      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+      .mockResolvedValue(true);
+    await win();
+    expect(hops()).toHaveLength(0);
+  });
+
+  it('is not for a match a bot has won', async () => {
+    await open({
+      ...lastMoveState(),
+      history: [
+        { pieceId: 'P1', player: 1, at: { x: 19, y: 0 }, shape: [[1]] },
+      ],
+      players: buildPlayers(1).map((p) => ({
+        ...p,
+        active: false,
+        remaining: p.id === 0 ? ['I5'] : [],
+      })),
+    });
+    expect(screen.getByText('You came 4th')).toBeOnTheScreen();
+    expect(hops()).toHaveLength(0);
+  });
+});
+
 describe('for screen readers', () => {
   it('says what was played, but not the moves before', () => {
     const say = jest

@@ -313,6 +313,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     }
   }, [state.winnerIds]);
 
+  // No party for losing to a bot.
+  const party =
+    ended &&
+    reduceMotion === false &&
+    !!state.winnerIds &&
+    (you === null || state.winnerIds.includes(you));
+
   const height = ended ? layout.resultHeight : layout.hudHeight;
 
   const forget = async () => {
@@ -601,6 +608,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
               animate={animate}
               onLand={onLand}
               winners={ended ? state.winnerIds : null}
+              party={party}
             />
             {dealing && live && !reduceMotion && (
               <View style={[styles.dice, { left: rim, top: rim }]}>
@@ -638,6 +646,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             you={you}
             wide={roomy}
             animate={reduceMotion === false}
+            party={party}
             onRematch={online ? online.rematch : rematch}
             onHome={goHome}
           />
@@ -662,15 +671,12 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         )}
       </View>
 
-      {/* No party for losing to a bot. Over the board, behind the result. */}
-      {ended &&
-        reduceMotion === false &&
-        !!state.winnerIds &&
-        (you === null || state.winnerIds.includes(you)) && (
-          <View style={styles.party}>
-            <Confetti count={120} />
-          </View>
-        )}
+      {/* Over the board, behind the result. */}
+      {party && (
+        <View style={styles.party}>
+          <Confetti count={120} />
+        </View>
+      )}
 
       <ConfirmModal
         open={confirmExitOpen}

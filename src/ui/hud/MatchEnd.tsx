@@ -11,6 +11,7 @@ import { PlayerSwatch } from '../PlayerSwatch';
 import { Said } from '../Said';
 import { usePalette } from '../theme';
 import { TileButton } from '../TileButton';
+import { CrownDrop, PopIn } from './winning';
 import { describeBest, describeResult, resultMessage, signed } from './results';
 
 const COUNT_MS = 1100;
@@ -41,9 +42,11 @@ export const MatchEnd: React.FC<{
   you: PlayerId | null;
   wide: boolean;
   animate: boolean;
+  /** Something to celebrate: the title pops up and the crown drops. */
+  party: boolean;
   onRematch: () => void;
   onHome?: () => void;
-}> = ({ you, wide, animate, onRematch, onHome }) => {
+}> = ({ you, wide, animate, party, onRematch, onHome }) => {
   const { state, online } = useGame();
   const pal = usePalette();
   const { ranked, title, line } = useMemo(
@@ -83,13 +86,19 @@ export const MatchEnd: React.FC<{
   return (
     <View style={[styles.end, wide && styles.endWide]}>
       <View>
-        <Text
-          accessibilityRole="header"
-          accessibilityLiveRegion="polite"
-          style={[styles.title, wide && styles.titleWide, { color: pal.text }]}
-        >
-          {title}
-        </Text>
+        <PopIn run={party}>
+          <Text
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.title,
+              wide && styles.titleWide,
+              { color: pal.text },
+            ]}
+          >
+            {title}
+          </Text>
+        </PopIn>
         <Text style={[styles.line, { color: pal.quiet }]}>
           {[line, best, waiting].filter(Boolean).join(' ')}
         </Text>
@@ -120,7 +129,11 @@ export const MatchEnd: React.FC<{
                 >
                   {r.id === you ? 'You' : r.name}
                 </Text>
-                {r.winner && wide && <CrownIcon size={18} color={pal.crown} />}
+                {r.winner && wide && (
+                  <CrownDrop run={party}>
+                    <CrownIcon size={18} color={pal.crown} />
+                  </CrownDrop>
+                )}
               </View>
               <Text
                 numberOfLines={1}
@@ -140,7 +153,9 @@ export const MatchEnd: React.FC<{
             </Text>
             {r.winner && !wide && (
               <View aria-hidden style={styles.crown}>
-                <CrownIcon size={18} color={pal.crown} />
+                <CrownDrop run={party}>
+                  <CrownIcon size={18} color={pal.crown} />
+                </CrownDrop>
               </View>
             )}
           </View>

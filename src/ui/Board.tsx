@@ -16,6 +16,7 @@ import { fly, newFlight, type Flight } from './board/flights';
 import { Ghost } from './board/Ghost';
 import { openEdges, PieceShadow, PieceView } from './board/PlacedPieces';
 import { Sparks } from './board/Sparks';
+import { WinWave } from './board/WinWave';
 import { PURE_WHITE, TRANSPARENT } from './colors';
 import { lastJoins } from './home/scene/demoMatch';
 import { dragLift, ghostCovers, ghostTopLeft } from './hudUtils';
@@ -50,6 +51,8 @@ type BoardProps = {
   onLand?: (move: PlacedPiece) => void;
   /** The match is over: everyone else's pieces step back. */
   winners?: PlayerId[] | null;
+  /** Their pieces light up, one after the other. */
+  party?: boolean;
 };
 
 const BoardBase: React.FC<BoardProps> = ({
@@ -64,6 +67,7 @@ const BoardBase: React.FC<BoardProps> = ({
   animate = false,
   onLand,
   winners,
+  party = false,
 }) => {
   const { state, online } = useGame();
   const pal = usePalette();
@@ -401,6 +405,13 @@ const BoardBase: React.FC<BoardProps> = ({
             dim={!!winners && !winners.includes(move.player)}
           />
         ))}
+        {party && !!winners && (
+          <WinWave
+            key={`win-${matchId}`}
+            moves={moves.filter((m) => winners.includes(m.player))}
+            cell={CELL}
+          />
+        )}
         {marks}
         {isDown && !!joins.length && (
           <Sparks key={history.length} at={joins} cell={CELL} />
