@@ -25,6 +25,8 @@ friends, or pass the device around for a four-player hot-seat game.
 - 🖱️ **Mouse, touch and keyboard**: a live preview shows where the piece lands,
   and you can line up your next one while the bots play.
 - 💾 **Auto-save**: close the tab or the app and pick the match up again.
+- 🗣️ **Four languages**: English, French, Spanish and Brazilian Portuguese,
+  following the device or chosen in Settings.
 - ♿ **Not colour-only**: every colour also has a shape (blue ●, yellow ▲,
   red ✕, green ◆).
 
@@ -88,7 +90,8 @@ match** picks it up again. Starting a new game asks before replacing a saved
 match, and **Back to menu** during the dice roll keeps the old one.
 
 **Settings** (the sliders), on the home menu and at the top of a match, turns sound and (on
-phones) vibration on or off.
+phones) vibration on or off, and changes the language. Until you choose one, the
+game follows the device's.
 
 **Share**, an icon at the foot of the home menu, sends the game's address to a friend; after
 a match it sends the result too. It opens the system's share sheet, or copies the
@@ -238,7 +241,8 @@ architecture, testing conventions and SDK upgrade notes.
 │   ├── appInfo.ts            # Version (from app.json), feedback, release and site links
 │   ├── share.ts              # Share sheet, or copying where there is none
 │   ├── persist.ts            # Saved match (AsyncStorage / localStorage)
-│   ├── settings.ts           # Sound, vibration and bot level, saved per device
+│   ├── settings.ts           # Sound, vibration, bot level and language, saved per device
+│   ├── i18n/                 # Every text players read, one file per language
 │   ├── edition.ts            # What differs in the Pi build (edition.pi.ts)
 │   ├── pi/                   # Pi Network sign-in and tip (Pi build only)
 │   ├── online/               # Online play: the connection, invitations, messages

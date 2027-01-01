@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { useStrings } from '../../i18n';
 import { usePalette } from '../theme';
 import { LOGO_INTRO_MS } from './LogoIntro';
 
-/** It says "one corner at a time", so that part comes one word at a time. */
-const PARTS = ['Claim the board,', 'one', 'corner', 'at', 'a', 'time.'];
+/** It says "one corner at a time", so that part comes one word at a time. No
+ *  language has more parts than this. */
+const MOST_PARTS = 6;
 const PART_MS = 260;
 const STAGGER_MS = 90;
 /** The first part settles before the words start. */
@@ -22,8 +24,12 @@ type Props = {
 
 export const Tagline: React.FC<Props> = ({ intro, small = false }) => {
   const pal = usePalette();
+  const parts = useStrings().tagline;
   const progress = useRef(
-    PARTS.map(() => new Animated.Value(intro === 'none' ? 1 : 0)),
+    Array.from(
+      { length: MOST_PARTS },
+      () => new Animated.Value(intro === 'none' ? 1 : 0),
+    ),
   ).current;
 
   useEffect(() => {
@@ -47,14 +53,14 @@ export const Tagline: React.FC<Props> = ({ intro, small = false }) => {
   }, [intro, progress]);
 
   const text = [styles.text, small && styles.small, { color: pal.text }];
-  if (intro === 'none') return <Text style={text}>{PARTS.join(' ')}</Text>;
+  if (intro === 'none') return <Text style={text}>{parts.join(' ')}</Text>;
 
   return (
     // Read out as one sentence.
-    <View accessible accessibilityLabel={PARTS.join(' ')} style={styles.row}>
-      {PARTS.map((part, i) => (
+    <View accessible accessibilityLabel={parts.join(' ')} style={styles.row}>
+      {parts.map((part, i) => (
         <Animated.Text
-          key={part}
+          key={i}
           style={[
             text,
             {
@@ -85,5 +91,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   small: { fontSize: 15 },
-  text: { fontSize: 17 },
+  text: { fontSize: 17, textAlign: 'center' },
 });

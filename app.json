@@ -50,6 +50,10 @@
         }
       ],
       "expo-font",
+      [
+        "expo-localization",
+        { "supportedLocales": ["en", "fr", "es", "pt-BR"] }
+      ],
       "expo-asset",
       "expo-status-bar",
       "./plugins/withLinksOpenedOnce",

@@ -1,26 +1,23 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { APP_NAME } from '../../appInfo';
 import { signIn, tip, usePiUsername } from '../../pi/pi';
+import { usePiStrings } from '../../pi/words';
 import { TIP } from '../../pi/tip';
 import { hudStyles } from '../hud/hudStyles';
 import { InfoModal } from '../InfoModal';
 import { LinkButton } from '../LinkButton';
 import { usePalette } from '../theme';
 
-const NOTES = {
-  paid: `Thank you for supporting ${APP_NAME}!`,
-  cancelled: 'Payment cancelled.',
-  failed: 'The payment didn’t go through. Please try again.',
-} as const;
+type Note = 'paid' | 'cancelled' | 'failed';
 
 /** Signing in with Pi and supporting the game, in the home menu. */
 export const PiMenu: React.FC = () => {
   const pal = usePalette();
+  const t = usePiStrings();
   const username = usePiUsername();
   const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle');
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState<keyof typeof NOTES | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
 
   const enter = async () => {
     if (status === 'busy') return;
@@ -52,10 +49,10 @@ export const PiMenu: React.FC = () => {
           menu
           label={
             status === 'busy'
-              ? 'Signing in…'
+              ? t.signingIn
               : status === 'failed'
-                ? 'Sign-in failed. Try again in the Pi Browser'
-                : 'Sign in with Pi'
+                ? t.signInFailed
+                : t.signIn
           }
           onPress={enter}
         />
@@ -69,7 +66,7 @@ export const PiMenu: React.FC = () => {
         <LinkButton
           menu
           label={`@${username}`}
-          hint={`Opens your Pi account in ${APP_NAME}`}
+          hint={t.accountHint}
           onPress={() => {
             setNote(null);
             setOpen(true);
@@ -81,11 +78,7 @@ export const PiMenu: React.FC = () => {
         open={open}
         title={`@${username}`}
       >
-        <Text style={{ color: pal.text }}>
-          {note
-            ? NOTES[note]
-            : `You’re signed in with Pi. ${APP_NAME} is free to play: a tip helps to keep it going.`}
-        </Text>
+        <Text style={{ color: pal.text }}>{note ? t[note] : t.signedIn}</Text>
         {note !== 'paid' && (
           <Pressable
             accessibilityRole="button"
@@ -93,7 +86,7 @@ export const PiMenu: React.FC = () => {
             style={[hudStyles.button, { backgroundColor: pal.accentFill }]}
           >
             <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
-              Support {APP_NAME} with {TIP.amount} Pi
+              {t.support(TIP.amount)}
             </Text>
           </Pressable>
         )}

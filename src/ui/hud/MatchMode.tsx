@@ -1,10 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useStrings } from '../../i18n';
 import type { BotLevel } from '../../types';
 import { FONTS } from '../fonts';
 import { PlayersIcon } from '../home/PlayersIcon';
 import { BotIcon, FlameIcon, GlobeIcon } from '../icons/icons';
-import { LEVEL_NAME } from '../LevelPicker';
 import { usePalette } from '../theme';
 
 /**
@@ -18,16 +18,16 @@ export const MatchMode: React.FC<{
   small?: boolean;
 }> = ({ botLevel, people, small = false }) => {
   const pal = usePalette();
-  const bots = 4 - (people ?? 1);
+  const t = useStrings().mode;
   const words = people
     ? people === 1 && botLevel
-      ? `You and 3 ${LEVEL_NAME[botLevel]} bots`
+      ? t.youAndBots(botLevel)
       : botLevel
-        ? `${people} online, ${bots} ${LEVEL_NAME[botLevel]} ${bots === 1 ? 'bot' : 'bots'}`
-        : '4 players online'
+        ? t.online(people, botLevel)
+        : t.allOnline
     : botLevel
-      ? `You vs 3 ${LEVEL_NAME[botLevel]} bots`
-      : '4 players, one device';
+      ? (small ? t.vsBotsSmall : t.vsBots)(botLevel)
+      : t.device;
   const flame = botLevel === 'hard' && (
     <FlameIcon
       size={small ? 15 : 20}

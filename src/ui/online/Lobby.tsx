@@ -1,10 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { inviteText, inviteUrl } from '../../online/invite';
+import { useStrings } from '../../i18n';
+import { inviteUrl } from '../../online/invite';
 import { MIN_PEOPLE } from '../../online/protocol';
 import { roomLink, type RoomView } from '../../online/roomLink';
 import { getSettings } from '../../settings';
 import { useShare } from '../../share';
+import { shownName } from '../colors';
 import { FONTS } from '../fonts';
 import { BotIcon, ShareIcon } from '../icons/icons';
 import { LevelPicker } from '../LevelPicker';
@@ -17,6 +19,8 @@ export const Lobby: React.FC<{
   room: Extract<RoomView, { at: 'room' }>;
 }> = ({ room }) => {
   const pal = usePalette();
+  const words = useStrings();
+  const t = words.lobby;
   const { said, share } = useShare();
   const { code, seat: mine, seats, host, tookOverFrom, connected } = room;
 
@@ -25,28 +29,32 @@ export const Lobby: React.FC<{
   const hosting = host === mine;
   const became =
     tookOverFrom &&
-    `${tookOverFrom.name} ${seats[tookOverFrom.seat] ? 'is away' : 'has left'}, so you’re the host now.`;
+    (seats[tookOverFrom.seat] ? t.hostAway : t.hostLeft)(
+      shownName(tookOverFrom.name),
+    );
   const status = !connected
-    ? 'Connection lost. Trying again…'
+    ? words.lostConnection
     : !enough
-      ? [became, 'The match can start once someone joins.']
-          .filter(Boolean)
-          .join(' ')
+      ? [became, t.needMore].filter(Boolean).join(' ')
       : became
-        ? `${became} Start when you’re ready.`
+        ? `${became} ${t.whenReady}`
         : hosting
           ? here < seats.length
-            ? 'Start now, or wait for more people.'
-            : 'Everyone is here.'
-          : `Waiting for ${host === null ? 'the host' : seats[host]?.name} to start.`;
+            ? t.startOrWait
+            : t.everyone
+          : host === null || !seats[host]
+            ? t.waitingForHost
+            : t.waitingFor(shownName(seats[host].name));
 
   return (
     <>
       <View style={styles.door}>
         <View style={styles.codeBox}>
-          <Text style={[styles.label, { color: pal.quiet }]}>Room code</Text>
+          <Text style={[styles.label, { color: pal.quiet }]}>
+            {words.door.code}
+          </Text>
           <Text
-            accessibilityLabel={`Room code: ${[...code].join(' ')}`}
+            accessibilityLabel={t.spokenCode([...code].join(' '))}
             numberOfLines={1}
             selectable
             style={[styles.code, { color: pal.text }]}
@@ -58,9 +66,9 @@ export const Lobby: React.FC<{
           <Said words={said} />
           <TileButton
             primary={!enough}
-            label="Invite"
+            label={t.invite}
             icon={(color) => <ShareIcon size={20} color={color} />}
-            onPress={() => void share(inviteText(code), inviteUrl(code))}
+            onPress={() => void share(t.inviteText(code), inviteUrl(code))}
           />
         </View>
       </View>
@@ -68,9 +76,9 @@ export const Lobby: React.FC<{
       <View role="list" style={styles.seats}>
         {seats.map((guest, seat) => {
           const notes = [
-            seat === mine && 'You',
-            seat === host && 'Host',
-            guest && !guest.connected && 'Away',
+            seat === mine && words.you,
+            seat === host && t.host,
+            guest && !guest.connected && t.away,
           ].filter(Boolean);
           const away = !guest?.connected;
           return (
@@ -98,7 +106,7 @@ export const Lobby: React.FC<{
                   { color: away ? pal.quiet : pal.text },
                 ]}
               >
-                {guest ? guest.name : 'Free, or a bot'}
+                {guest ? shownName(guest.name) : t.free}
               </Text>
               <Text style={[styles.label, { color: pal.quiet }]}>
                 {notes.join(', ')}
@@ -120,7 +128,7 @@ export const Lobby: React.FC<{
           <TileButton
             primary
             disabled={!connected}
-            label="Start the match"
+            label={t.start}
             onPress={() => roomLink.start(getSettings().botLevel)}
           />
         </View>

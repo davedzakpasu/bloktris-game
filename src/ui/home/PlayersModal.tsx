@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { cleanName, defaultName, MAX_NAME } from '../../names';
+import { useStrings } from '../../i18n';
+import { cleanName, MAX_NAME } from '../../names';
 import { setSetting, useSettings } from '../../settings';
 import { FONTS } from '../fonts';
 import { InfoModal } from '../InfoModal';
@@ -21,6 +22,8 @@ export const PlayersModal: React.FC<{
   onStart: (names: string[]) => void;
 }> = ({ open, replaces, onClose, onStart }) => {
   const pal = usePalette();
+  const strings = useStrings();
+  const t = strings.players;
   const { playerNames } = useSettings();
   /** What has been typed; until then, the names from last time. */
   const [typed, setTyped] = useState<string[] | null>(null);
@@ -36,10 +39,8 @@ export const PlayersModal: React.FC<{
   };
 
   return (
-    <InfoModal open={open} title="Who’s playing?" onClose={onClose}>
-      <Text style={[styles.text, { color: pal.quiet }]}>
-        Names are optional. The dice decide who plays which color.
-      </Text>
+    <InfoModal open={open} title={t.title} onClose={onClose}>
+      <Text style={[styles.text, { color: pal.quiet }]}>{t.intro}</Text>
       <View style={styles.fields}>
         {SEATS.map((seat) => (
           <View key={seat} style={styles.field}>
@@ -54,7 +55,7 @@ export const PlayersModal: React.FC<{
               ref={(input) => {
                 inputs.current[seat] = input;
               }}
-              accessibilityLabel={`Name of player ${seat + 1}`}
+              accessibilityLabel={t.nameOf(seat + 1)}
               autoCapitalize="words"
               autoComplete="off"
               autoCorrect={false}
@@ -67,7 +68,7 @@ export const PlayersModal: React.FC<{
               onSubmitEditing={() =>
                 seat < 3 ? inputs.current[seat + 1]?.focus() : start()
               }
-              placeholder={defaultName(seat)}
+              placeholder={strings.player(seat + 1)}
               placeholderTextColor={pal.tileOffText}
               returnKeyType={seat < 3 ? 'next' : 'go'}
               selectTextOnFocus
@@ -86,12 +87,10 @@ export const PlayersModal: React.FC<{
         ))}
       </View>
       {replaces && (
-        <Text style={[styles.text, { color: pal.text }]}>
-          This replaces your saved match once the dice roll is done.
-        </Text>
+        <Text style={[styles.text, { color: pal.text }]}>{t.replaces}</Text>
       )}
       <View style={styles.button}>
-        <TileButton primary label="Go to the dice" onPress={start} />
+        <TileButton primary label={t.start} onPress={start} />
       </View>
     </InfoModal>
   );

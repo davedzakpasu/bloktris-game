@@ -16,6 +16,7 @@ import { useFocusRing } from '../helpers/useFocusRing';
 import { pieceArrives } from './hud/deal';
 import { cellsOf, SIDE } from './pieceArt';
 import { PieceTiles } from './PieceTiles';
+import { useStrings } from '../i18n';
 import { usePalette } from './theme';
 
 /** How each piece lies in the tray: on its long side, at most 3 rows high. */
@@ -67,6 +68,7 @@ const TrayBase: React.FC<Props> = ({
   deal,
 }) => {
   const pal = usePalette();
+  const t = useStrings();
   const grid = layout === 'grid';
   const unit = !grid ? 14 : pieces.length > 15 ? 18 : 23;
 
@@ -139,7 +141,7 @@ const TrayBase: React.FC<Props> = ({
   return (
     <View
       role="group"
-      accessibilityLabel="Your pieces"
+      accessibilityLabel={t.tray}
       onMoveShouldSetResponderCapture={leaves}
       onResponderGrant={() => {
         const f = from.current;
@@ -194,6 +196,7 @@ const TrayPiece: React.FC<{
   onStart: (e: GestureResponderEvent) => void;
 }> = ({ id, player, unit, stuck, away, arrival, onPress, onStart }) => {
   const pal = usePalette();
+  const t = useStrings();
   const { ring, props } = useFocusRing();
   const shape = LYING[id];
   const cells = useMemo(() => cellsOf(shape), [shape]);
@@ -208,9 +211,11 @@ const TrayPiece: React.FC<{
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${id} piece, ${size} ${
-          size === 1 ? 'square' : 'squares'
-        }${stuck ? ', fits nowhere' : away ? ', in your hand' : ''}`}
+        accessibilityLabel={t.trayPiece(
+          id,
+          size,
+          stuck ? 'stuck' : away ? 'hand' : undefined,
+        )}
         onPress={onPress}
         {...props}
         style={(state) => {

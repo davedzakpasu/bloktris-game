@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useStrings } from '../i18n';
 import { shadow } from '../helpers/shadow';
 import { FONTS } from './fonts';
 import { CloseIcon } from './icons/icons';
@@ -33,11 +34,12 @@ export const InfoModal: React.FC<{
   title,
   onClose,
   maxWidth = 340,
-  closeLabel = 'Close',
+  closeLabel,
   closeOutside = true,
   children,
 }) => {
   const pal = usePalette();
+  const t = useStrings();
 
   return (
     <Modal
@@ -74,7 +76,7 @@ export const InfoModal: React.FC<{
                 {title}
               </Text>
               <Pressable
-                accessibilityLabel={closeLabel}
+                accessibilityLabel={closeLabel ?? t.close}
                 accessibilityRole="button"
                 onPress={onClose}
                 style={styles.close}

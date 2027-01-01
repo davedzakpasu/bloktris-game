@@ -1,6 +1,6 @@
-import { APP_NAME } from '../../appInfo';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useStrings } from '../../i18n';
 import { cleanName, MAX_NAME } from '../../names';
 import { CODE_LENGTH, readCode } from '../../online/protocol';
 import { roomLink, type Problem } from '../../online/roomLink';
@@ -10,18 +10,6 @@ import { LinkButton } from '../LinkButton';
 import { usePalette } from '../theme';
 import { TileButton } from '../TileButton';
 import { Field } from './Field';
-
-const PROBLEMS: Record<Problem, string> = {
-  offline:
-    'Can’t reach the game server. Check your connection, then try again.',
-  'too-many':
-    'Too many tries from your network. Wait a minute, then try again.',
-  'no-room': 'That room doesn’t exist, or it has closed. Check the code.',
-  full: 'That room is full.',
-  started: 'The match in that room has already started.',
-  'old-version': `Update ${APP_NAME} to play online.`,
-  replaced: 'You opened this room in another place, so it closed here.',
-};
 
 /** Before a room: the player's name, then a new room or a friend's. */
 export const Door: React.FC<{
@@ -33,6 +21,7 @@ export const Door: React.FC<{
   onOther: () => void;
 }> = ({ busy, problem, invited, onOther }) => {
   const pal = usePalette();
+  const t = useStrings().door;
   const { onlineName } = useSettings();
   const [typed, setTyped] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -55,9 +44,9 @@ export const Door: React.FC<{
   };
 
   const wrong = badCode
-    ? `A room code has ${CODE_LENGTH} letters or digits.`
+    ? t.badCode(CODE_LENGTH)
     : !busy && problem
-      ? PROBLEMS[problem]
+      ? t.problems[problem]
       : null;
 
   const said = (
@@ -72,18 +61,20 @@ export const Door: React.FC<{
     <>
       {!!invited && (
         <Text style={[styles.text, { color: pal.text }]}>
-          You’re invited to room <Text style={styles.code}>{invited}</Text>.
+          {t.invited[0]}
+          <Text style={styles.code}>{invited}</Text>
+          {t.invited[1]}
         </Text>
       )}
       <View style={styles.group}>
-        <Text style={[styles.label, { color: pal.quiet }]}>Your name</Text>
+        <Text style={[styles.label, { color: pal.quiet }]}>{t.yourName}</Text>
         <Field
-          accessibilityLabel="Your name"
+          accessibilityLabel={t.yourName}
           autoCapitalize="words"
           maxLength={MAX_NAME}
           onChangeText={setTyped}
           onSubmitEditing={invited ? join : undefined}
-          placeholder="Optional"
+          placeholder={t.optional}
           returnKeyType={invited ? 'go' : 'done'}
           value={typed ?? onlineName}
         />
@@ -92,27 +83,23 @@ export const Door: React.FC<{
         <TileButton
           primary
           disabled={busy}
-          label={
-            busy ? 'One moment…' : invited ? 'Join the room' : 'Create a room'
-          }
+          label={busy ? t.busy : invited ? t.joinRoom : t.create}
           onPress={invited ? join : create}
         />
       </View>
       {invited ? (
         <>
           {said}
-          <LinkButton label="Go to another room" onPress={onOther} />
+          <LinkButton label={t.other} onPress={onOther} />
         </>
       ) : (
         <View
           style={[styles.group, styles.friend, { borderTopColor: pal.grid }]}
         >
-          <Text style={[styles.label, { color: pal.quiet }]}>
-            Or join a friend’s room
-          </Text>
+          <Text style={[styles.label, { color: pal.quiet }]}>{t.friend}</Text>
           <View style={styles.row}>
             <Field
-              accessibilityLabel="Room code"
+              accessibilityLabel={t.code}
               autoCapitalize="characters"
               // Room for the spaces a pasted code may come with.
               maxLength={CODE_LENGTH + 4}
@@ -121,12 +108,12 @@ export const Door: React.FC<{
                 setBadCode(false);
               }}
               onSubmitEditing={join}
-              placeholder="Room code"
+              placeholder={t.code}
               returnKeyType="go"
               style={styles.codeField}
               value={code}
             />
-            <TileButton disabled={busy} label="Join" onPress={join} />
+            <TileButton disabled={busy} label={t.join} onPress={join} />
           </View>
         </View>
       )}

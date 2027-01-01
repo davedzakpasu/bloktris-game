@@ -17,6 +17,7 @@ import { BOARD_SIZE } from '../constants';
 import { useGame } from '../GameProvider';
 import { hapticInvalid, hapticPlace } from '../haptics';
 import { useReducedMotion } from '../helpers/useReducedMotion';
+import { useStrings } from '../i18n';
 import { forgetInvitation } from '../online/invite';
 import { clearMatch } from '../persist';
 import { stuckPieces } from '../placements';
@@ -76,6 +77,7 @@ const NO_PIECES: PieceId[] = [];
 export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const { state, dispatch, online } = useGame();
   const pal = usePalette();
+  const t = useStrings();
   const reduceMotion = useReducedMotion();
   const matchId = state.meta?.matchId;
 
@@ -86,8 +88,9 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   const [confirmPassOpen, setConfirmPassOpen] = useState(false);
   /** The player is out and went straight to the result. */
   const [skipping, setSkipping] = useState(false);
-  /** A line that stays until the player does something else. */
-  const [note, setNote] = useState('');
+  /** They tried to lift a piece that fits nowhere; said until they do
+   *  something else. */
+  const [triedStuck, setTriedStuck] = useState(false);
 
   const layout = useBoardLayout();
   const { isWide, cell, rim, onBoardAreaLayout } = layout;
@@ -157,14 +160,14 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   });
   useEffect(() => {
     setSkipping(false);
-    setNote('');
+    setTriedStuck(false);
     setLanded(state.history.length);
   }, [matchId]);
   useEffect(() => {
     if (outs.length && !skipping) playOut();
   }, [outs]);
 
-  useEffect(() => setNote(''), [state.current]);
+  useEffect(() => setTriedStuck(false), [state.current]);
 
   // ---------- the held piece ----------
   const hand = useHeldPiece(state, me, playing);
@@ -189,7 +192,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       return;
     }
     dispatch({ type: 'PLACE', pid: me, ...held });
-    setNote('');
+    setTriedStuck(false);
     drop();
   };
 
@@ -229,10 +232,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       if (!now.playing) return;
       if (now.stuck.includes(id)) {
         playInvalid();
-        setNote('That piece fits nowhere any more.');
+        setTriedStuck(true);
         return;
       }
-      setNote('');
+      setTriedStuck(false);
       pick(id, shape);
     },
     [pick],
@@ -307,8 +310,8 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
     } else if (!ended) {
       if (!animate) finish();
       else {
-        const t = setTimeout(finish, FLIGHT_MS + END_PAUSE_MS);
-        return () => clearTimeout(t);
+        const timer = setTimeout(finish, FLIGHT_MS + END_PAUSE_MS);
+        return () => clearTimeout(timer);
       }
     }
   }, [state.winnerIds]);
@@ -385,36 +388,25 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
   // ---------- words ----------
   const title =
     dice || !cur
-      ? 'Who goes first?'
+      ? t.dice.whoFirst
       : state.winnerIds
-        ? 'Final scores'
+        ? t.finalScores
         : shown === you
-          ? 'Your turn'
-          : `${playerName(state.players[shown])}’s turn`;
+          ? t.yourTurn
+          : t.turnOf(playerName(state.players[shown]));
   const hint = () => {
     if (!live) return '';
-    if (cutOff) return 'Connection lost. Trying again…';
+    if (cutOff) return t.lostConnection;
     if (online?.away.includes(shown) && !state.players[shown].isBot)
-      return `${playerName(state.players[shown])} is away. A bot steps in if they don’t come back.`;
-    if (!mine?.active)
-      return !onlyBots
-        ? 'You are out. The others play on.'
-        : 'You are out. The bots play on.';
+      return t.isAway(playerName(state.players[shown]));
+    if (!mine?.active) return onlyBots ? t.hint.outBots : t.hint.outOthers;
     if (held) {
       if (legal)
-        return myTurn
-          ? isWide
-            ? 'Click to put it down.'
-            : 'Tap the piece to put it down.'
-          : 'Ready for your next turn.';
-      return corners.length
-        ? 'It doesn’t fit there. Try one of the rings.'
-        : 'It fits nowhere any more.';
+        return myTurn ? (isWide ? t.hint.click : t.hint.tap) : t.hint.ready;
+      return corners.length ? t.hint.noFit : t.hint.nowhere;
     }
-    if (note) return note;
-    return myTurn
-      ? 'Lift a piece from the tray.'
-      : 'You can line up your next piece now.';
+    if (triedStuck) return t.hint.stuck;
+    return myTurn ? t.hint.lift : t.hint.lineUp;
   };
 
   const introStyle = {
@@ -450,7 +442,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         low={layout.low}
         onHelp={() => setHelpOpen(true)}
         onSettings={() => setSettingsOpen(true)}
-        leaveLabel={online && ended ? 'Back to the room' : undefined}
+        leaveLabel={online && ended ? t.backToRoom : undefined}
         onLeave={dice?.cancel ?? (ended && goHome ? goHome : requestExit)}
       />
       {/* Phones keep the room for them, so the board stays where it is. */}
@@ -486,13 +478,13 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
           {hint()}
         </Text>
         {held ? (
-          <LinkButton label="Put it back" onPress={drop} />
+          <LinkButton label={t.putBack} onPress={drop} />
         ) : (
           myTurn &&
           !cutOff && (
             <LinkButton
-              label="Pass"
-              hint="Sit out the rest of the match"
+              label={t.pass}
+              hint={t.passHint}
               onPress={() => setConfirmPassOpen(true)}
             />
           )
@@ -517,10 +509,10 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
       </Animated.View>
       <Animated.View style={[styles.buttons, buttonsArrive(deal, isWide)]}>
         {live && !mine?.active && !onlyBots ? (
-          <TileButton label="Leave the match" onPress={requestExit} />
+          <TileButton label={t.leaveMatch} onPress={requestExit} />
         ) : live && !mine?.active ? (
           <TileButton
-            label={skipping ? 'Playing it out…' : 'Skip to the result'}
+            label={skipping ? t.skipping : t.skip}
             disabled={skipping}
             onPress={() => {
               setSkipping(true);
@@ -530,7 +522,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
         ) : (
           <>
             <TileButton
-              label="Rotate"
+              label={t.rotate}
               disabled={!held}
               icon={
                 layout.tight
@@ -540,7 +532,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
               onPress={hand.rotate}
             />
             <TileButton
-              label="Flip"
+              label={t.flip}
               disabled={!held}
               icon={
                 layout.tight
@@ -552,7 +544,7 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
             <TileButton
               primary
               grow={1.35}
-              label="Place"
+              label={t.place}
               disabled={!legal || !myTurn || cutOff}
               onPress={place}
             />
@@ -680,23 +672,25 @@ export const HUD: React.FC<{ onExitHome?: () => void }> = ({ onExitHome }) => {
 
       <ConfirmModal
         open={confirmExitOpen}
-        title={online ? 'Leave this match?' : 'Leave this game?'}
+        title={online ? t.leave.onlineTitle : t.leave.title}
         message={
-          online
-            ? `${invited ? `You’re invited to room ${invited}. If you go, a` : 'A'} bot plays on for you, and you can’t come back to this match.`
-            : 'Your match is saved. Resume it from the home screen.'
+          !online
+            ? t.leave.message
+            : invited
+              ? t.leave.invitedMessage(invited)
+              : t.leave.onlineMessage
         }
-        cancelLabel="Stay"
-        confirmLabel={online ? 'Leave match' : 'Leave game'}
+        cancelLabel={t.stay}
+        confirmLabel={online ? t.leave.onlineConfirm : t.leave.confirm}
         onCancel={stay}
         onConfirm={confirmExit}
       />
       <ConfirmModal
         open={confirmPassOpen}
-        title="Pass for the rest of the game?"
-        message="You won't get another turn this match, and the pieces you still hold count against your score."
-        cancelLabel="Keep playing"
-        confirmLabel="Pass"
+        title={t.passModal.title}
+        message={t.passModal.message}
+        cancelLabel={t.passModal.cancel}
+        confirmLabel={t.pass}
         confirmColor={pal.dangerFill}
         onCancel={() => setConfirmPassOpen(false)}
         onConfirm={confirmPass}

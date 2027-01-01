@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { useGame } from '../../GameProvider';
+import { useStrings } from '../../i18n';
 import { scoreForRemaining } from '../../state/helpers';
 import type { PlayerId } from '../../types';
 import { playerName } from '../colors';
@@ -17,6 +18,7 @@ export const OutCall: React.FC<{
 }> = ({ outs, you, still }) => {
   const { state } = useGame();
   const pal = usePalette();
+  const words = useStrings().out;
   const t = useRef(new Animated.Value(still ? 0.5 : 0)).current;
   useEffect(() => {
     if (still) return;
@@ -57,14 +59,14 @@ export const OutCall: React.FC<{
             <PlayerSwatch player={id} size={20} />
             <Text style={[styles.name, { color: pal.boardBg }]}>
               {id === you
-                ? 'You’re out'
-                : `${playerName(state.players[id])} is out`}
+                ? words.you
+                : words.name(playerName(state.players[id]))}
             </Text>
           </View>
         ))}
         {outs.length === 1 && (
           <Text style={[styles.left, { color: pal.boardBg }]}>
-            {left} {left === 1 ? 'square' : 'squares'} left
+            {words.left(left)}
           </Text>
         )}
       </Animated.View>

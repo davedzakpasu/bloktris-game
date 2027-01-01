@@ -86,6 +86,7 @@ describe('settings', () => {
       botLevel: 'normal',
       playerNames: ['', '', '', ''],
       onlineName: '',
+      language: null,
     });
   });
 
@@ -109,6 +110,7 @@ describe('settings', () => {
         botLevel: 'normal',
         playerNames: ['', '', '', ''],
         onlineName: '',
+        language: null,
       });
     }
   });
@@ -146,9 +148,32 @@ describe('Settings dialog', () => {
       botLevel: 'normal',
       playerNames: ['', '', '', ''],
       onlineName: '',
+      language: null,
     });
 
     fireEvent.press(screen.getByLabelText('Close'));
     expect(screen.queryByLabelText('Sound')).toBeNull();
+  });
+
+  it('changes the language at once, and remembers it', async () => {
+    render(
+      <HomeScreen
+        canResume={false}
+        onResume={jest.fn()}
+        onNewGame={jest.fn()}
+      />,
+    );
+    fireEvent.press(screen.getByLabelText('Settings'));
+    expect(screen.getByLabelText('English')).toBeChecked();
+    fireEvent.press(screen.getByLabelText('Français'));
+    expect(screen.getByLabelText('Français')).toBeChecked();
+    expect(screen.getByLabelText('Son')).toBeOnTheScreen();
+    await flush();
+    const app = restart();
+    await app.loadSettings();
+    expect(app.getSettings().language).toBe('fr');
+
+    fireEvent.press(screen.getByLabelText('English'));
+    expect(screen.getByLabelText('Sound')).toBeOnTheScreen();
   });
 });

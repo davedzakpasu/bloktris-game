@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
-import { ALL_PIECES_BONUS, MONOMINO_LAST_BONUS } from '../state/helpers';
+import { useStrings } from '../i18n';
 import { PURE_WHITE } from './colors';
 import { PieceTiles } from './PieceTiles';
 import { FONTS } from './fonts';
@@ -16,84 +16,53 @@ type Props = {
 /** "How to play": the three placement rules, scoring, and the controls. */
 export const HelpModal: React.FC<Props> = ({ open, onClose }) => {
   const pal = usePalette();
+  const { help: t, howToPlay, rotate, flip, place } = useStrings();
   const isWeb = Platform.OS === 'web';
   const text = [styles.bodyText, { color: pal.text }];
 
   return (
-    <InfoModal maxWidth={560} onClose={onClose} open={open} title="How to play">
-      <Text style={text}>
-        Place as many of your 21 pieces on the board as you can. Players take
-        turns in order: blue, yellow, red, green.
-      </Text>
-      <Text style={text}>
-        Each color also has a shape on its squares, so you can tell them apart
-        without color: blue ●, yellow ▲, red ✕, green ◆.
-      </Text>
+    <InfoModal maxWidth={560} onClose={onClose} open={open} title={howToPlay}>
+      <Text style={text}>{t.goal}</Text>
+      <Text style={text}>{t.shapes}</Text>
 
-      <Rule
-        diagram="corner"
-        title="1. Start in your corner"
-        body="Your first piece must cover your corner square."
-      />
-      <Rule
-        diagram="touchCorner"
-        title="2. Touch your own pieces only at corners"
-        body="Every later piece must touch one of your pieces corner to corner."
-      />
-      <Rule
-        diagram="noEdge"
-        title="3. Never along an edge"
-        body="Your pieces may not share an edge with each other. Other colors can touch yours anywhere."
-      />
+      <Rule diagram="corner" {...t.corner} />
+      <Rule diagram="touchCorner" {...t.touchCorner} />
+      <Rule diagram="noEdge" {...t.noEdge} />
 
-      <Section title="When you can’t move">
-        <Text style={text}>
-          If no piece fits, you are out and your turn is skipped. You can also
-          pass to give up the rest of the game. The game ends when nobody can
-          move.
-        </Text>
+      <Section title={t.stuckTitle}>
+        <Text style={text}>{t.stuck}</Text>
       </Section>
 
-      <Section title="Scoring">
-        <Text style={text}>• −1 for every square you still hold</Text>
-        <Text style={text}>
-          • +{ALL_PIECES_BONUS} for placing all 21 pieces
-        </Text>
-        <Text style={text}>
-          • +{MONOMINO_LAST_BONUS} more if your last piece was the single square
-        </Text>
-        <Text style={text}>Highest score wins.</Text>
+      <Section title={t.scoringTitle}>
+        {t.scoring.map((line) => (
+          <Text key={line} style={text}>
+            {line}
+          </Text>
+        ))}
       </Section>
 
-      <Section title="Controls">
-        <Text style={text}>
-          • Lift a piece from the tray, then move it onto one of the rings:
-          those are the corners where it fits. Tap a ring and the piece goes
-          there, turned if it has to be.
-        </Text>
-        <Text style={text}>
-          • While the others play, you can already line up your next piece.
-        </Text>
-        <Text style={text}>• Faded pieces fit nowhere any more.</Text>
+      <Section title={t.controlsTitle}>
+        {t.controls.map((line) => (
+          <Text key={line} style={text}>
+            {line}
+          </Text>
+        ))}
         {isWeb && (
           <>
             <Text style={text}>
-              • <Text style={styles.bold}>Mouse:</Text> the piece follows the
-              pointer; click to put it down.
+              • <Text style={styles.bold}>{t.mouse}</Text> {t.mouseText}
             </Text>
             <View style={styles.keyRows}>
-              <KeyRow keys={['←', '↑', '↓', '→']} label="Move" />
-              <KeyRow keys={['R']} label="Rotate" />
-              <KeyRow keys={['F']} label="Flip" />
-              <KeyRow keys={['Enter', 'Space']} label="Place" />
-              <KeyRow keys={['Esc']} label="Put the piece back" />
+              <KeyRow keys={['←', '↑', '↓', '→']} label={t.move} />
+              <KeyRow keys={['R']} label={rotate} />
+              <KeyRow keys={['F']} label={flip} />
+              <KeyRow keys={[t.enter, t.space]} label={place} />
+              <KeyRow keys={[t.esc]} label={t.putBack} />
             </View>
           </>
         )}
         <Text style={text}>
-          • <Text style={styles.bold}>Touch:</Text> drag the piece out of the
-          tray and over the board (it floats above your finger), or tap where it
-          should go. Tap the piece to put it down.
+          • <Text style={styles.bold}>{t.touch}</Text> {t.touchText}
         </Text>
       </Section>
     </InfoModal>

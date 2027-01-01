@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { recordScore } from '../../bestScore';
 import { useGame } from '../../GameProvider';
+import { useStrings } from '../../i18n';
 import { useShare } from '../../share';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
@@ -12,6 +13,7 @@ import { Said } from '../Said';
 import { usePalette } from '../theme';
 import { TileButton } from '../TileButton';
 import { CrownDrop, PopIn } from './winning';
+import { shownName } from '../colors';
 import { describeBest, describeResult, resultMessage, signed } from './results';
 
 const COUNT_MS = 1100;
@@ -49,39 +51,44 @@ export const MatchEnd: React.FC<{
 }> = ({ you, wide, animate, party, onRematch, onHome }) => {
   const { state, online } = useGame();
   const pal = usePalette();
+  const words = useStrings();
+  const t = words.result;
   const { ranked, title, line } = useMemo(
     () => describeResult(state, you),
-    [state, you],
+    [state, you, words],
   );
-  const t = useCount(animate);
+  const counted = useCount(animate);
   const { said, share } = useShare();
 
-  const [best, setBest] = useState('');
+  /** The best score before this match, once it is known. */
+  const [before, setBefore] = useState<number | null>();
+  const level = state.meta?.botLevel ?? 'normal';
   useEffect(() => {
     if (you === null || online) return; // a record is against 3 bots
     let gone = false;
-    const level = state.meta?.botLevel ?? 'normal';
-    const { score } = state.players[you];
-    void recordScore(level, score).then((before) => {
-      if (!gone) setBest(describeBest(level, score, before));
+    void recordScore(level, state.players[you].score).then((old) => {
+      if (!gone) setBefore(old);
     });
     return () => {
       gone = true;
     };
   }, []);
 
+  const best =
+    you === null ? '' : describeBest(level, state.players[you].score, before);
+
   const hosting = !online || online.host === 'you';
   const waiting = !online
     ? ''
     : !online.connected
-      ? 'Connection lost. Trying again…'
+      ? words.lostConnection
       : !online.enough
-        ? 'Everyone else has left the room.'
+        ? t.everyoneLeft
         : hosting
           ? online.newHost
-            ? 'You’re the host now: start a rematch when you’re ready.'
+            ? t.newHost
             : ''
-          : `${online.host} can start a rematch.`;
+          : t.hostCan(shownName(online.host ?? ''));
 
   return (
     <View style={[styles.end, wide && styles.endWide]}>
@@ -108,7 +115,12 @@ export const MatchEnd: React.FC<{
           <View
             key={r.id}
             accessible
-            accessibilityLabel={`${r.id === you ? 'You' : r.label}: ${r.winner ? 'winner, ' : ''}${signed(r.score)}, ${r.detail}`}
+            accessibilityLabel={t.spoken(
+              r.id === you ? words.you : r.label,
+              r.winner,
+              signed(r.score),
+              r.detail,
+            )}
             style={[
               styles.row,
               wide ? styles.rowWide : styles.rowHalf,
@@ -127,7 +139,7 @@ export const MatchEnd: React.FC<{
                   numberOfLines={1}
                   style={[styles.name, { color: pal.text }]}
                 >
-                  {r.id === you ? 'You' : r.name}
+                  {r.id === you ? words.you : r.name}
                 </Text>
                 {r.winner && wide && (
                   <CrownDrop run={party}>
@@ -149,7 +161,7 @@ export const MatchEnd: React.FC<{
                 { color: pal.text },
               ]}
             >
-              {signed(Math.round(r.score * t))}
+              {signed(Math.round(r.score * counted))}
             </Text>
             {r.winner && !wide && (
               <View aria-hidden style={styles.crown}>
@@ -168,7 +180,7 @@ export const MatchEnd: React.FC<{
         {hosting && (
           <TileButton
             primary
-            label="Rematch"
+            label={t.rematch}
             grow={1.4}
             disabled={!!online && !(online.enough && online.connected)}
             onPress={onRematch}
@@ -177,7 +189,7 @@ export const MatchEnd: React.FC<{
         <View>
           <TileButton
             square
-            label="Share result"
+            label={t.share}
             icon={(color) => <ShareIcon size={22} color={color} />}
             onPress={() => void share(resultMessage(state, you, !!online))}
           />
@@ -185,7 +197,7 @@ export const MatchEnd: React.FC<{
         </View>
         {onHome && (
           <TileButton
-            label={!online ? 'Home' : hosting ? 'Room' : 'Back to the room'}
+            label={!online ? t.home : hosting ? t.room : words.backToRoom}
             onPress={onHome}
           />
         )}
@@ -218,7 +230,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
-  rowHalf: { flexBasis: '45%', flexGrow: 1 },
+  // "Vermelho" just fits beside a score on a 360 px phone.
+  rowHalf: { flexBasis: '45%', flexGrow: 1, gap: 7, paddingHorizontal: 7 },
   rowWide: { paddingHorizontal: 10 },
   rows: { gap: 6 },
   rowsTwo: { flexDirection: 'row', flexWrap: 'wrap' },
