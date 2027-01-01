@@ -65,7 +65,6 @@ const AboutLink: React.FC<{ label: string; onPress: () => void }> = ({
       style={[
         hudStyles.button,
         hudStyles.outlinedButton,
-        styles.link,
         { backgroundColor: pal.btnBg, borderColor: pal.btnBorder },
       ]}
     >
@@ -79,10 +78,5 @@ const AboutLink: React.FC<{ label: string; onPress: () => void }> = ({
 const styles = StyleSheet.create({
   line: { opacity: 0.85 },
   lines: { gap: 4 },
-  link: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
   links: { gap: 10 },
 });

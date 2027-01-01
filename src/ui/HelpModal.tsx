@@ -220,7 +220,7 @@ const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
               y1={my}
               x2={mx - 1}
               y2={my + 2.5}
-              stroke={PURE_WHITE}
+              stroke={pal.boardBg}
               strokeWidth={1.8}
               strokeLinecap="round"
             />
@@ -229,7 +229,7 @@ const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
               y1={my + 2.5}
               x2={mx + 3}
               y2={my - 2.5}
-              stroke={PURE_WHITE}
+              stroke={pal.boardBg}
               strokeWidth={1.8}
               strokeLinecap="round"
             />
@@ -241,7 +241,7 @@ const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
               y1={my - 2.5}
               x2={mx + 2.5}
               y2={my + 2.5}
-              stroke={PURE_WHITE}
+              stroke={pal.boardBg}
               strokeWidth={1.8}
               strokeLinecap="round"
             />
@@ -250,7 +250,7 @@ const RuleDiagram: React.FC<{ kind: DiagramKind }> = ({ kind }) => {
               y1={my - 2.5}
               x2={mx - 2.5}
               y2={my + 2.5}
-              stroke={PURE_WHITE}
+              stroke={pal.boardBg}
               strokeWidth={1.8}
               strokeLinecap="round"
             />
