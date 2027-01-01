@@ -13,7 +13,10 @@ export const HUD_COLORS = {
 export const hudStyles = StyleSheet.create({
   bold8: { fontWeight: '800' },
   button: {
+    alignItems: 'center',
     borderRadius: 8,
+    justifyContent: 'center',
+    minHeight: 44, // a full touch target
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
@@ -58,6 +61,7 @@ export const hudStyles = StyleSheet.create({
   overlayDim: { backgroundColor: HUD_COLORS.overlayDim },
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap', // on the narrowest phones
     gap: 12,
     justifyContent: 'center',
   },

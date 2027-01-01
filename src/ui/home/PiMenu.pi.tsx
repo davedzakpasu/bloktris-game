@@ -90,11 +90,7 @@ export const PiMenu: React.FC = () => {
           <Pressable
             accessibilityRole="button"
             onPress={support}
-            style={[
-              hudStyles.button,
-              styles.support,
-              { backgroundColor: pal.accentFill },
-            ]}
+            style={[hudStyles.button, { backgroundColor: pal.accentFill }]}
           >
             <Text style={[hudStyles.buttonText, hudStyles.whiteText]}>
               Support {APP_NAME} with {TIP.amount} Pi
@@ -109,9 +105,4 @@ export const PiMenu: React.FC = () => {
 const styles = StyleSheet.create({
   // In line with the menu's links below.
   row: { flexDirection: 'row', marginLeft: -12 },
-  support: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
 });
