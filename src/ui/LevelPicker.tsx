@@ -8,17 +8,13 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useStrings } from '../i18n';
 import { setSetting, useSettings } from '../settings';
 import type { BotLevel } from '../types';
 import { FONTS } from './fonts';
 import { FlameIcon } from './icons/icons';
 import { usePalette } from './theme';
 
-export const LEVEL_NAME: Record<BotLevel, string> = {
-  easy: 'Easy',
-  normal: 'Normal',
-  hard: 'Hard',
-};
 const LEVELS: BotLevel[] = ['easy', 'normal', 'hard'];
 const EDGE = 1;
 const INSET = 3;
@@ -29,6 +25,7 @@ const INSET = 3;
  */
 export const LevelPicker: React.FC = () => {
   const pal = usePalette();
+  const t = useStrings();
   const { botLevel } = useSettings();
   const index = LEVELS.indexOf(botLevel);
   const [width, setWidth] = useState(0);
@@ -47,10 +44,10 @@ export const LevelPicker: React.FC = () => {
   return (
     <View
       accessibilityRole="radiogroup"
-      accessibilityLabel="Bots"
+      accessibilityLabel={t.bots}
       style={styles.row}
     >
-      <Text style={[styles.title, { color: pal.quiet }]}>Bots</Text>
+      <Text style={[styles.title, { color: pal.quiet }]}>{t.bots}</Text>
       <View
         style={styles.pill}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -82,7 +79,7 @@ export const LevelPicker: React.FC = () => {
             <Pressable
               key={level}
               accessibilityRole="radio"
-              accessibilityLabel={`${LEVEL_NAME[level]} bots`}
+              accessibilityLabel={t.levelBots(level)}
               accessibilityState={{ checked: on }}
               aria-checked={on}
               onPress={() => setSetting('botLevel', level)}
@@ -101,7 +98,7 @@ export const LevelPicker: React.FC = () => {
               <Text
                 style={[styles.label, { color: on ? pal.btnText : pal.quiet }]}
               >
-                {LEVEL_NAME[level]}
+                {t.level[level]}
               </Text>
             </Pressable>
           );

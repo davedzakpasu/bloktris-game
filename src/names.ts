@@ -9,5 +9,13 @@ export function cleanName(name: unknown): string {
   return [...line].slice(0, MAX_NAME).join('').trim();
 }
 
-/** What a person is called who gave no name. */
+/** What a person is called who gave no name. Kept like this in the match, and
+ *  by the room server, whatever anyone's language: `shownName` (`ui/colors.ts`)
+ *  puts it in the player's own. */
 export const defaultName = (seat: number) => `Player ${seat + 1}`;
+
+/** The number in a default name; null for a name someone chose. */
+export const defaultNumber = (name: string) => {
+  const [, n] = /^Player ([1-4])$/.exec(name) ?? [];
+  return n ? Number(n) : null;
+};

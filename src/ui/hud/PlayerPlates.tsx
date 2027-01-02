@@ -1,6 +1,7 @@
 import React from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ALL_PIECE_IDS } from '../../pieces';
+import { useStrings } from '../../i18n';
 import { scoreForRemaining } from '../../state/helpers';
 import type { GameState, PlayerId } from '../../types';
 import { playerLabel, playerName } from '../colors';
@@ -42,6 +43,7 @@ export const PlayerPlates: React.FC<{
   deal,
 }) => {
   const pal = usePalette();
+  const t = useStrings();
   const best = Math.max(...state.players.map((p) => p.score));
   const leaders = state.players.filter((p) => p.score === best);
   const crowned = state.history.length >= CROWN_FROM && leaders.length < 3;
@@ -61,17 +63,19 @@ export const PlayerPlates: React.FC<{
         const turn = p.id === playing;
         const leads = crowned && p.score === best;
         const gone = away.includes(p.id) && !p.isBot;
-        const who = p.isBot
-          ? ', bot'
-          : p.id === you
-            ? ', you'
-            : gone
-              ? ', away'
-              : '';
+        const word = p.active ? t.plate.left : t.plate.out;
+        const robot = p.isBot && (
+          <View aria-hidden>
+            <BotIcon size={wide ? 17 : 14} color={pal.quiet} />
+          </View>
+        );
+        // Beside the name, unless there is room after the count: the colours'
+        // names are longer in the languages that have no word there.
+        const below = !wide && !t.plate.left;
         // For a moment only: then they are back, or a bot plays.
         const count = gone ? (
           <Text numberOfLines={1} style={[styles.count, { color: pal.text }]}>
-            Away
+            {t.plate.away}
           </Text>
         ) : (
           <Text numberOfLines={1} style={[styles.count, { color: pal.quiet }]}>
@@ -84,21 +88,25 @@ export const PlayerPlates: React.FC<{
             >
               {left}
             </Text>
-            {p.active ? ' left' : ' out'}
+            {word && ` ${word}`}
           </Text>
         );
         return (
           <Animated.View
             key={p.id}
             accessible
-            accessibilityLabel={
-              `${playerLabel(p)}${who}: ${p.active ? '' : 'out, '}` +
-              `${left} ${left === 1 ? 'square' : 'squares'} left` +
-              `${leads ? ', leading' : ''}${turn ? ', playing now' : ''}`
-            }
+            accessibilityLabel={t.plate.spoken(playerLabel(p), left, {
+              bot: p.isBot,
+              you: p.id === you,
+              away: gone,
+              out: !p.active,
+              leads,
+              turn,
+            })}
             style={[
               styles.plate,
               wide && styles.plateWide,
+              below && styles.plateSnug,
               tight && styles.plateTight,
               {
                 backgroundColor: turn ? pal.tile : pal.plate,
@@ -118,13 +126,9 @@ export const PlayerPlates: React.FC<{
                   { color: p.active && !gone ? pal.text : pal.quiet },
                 ]}
               >
-                {p.id === you ? 'You' : playerName(p)}
+                {p.id === you ? t.you : playerName(p)}
               </Text>
-              {p.isBot && (
-                <View aria-hidden>
-                  <BotIcon size={wide ? 17 : 14} color={pal.quiet} />
-                </View>
-              )}
+              {!below && robot}
               {leads && (
                 <View aria-hidden style={!wide && styles.crown}>
                   <CrownIcon size={wide ? 17 : 14} color={pal.crown} />
@@ -137,6 +141,7 @@ export const PlayerPlates: React.FC<{
               <View style={[styles.line, tight && styles.lineTight]}>
                 <PlayerSwatch player={p.id} size={tight ? 12 : 14} />
                 {count}
+                {below && p.active && <View style={styles.push}>{robot}</View>}
               </View>
             )}
             <View style={[styles.bar, { backgroundColor: pal.groove }]}>
@@ -182,6 +187,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingTop: 4,
   },
+  plateSnug: { paddingHorizontal: 4 },
   plateTight: { paddingHorizontal: 3 },
   plateWide: {
     flexBasis: '45%',

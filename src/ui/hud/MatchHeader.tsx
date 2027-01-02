@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useStrings } from '../../i18n';
 import type { PlayerId } from '../../types';
 import { FONTS } from '../fonts';
 import { IconButton } from '../IconButton';
@@ -34,10 +35,11 @@ export const MatchHeader: React.FC<{
   onHelp,
   onSettings,
   onLeave,
-  leaveLabel = 'Leave game',
+  leaveLabel,
 }) => {
+  const t = useStrings();
   const home = (
-    <IconButton label={leaveLabel} onPress={onLeave}>
+    <IconButton label={leaveLabel ?? t.leaveGame} onPress={onLeave}>
       {(color) => <HomeIcon size={23} color={color} />}
     </IconButton>
   );
@@ -68,10 +70,10 @@ export const MatchHeader: React.FC<{
           {mode}
         </View>
       </View>
-      <IconButton label="Settings" onPress={onSettings}>
+      <IconButton label={t.settings} onPress={onSettings}>
         {(color) => <SettingsIcon size={23} color={color} />}
       </IconButton>
-      <IconButton label="How to play" onPress={onHelp}>
+      <IconButton label={t.howToPlay} onPress={onHelp}>
         {(color) => <HelpIcon size={23} color={color} />}
       </IconButton>
       {wide && home}

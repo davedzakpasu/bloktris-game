@@ -1,6 +1,6 @@
 {
   "name": "bloktris",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -25,6 +25,7 @@
     "expo-audio": "~58.0.12",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
+    "expo-localization": "~58.0.5",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",

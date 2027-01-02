@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../helpers/useReducedMotion';
-import { APP_NAME, SHARE_TEXT } from '../../appInfo';
 import { edition } from '../../edition';
+import { useStrings } from '../../i18n';
 import { ROOMS_URL } from '../../online/config';
 import { useInvitation } from '../../online/invite';
 import { roomLink } from '../../online/roomLink';
@@ -106,6 +106,7 @@ export const HomeScreen: React.FC<Props> = ({
   onOnline,
 }) => {
   const pal = usePalette();
+  const t = useStrings();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const [area, onLayout] = useBox();
@@ -288,7 +289,7 @@ export const HomeScreen: React.FC<Props> = ({
             <MenuTile
               primary
               dense={short}
-              label="Resume match"
+              label={t.resume}
               detail={resumeSummary}
               icon={<PlayIcon size={34} color={pal.btnText} />}
               mark={
@@ -306,7 +307,7 @@ export const HomeScreen: React.FC<Props> = ({
             <MenuTile
               primary={!canResume}
               dense={short}
-              label="Play vs 3 bots"
+              label={t.playBots}
               icon={<BotIcon size={36} color={pal.btnText} />}
               onPress={() => (canResume ? setAskNew(true) : startVsBots())}
             />
@@ -315,7 +316,7 @@ export const HomeScreen: React.FC<Props> = ({
           {!!ROOMS_URL && (
             <MenuTile
               dense={short}
-              label="Play online"
+              label={t.playOnline}
               icon={<GlobeIcon size={34} color={pal.btnText} />}
               onPress={() => setOnlineOpen(true)}
             />
@@ -323,7 +324,7 @@ export const HomeScreen: React.FC<Props> = ({
           {edition.fourOnDevice && (
             <MenuTile
               dense={short}
-              label="4 players on one device"
+              label={t.playDevice}
               icon={<PlayersIcon size={short ? 34 : 38} />}
               onPress={() => setPlayersOpen(true)}
             />
@@ -332,14 +333,18 @@ export const HomeScreen: React.FC<Props> = ({
           <View style={styles.links}>
             <LinkButton
               menu
-              label="How to play"
+              label={t.howToPlay}
               onPress={() => setHelpOpen(true)}
             />
-            <LinkButton menu label="About" onPress={() => setAboutOpen(true)} />
+            <LinkButton
+              menu
+              label={t.about}
+              onPress={() => setAboutOpen(true)}
+            />
             <View style={styles.icons}>
               {selfPlaying && (
                 <IconButton
-                  label={paused ? 'Play the board' : 'Pause the board'}
+                  label={paused ? t.playBoard : t.pauseBoard}
                   onPress={() => setPaused((p) => !p)}
                 >
                   {(color) =>
@@ -353,15 +358,15 @@ export const HomeScreen: React.FC<Props> = ({
               )}
               <View>
                 <IconButton
-                  label={`Share ${APP_NAME}`}
-                  onPress={() => void share(SHARE_TEXT)}
+                  label={t.shareApp}
+                  onPress={() => void share(t.shareText)}
                 >
                   {(color) => <ShareIcon size={23} color={color} />}
                 </IconButton>
                 <Said words={said} />
               </View>
               <IconButton
-                label="Settings"
+                label={t.settings}
                 onPress={() => setSettingsOpen(true)}
               >
                 {(color) => <SettingsIcon size={23} color={color} />}
@@ -372,10 +377,10 @@ export const HomeScreen: React.FC<Props> = ({
       </ScrollView>
       <ConfirmModal
         open={askNew}
-        title="Start a new game?"
-        message="It replaces your saved match once the dice roll is done."
-        cancelLabel="Keep my match"
-        confirmLabel="New game"
+        title={t.newGame.title}
+        message={t.newGame.message}
+        cancelLabel={t.newGame.cancel}
+        confirmLabel={t.newGame.confirm}
         onCancel={() => setAskNew(false)}
         onConfirm={() => {
           setAskNew(false);

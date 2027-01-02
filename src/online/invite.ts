@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Linking, Platform } from 'react-native';
-import { APP_NAME, SITE_URL } from '../appInfo';
+import { SITE_URL } from '../appInfo';
 import { ROOMS_URL } from './config';
 import { readCode } from './protocol';
 import { loadSeat } from './savedSeat';
@@ -10,9 +10,6 @@ const onWeb = Platform.OS === 'web';
 /** The address that opens the game at this room's door. */
 export const inviteUrl = (code: string) =>
   `${onWeb ? window.location.origin : SITE_URL}/?room=${code}`;
-
-export const inviteText = (code: string) =>
-  `Play ${APP_NAME} with me online. The room is ${code}.`;
 
 const roomIn = (url?: string | null) =>
   readCode(/[?&]room=([^&#]*)/.exec(url ?? '')?.[1] ?? '');

@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { useStrings } from '../../i18n';
 import type { BotLevel } from '../../types';
 import { FONTS } from '../fonts';
 import { FlameIcon } from '../icons/icons';
-import { LEVEL_NAME } from '../LevelPicker';
 import { usePalette } from '../theme';
 
 /**
@@ -14,6 +14,7 @@ export const LevelMark: React.FC<{ level: BotLevel; still: boolean }> = ({
   level,
   still,
 }) => {
+  const words = useStrings();
   const pal = usePalette();
   const hard = level === 'hard';
   const t = useRef(new Animated.Value(0)).current;
@@ -72,7 +73,7 @@ export const LevelMark: React.FC<{ level: BotLevel; still: boolean }> = ({
         </Animated.View>
       )}
       <Text style={[styles.label, { color: pal.btnText }]}>
-        {LEVEL_NAME[level]} bots
+        {words.levelBots(level)}
       </Text>
     </View>
   );

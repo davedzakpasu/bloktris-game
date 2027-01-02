@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bloktris",
     "slug": "bloktris",
-    "version": "2.6.1",
+    "version": "2.7.0",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "dark",
@@ -50,6 +50,10 @@
         }
       ],
       "expo-font",
+      [
+        "expo-localization",
+        { "supportedLocales": ["en", "fr", "es", "pt-BR"] }
+      ],
       "expo-asset",
       "expo-status-bar",
       "./plugins/withLinksOpenedOnce",

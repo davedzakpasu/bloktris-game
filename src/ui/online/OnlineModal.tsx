@@ -5,6 +5,7 @@ import {
   showInAddress,
   useInvitation,
 } from '../../online/invite';
+import { useStrings } from '../../i18n';
 import { roomLink } from '../../online/roomLink';
 import { loadSeat } from '../../online/savedSeat';
 import { getSettings } from '../../settings';
@@ -23,6 +24,7 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
   onClose,
 }) => {
+  const t = useStrings();
   const view = useRoom();
   useWakeRoom(open);
   const [asking, setAsking] = useState(false);
@@ -62,10 +64,10 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
     return (
       <ConfirmModal
         open={open}
-        title="Change rooms?"
-        message={`You’re invited to room ${invited}. Your seat in room ${code} becomes free.`}
-        cancelLabel="Stay"
-        confirmLabel="Change"
+        title={t.lobby.change.title}
+        message={t.lobby.change.message(invited, code)}
+        cancelLabel={t.stay}
+        confirmLabel={t.lobby.change.confirm}
         onCancel={forgetInvitation}
         onConfirm={() => {
           setAsking(false);
@@ -80,10 +82,10 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
     return (
       <ConfirmModal
         open={open}
-        title="Leave the room?"
-        message={`Your seat becomes free. The code to come back is ${code}.`}
-        cancelLabel="Stay"
-        confirmLabel="Leave"
+        title={t.lobby.leaveModal.title}
+        message={t.lobby.leaveModal.message(code)}
+        cancelLabel={t.stay}
+        confirmLabel={t.lobby.leaveModal.confirm}
         onCancel={() => setAsking(false)}
         onConfirm={close}
       />
@@ -92,8 +94,8 @@ export const OnlineModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   return (
     <InfoModal
       open={open}
-      title={code ? 'Your room' : 'Play online'}
-      closeLabel={code ? 'Leave the room' : undefined}
+      title={code ? t.lobby.title : t.playOnline}
+      closeLabel={code ? t.lobby.leave : undefined}
       closeOutside={!code}
       onClose={code ? () => setAsking(true) : close}
       maxWidth={380}

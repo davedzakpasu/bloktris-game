@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider, useGame } from './src/GameProvider';
+import { useLanguage } from './src/i18n';
 import { listenForInvitations, useInvitation } from './src/online/invite';
 import { isResumable } from './src/state/reducer';
 import { getSettings, loadSettings } from './src/settings';
@@ -22,7 +23,6 @@ const Home: React.FC = () => {
   const played = useRef(false);
 
   useEffect(() => {
-    void loadSettings();
     initSfx();
     return listenForInvitations();
   }, []);
@@ -108,6 +108,13 @@ function Root() {
 export default function App() {
   const pal = usePalette();
   const fontsReady = useAppFonts();
+  // While the fonts load, so that the first frame is in the chosen language.
+  useEffect(() => void loadSettings(), []);
+  const language = useLanguage();
+  // Screen readers and browsers go by the page's language.
+  useEffect(() => {
+    if (Platform.OS === 'web') document.documentElement.lang = language;
+  }, [language]);
   // Hold the first frame until the display font is in (or failed), so
   // titles don't jump from the system font.
   if (!fontsReady) {

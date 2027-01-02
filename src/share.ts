@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Share } from 'react-native';
 import { APP_NAME, SITE_URL } from './appInfo';
+import { useStrings } from './i18n';
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed';
 
@@ -47,7 +48,7 @@ const SAY_MS = 2500;
 
 /** Shares, one at a time, and gives a button what to say for a moment after. */
 export function useShare() {
-  const [said, setSaid] = useState<'Copied' | "Can't share" | null>(null);
+  const [said, setSaid] = useState<'copied' | 'failed' | null>(null);
   const busy = useRef(false);
   const mounted = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,14 +67,12 @@ export function useShare() {
     busy.current = false;
     if (!mounted.current) return;
     if (timer.current !== null) clearTimeout(timer.current);
-    setSaid(
-      outcome === 'copied'
-        ? 'Copied'
-        : outcome === 'failed'
-          ? "Can't share"
-          : null,
-    );
+    setSaid(outcome === 'copied' || outcome === 'failed' ? outcome : null);
     timer.current = setTimeout(() => setSaid(null), SAY_MS);
   };
-  return { said, share };
+  const t = useStrings();
+  return {
+    said: said && (said === 'copied' ? t.copied : t.cantShare),
+    share,
+  };
 }

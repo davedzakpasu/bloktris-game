@@ -1,11 +1,7 @@
 import React from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  APP_NAME,
-  APP_VERSION,
-  FEEDBACK_URL,
-  RELEASES_URL,
-} from '../../appInfo';
+import { APP_VERSION, FEEDBACK_URL, RELEASES_URL } from '../../appInfo';
+import { useStrings } from '../../i18n';
 import { edition } from '../../edition';
 import { hudStyles } from '../hud/hudStyles';
 import { InfoModal } from '../InfoModal';
@@ -26,12 +22,13 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   onClose,
 }) => {
   const pal = usePalette();
+  const t = useStrings().aboutModal;
 
   return (
-    <InfoModal onClose={onClose} open={visible} title={`About ${APP_NAME}`}>
+    <InfoModal onClose={onClose} open={visible} title={t.title}>
       <View style={styles.lines}>
         <Text style={[styles.line, { color: pal.text }]}>
-          Version {APP_VERSION}
+          {t.version(APP_VERSION)}
         </Text>
         <Text style={[styles.line, { color: pal.text }]}>
           © 2026 davedzakpasu
@@ -39,14 +36,14 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({
       </View>
       {edition.outsideLinks && (
         <View style={styles.links}>
-          <AboutLink label="What’s new" onPress={() => open(RELEASES_URL)} />
-          <AboutLink label="Send feedback" onPress={() => open(FEEDBACK_URL)} />
+          <AboutLink label={t.whatsNew} onPress={() => open(RELEASES_URL)} />
+          <AboutLink label={t.feedback} onPress={() => open(FEEDBACK_URL)} />
         </View>
       )}
       {edition.legalPages && (
         <View style={styles.links}>
-          <AboutLink label="Privacy policy" onPress={() => goTo('/privacy')} />
-          <AboutLink label="Terms of service" onPress={() => goTo('/terms')} />
+          <AboutLink label={t.privacy} onPress={() => goTo('/privacy')} />
+          <AboutLink label={t.terms} onPress={() => goTo('/terms')} />
         </View>
       )}
     </InfoModal>

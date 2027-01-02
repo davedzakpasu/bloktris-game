@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { useGame } from '../../GameProvider';
+import { useStrings } from '../../i18n';
 import { rollValue } from '../../state/turnOrder';
 import type { PlayerId } from '../../types';
-import { colorName } from '../colors';
+import { colorName, shownName } from '../colors';
 import {
   hop,
   throwDie,
@@ -30,13 +31,6 @@ const ONLINE_START_MS = 5000;
 const STAGGER = 5;
 
 const SEATS: PlayerId[] = [0, 1, 2, 3];
-const NTH = ['1st', '2nd', '3rd', '4th'];
-const CORNERS = ['top left', 'top right', 'bottom right', 'bottom left'];
-
-const list = (names: string[]) =>
-  names.length < 2
-    ? names.join()
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /** What is on the table: how often each die was thrown, and where it lies. */
 type OnTable = {
@@ -79,6 +73,8 @@ export function useDiceRollFlow({
 }) {
   const { state, dispatch, online } = useGame();
   const pal = usePalette();
+  const strings = useStrings();
+  const t = strings.dice;
   const { meta, players } = state;
   const matchId = meta?.matchId;
   const rolling = !!meta?.rollPending;
@@ -118,15 +114,16 @@ export function useDiceRollFlow({
       ? SEATS.find((s) => !isBot(s))
       : undefined;
   const nameOf = (seat: PlayerId) => {
-    if (seat === you) return 'You';
+    if (seat === you) return strings.you;
     // A bot that stands in for someone keeps their name.
     const { name } = players[seat] ?? {};
-    if (name || !isBot(seat)) return name ?? defaultName(seat);
+    if (name || !isBot(seat)) return shownName(name ?? defaultName(seat));
     const bots = SEATS.filter((s) => isBot(s) && !players[s].name);
-    return `Bot ${bots.indexOf(seat) + 1}`;
+    return strings.bot(bots.indexOf(seat) + 1);
   };
   /** Inside a sentence. */
-  const inLine = (seat: PlayerId) => (seat === you ? 'you' : nameOf(seat));
+  const inLine = (seat: PlayerId) =>
+    seat === you ? strings.youInList : nameOf(seat);
 
   /** Has to be thrown (again). */
   const due = (seat: PlayerId) =>
@@ -159,12 +156,12 @@ export function useDiceRollFlow({
     const value =
       rolls[seat][round] ?? rollValue(meta?.rngSeed, seat, isBot(seat), round);
     const key = `${matchId}-${seat}-${round}-${value}`;
-    let t = throws.get(key);
-    if (!t) {
-      t = throwDie(value, frontOf(seat), restOf(seat));
-      throws.set(key, t);
+    let thrownDie = throws.get(key);
+    if (!thrownDie) {
+      thrownDie = throwDie(value, frontOf(seat), restOf(seat));
+      throws.set(key, thrownDie);
     }
-    return t;
+    return thrownDie;
   };
   const poseOf = (seat: PlayerId): DieFrame => {
     if (front[seat]) return throwOf(seat, thrown[seat]).frames[0];
@@ -215,7 +212,7 @@ export function useDiceRollFlow({
   useEffect(() => {
     if (!up || clip) return;
     if (back.length) {
-      const t = setTimeout(
+      const wait = setTimeout(
         () =>
           play(
             back.map((seat) => ({
@@ -232,15 +229,15 @@ export function useDiceRollFlow({
           ),
         READ_MS / 2,
       );
-      return () => clearTimeout(t);
+      return () => clearTimeout(wait);
     }
     if (byThemselves.length) {
       const again = byThemselves.some((s) => thrown[s] > 0);
-      const t = setTimeout(
+      const wait = setTimeout(
         () => toss(byThemselves),
         online && !again ? 0 : READ_MS,
       );
-      return () => clearTimeout(t);
+      return () => clearTimeout(wait);
     }
   }, [up, clip, back.join(), byThemselves.join(), kept]);
 
@@ -258,8 +255,8 @@ export function useDiceRollFlow({
   const waits = !!online && settled && !leaving;
   useEffect(() => {
     if (!waits) return;
-    const t = setTimeout(start, ONLINE_START_MS);
-    return () => clearTimeout(t);
+    const wait = setTimeout(start, ONLINE_START_MS);
+    return () => clearTimeout(wait);
   }, [waits, matchId]);
   const cancel = online
     ? onLeave
@@ -305,9 +302,7 @@ export function useDiceRollFlow({
 
   // ---------- words ----------
   const words = (): RollWords => {
-    const button = vsBots ? 'Roll the dice' : 'Roll the die';
-    const rule =
-      'The highest plays Blue and goes first, then Yellow, Red and Green.';
+    const button = vsBots ? t.rollDice : t.rollDie;
     const [first, ...others] = meta.order ?? [];
     if (settled && first !== undefined) {
       const place = you === undefined ? 0 : meta.order!.indexOf(you);
@@ -315,25 +310,27 @@ export function useDiceRollFlow({
       return {
         title:
           you === undefined
-            ? `${nameOf(first)} goes first, as ${color}`
-            : `You go ${place ? NTH[place] : 'first'}, as ${color}`,
+            ? t.firstIs(nameOf(first), color)
+            : t.youGo(place + 1, color),
         line:
           you === undefined
-            ? `Then ${list(others.map(nameOf))}.`
-            : `You start in the ${CORNERS[place]} corner.${online ? ' The match starts in a moment.' : ''}`,
-        button: 'Start game',
+            ? t.thenOthers(others.map(nameOf))
+            : [t.yourCorner(place + 1), online && t.startsSoon]
+                .filter(Boolean)
+                .join(' '),
+        button: t.start,
       };
     }
     if (online && !online.connected)
       return {
-        title: 'Connection lost',
-        line: 'Trying again. Your seat is kept.',
+        title: t.lost,
+        line: t.lostLine,
         button,
       };
     if (clip?.parts[0].hits.length) {
       const by = clip.parts[0].seat as PlayerId;
       return {
-        title: online && by !== you ? `${nameOf(by)} rolls…` : 'Rolling…',
+        title: online && by !== you ? t.isRolling(nameOf(by)) : t.rolling,
         line: '',
         button,
       };
@@ -341,55 +338,53 @@ export function useDiceRollFlow({
     if (roller !== undefined) {
       const who = nameOf(roller);
       const gone = online?.away.includes(roller)
-        ? `${who} is away. A bot steps in if they don’t come back.`
+        ? strings.isAway(who)
         : undefined;
       const tied = thrown[roller]
         ? meta.ties?.find((g) => g.includes(roller))
         : undefined;
       if (tied) {
-        const others = list(tied.filter((s) => s !== roller).map(inLine));
+        const others = tied.filter((s) => s !== roller).map(inLine);
         const value = rolls[roller][thrown[roller] - 1];
         if (online && roller !== you)
           return {
-            title: `${who} rolls again`,
-            line:
-              gone ??
-              `Tied on ${value} with ${others}. The higher one goes ahead.`,
+            title: t.rollsAgain(who),
+            line: gone ?? t.tiedWith(value, who, others),
             button,
           };
         return {
-          title:
-            you !== undefined
-              ? `You tied with ${others}`
-              : `${who}, roll again`,
+          title: you !== undefined ? t.youTied(others) : t.nameAgain(who),
           line:
             you !== undefined
-              ? `You each rolled a ${value}. Roll again: the higher one goes ahead.`
-              : `You tied on ${value} with ${others}. The higher one goes ahead.`,
-          button: 'Roll again',
+              ? t.youTiedLine(value)
+              : t.nameAgainLine(value, who, others),
+          button: t.rollAgain,
         };
       }
       if (online && roller !== you)
-        return { title: `${who} rolls next`, line: gone ?? rule, button };
+        return { title: t.rollsNext(who), line: gone ?? t.rule, button };
       return {
-        title: you !== undefined ? 'Roll for your turn' : `${who}, your roll`,
-        line: rule,
+        title: you !== undefined ? t.yourRoll : t.nameRoll(who),
+        line: t.rule,
         button,
       };
     }
     if (!rolling && botsDue.length && botsDue.every((s) => thrown[s]))
       return {
-        title: `${list(botsDue.map(nameOf))} tied`,
-        line: 'They roll again.',
-        button: 'Start game',
+        title: t.botsTied(botsDue.map(nameOf)),
+        line: t.botsTiedLine,
+        button: t.start,
       };
     // Just landed: the one who threw it is still first in the queue.
     const who = queue[0];
+    const value =
+      who !== undefined && rollValue(meta.rngSeed, who, false, thrown[who] - 1);
     return {
-      title:
-        who === undefined
-          ? 'Rolling…'
-          : `${nameOf(who)} rolled a ${rollValue(meta.rngSeed, who, false, thrown[who] - 1)}`,
+      title: !value
+        ? t.rolling
+        : who === you
+          ? t.youRolled(value)
+          : t.nameRolled(nameOf(who), value),
       line: '',
       button,
     };
@@ -404,24 +399,22 @@ export function useDiceRollFlow({
         rolls[seat][round] ?? rollValue(meta.rngSeed, seat, isBot(seat), round),
     );
     const place = settled && meta.order ? meta.order.indexOf(seat) : -1;
-    const plays =
-      place < 0
-        ? undefined
-        : `${colorName(meta.lastRoll![place].color)}, ${NTH[place]}`;
+    const color =
+      place < 0 ? undefined : colorName(meta.lastRoll![place].color);
     return {
       name,
       bot: isBot(seat),
-      plays,
+      plays: color && t.plays(color, place + 1),
       color: pal.player[place]?.ring,
       // The die shows a single roll; after a tie, the first ones count too.
       rolled:
         values.length > 1 || (values.length === 1 && due(seat))
-          ? `Rolled ${values.join(', ')}`
+          ? t.rolled(values)
           : undefined,
       label: [
         name,
-        values.length && `rolled ${values.join(', then ')}`,
-        plays && `plays ${plays}`,
+        values.length && t.spokenRolls(values),
+        color && t.spokenPlays(color, place + 1),
       ]
         .filter(Boolean)
         .join(', '),
@@ -448,7 +441,7 @@ export function useDiceRollFlow({
         !clip?.parts.some((p) => p.seat === you),
       onPress: next,
       onCancel: cancel,
-      cancelLabel: online ? 'Leave the match' : undefined,
+      cancelLabel: online ? strings.leaveMatch : undefined,
     },
     cancel,
   };

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { LANGUAGES, type Language } from './i18n/languages';
 import { cleanName } from './names';
 import type { BotLevel } from './types';
 
@@ -13,6 +14,8 @@ export type Settings = {
   playerNames: string[];
   /** What this player is called online; '' for no name. */
   onlineName: string;
+  /** What the app speaks; null follows the device. */
+  language: Language | null;
 };
 
 export const SETTINGS_KEY = 'bloktris.settings.v1';
@@ -23,6 +26,7 @@ let settings: Settings = {
   botLevel: 'normal',
   playerNames: ['', '', '', ''],
   onlineName: '',
+  language: null,
 };
 let changed = false;
 const listeners = new Set<() => void>();
@@ -63,7 +67,7 @@ export async function loadSettings() {
     const saved: unknown = raw ? JSON.parse(raw) : null;
     // A switch flipped while this was loading wins.
     if (changed || !saved || typeof saved !== 'object') return;
-    const { sound, vibration, botLevel, playerNames, onlineName } =
+    const { sound, vibration, botLevel, playerNames, onlineName, language } =
       saved as Record<string, unknown>;
     const names: unknown[] = Array.isArray(playerNames) ? playerNames : [];
     update({
@@ -73,6 +77,7 @@ export async function loadSettings() {
         botLevel === 'easy' || botLevel === 'hard' ? botLevel : 'normal',
       playerNames: [0, 1, 2, 3].map((seat) => cleanName(names[seat])),
       onlineName: cleanName(onlineName),
+      language: LANGUAGES.find((l) => l === language) ?? null,
     });
   } catch (e) {
     console.debug('[settings] load failed:', e);

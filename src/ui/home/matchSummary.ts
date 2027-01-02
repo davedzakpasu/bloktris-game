@@ -1,3 +1,4 @@
+import { getStrings } from '../../i18n';
 import type { GameState } from '../../types';
 import { colorName, playerName } from '../colors';
 
@@ -5,14 +6,9 @@ import { colorName, playerName } from '../colors';
 export function matchSummary({ players, current }: GameState): string {
   const cur = players[current];
   if (!cur) return '';
-  const color = colorName(cur.color);
+  const t = getStrings().summary;
   const human = players.filter((p) => !p.isBot);
-  if (human.length > 1)
-    return `${players.length} players, ${playerName(cur)}’s turn`;
+  if (human.length > 1) return t.shared(players.length, playerName(cur));
   const left = human[0]?.remaining.length ?? 0;
-  // Kept together (no-break spaces) where the line wraps on phones.
-  const pieces = `${left}\u00a0${left === 1 ? 'piece' : 'pieces'}\u00a0left`;
-  return cur.isBot
-    ? `${color}’s turn, you have ${pieces}`
-    : `Your turn (${color}), ${pieces}`;
+  return (cur.isBot ? t.theirs : t.yours)(colorName(cur.color), left);
 }

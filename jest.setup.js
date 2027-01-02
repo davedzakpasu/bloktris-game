@@ -19,6 +19,11 @@ jest.mock('./src/sfx', () => ({
   playDie: jest.fn(),
 }));
 
+// The device speaks English, so the tests read the same everywhere.
+jest.mock('expo-localization', () => ({
+  getLocales: jest.fn(() => [{ languageCode: 'en' }]),
+}));
+
 // Haptics call native modules; record the calls instead.
 jest.mock('./src/haptics', () => ({
   hapticDie: jest.fn(),

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
+import { useStrings } from '../../i18n';
 import { FONTS } from '../fonts';
 import { useLeave } from './DiceStage';
 import { LinkButton } from '../LinkButton';
@@ -31,9 +32,10 @@ export const RollPanel: React.FC<
   waiting = false,
   onPress,
   onCancel,
-  cancelLabel = 'Back to menu',
+  cancelLabel,
 }) => {
   const pal = usePalette();
+  const t = useStrings();
   const fade = useLeave(leaving);
   return (
     <Animated.View
@@ -76,7 +78,12 @@ export const RollPanel: React.FC<
             onPress={() => onPress?.()}
           />
         </View>
-        {onCancel && <LinkButton label={cancelLabel} onPress={onCancel} />}
+        {onCancel && (
+          <LinkButton
+            label={cancelLabel ?? t.dice.backToMenu}
+            onPress={onCancel}
+          />
+        )}
       </View>
     </Animated.View>
   );

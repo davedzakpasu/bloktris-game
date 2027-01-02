@@ -11,8 +11,6 @@ export const APP_VERSION = expo.version;
 /** Where the game is played on the web: what people share. */
 export const SITE_URL = edition.siteUrl;
 
-export const SHARE_TEXT = `Play ${APP_NAME} with me: fit your pieces on the board, corner to corner.`;
-
 const REPO_URL = 'https://github.com/davedzakpasu/bloktris-game';
 
 export const RELEASES_URL = `${REPO_URL}/releases`;

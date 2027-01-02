@@ -214,7 +214,8 @@ export const DiceStage: React.FC<{
                 !!words && (
                   <Text
                     key={i}
-                    numberOfLines={1}
+                    // Long words and several rolls wrap on small boards.
+                    numberOfLines={2}
                     style={[
                       styles.detail,
                       cell > 24 && styles.detailBig,
@@ -244,7 +245,7 @@ export const DiceStage: React.FC<{
 
 const styles = StyleSheet.create({
   bot: { flexShrink: 0 }, // a long name gives way instead
-  detail: { fontSize: 13, lineHeight: 17 },
+  detail: { fontSize: 13, lineHeight: 17, textAlign: 'center' },
   detailBig: { fontSize: 16, lineHeight: 21 },
   layer: { pointerEvents: 'none', position: 'absolute' },
   name: {
